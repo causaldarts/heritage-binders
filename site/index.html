@@ -4,7 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#f2e8d2">
-<title>Topps Heritage Binders</title>
+<title>Gavel &amp; Glove · Topps Heritage Binders</title>
+<meta name="description" content="Gavel &amp; Glove sports cards: every Topps Heritage set, one virtual binder per year.">
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<meta property="og:site_name" content="Gavel &amp; Glove">
+<meta property="og:title" content="Gavel &amp; Glove · Topps Heritage Binders">
+<meta property="og:description" content="Every Topps Heritage set, one virtual binder per year.">
+<meta property="og:image" content="https://toppsheritage.pages.dev/brand/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&family=Zilla+Slab:wght@600;700&family=Alfa+Slab+One&display=swap" rel="stylesheet">
 <style>
@@ -572,12 +581,25 @@ dialog h2,#shelf h2,#quick h2,.d-info h2{font-family:var(--vintage);font-weight:
 .v-pick img{background:#e9dcc0}
 @media (orientation:landscape) and (max-height:560px){.nav{background:rgba(242,232,210,.96);border-top-color:var(--line)}}
 @media (prefers-reduced-motion:reduce){.dcard,.btn{transition:none}}
+
+/* Gavel & Glove branding */
+.home-logo{display:block;width:min(275px,62vw);height:auto;margin:0 auto 14px;filter:drop-shadow(0 6px 14px rgba(22,43,71,.22))}
+.home h1{font:700 clamp(2.2rem,6vw,3.6rem)/1 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
+.home-kick{color:var(--red)}
+.home-h2{font:700 1.6rem var(--cond);text-transform:uppercase;letter-spacing:.03em}
+.brand-mark{flex:none;width:40px;height:40px;border-radius:50%}
+.brand-h{font:700 1.4rem/1.05 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
+.home-brand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin:30px 0 0;padding-top:18px;border-top:3px double rgba(31,58,95,.45);font:700 1.2rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
+.home-brand b{color:var(--mustard)}
+.home-brand-sub{font:500 .82rem var(--cond);letter-spacing:.18em;color:var(--muted)}
+@media (max-width:640px){.brand-mark{width:30px;height:30px}.brand-h{font-size:1.1rem}}
 </style>
 </head>
 <body>
 <main class="home" id="home" hidden aria-labelledby="homeTitle">
   <div class="home-in">
     <header class="home-hero">
+      <img class="home-logo" src="/brand/logo-plate.png" width="275" height="280" alt="Gavel &amp; Glove, sports cards and collectibles">
       <p class="home-kick">Topps Heritage · 2001 to 2026</p>
       <h1 id="homeTitle">Nolan's Heritage Collection</h1>
       <p class="home-sub">Every Topps Heritage set, one binder per year. Pick a binder to open it.</p>
@@ -589,11 +611,13 @@ dialog h2,#shelf h2,#quick h2,.d-info h2{font-family:var(--vintage);font-weight:
       <section class="dcard home-val" aria-labelledby="hvT"><h3 id="hvT">Most valuable sets</h3><div id="homeVal"></div></section>
     </div>
     <section aria-labelledby="hbT"><h2 class="home-h2" id="hbT">The binders</h2><div class="home-grid" id="homeGrid"></div></section>
+    <p class="home-brand"><img src="/brand/mark-circle.png" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span><span class="home-brand-sub">Sports cards &amp; collectibles</span></p>
     <p class="d-note home-foot">Set values are what a complete set sells for on eBay (checked November 2026). Your share is that value times the part of the set you own. Years marked "estimate" had few full-set sales.</p>
   </div>
 </main>
 <header class="top">
   <button class="brand" id="binderBtn" type="button" aria-haspopup="dialog" title="Switch binder">
+    <img class="brand-mark" src="/brand/mark-circle.png" width="40" height="40" alt="">
     <span class="brand-txt"><span class="brand-h" id="setTitle">Topps Heritage</span><span class="brand-p" id="setSub">Loading binder…</span></span>
     <span class="brand-sw">Switch binder</span>
   </button>
@@ -1139,7 +1163,7 @@ async function refreshAll(){
 let atHome=false;
 function showHome(){
   atHome=true; document.body.classList.add("at-home"); $("home").hidden=false;
-  document.title="Nolan's Heritage Collection"; drawHome(); refreshAll();
+  document.title="Gavel & Glove · Nolan's Heritage Collection"; drawHome(); refreshAll();
 }
 function hideHome(){atHome=false; document.body.classList.remove("at-home"); $("home").hidden=true}
 function drawHome(){
