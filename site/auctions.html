@@ -61,15 +61,12 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .dlg{padding:20px}
 .dlg h3{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:0 0 4px;font-size:22px}
-.srow{display:grid;grid-template-columns:1.1fr 1.4fr 90px 70px 90px 34px;gap:8px;align-items:center;margin:8px 0}
+.srow{display:grid;grid-template-columns:1.1fr 1.4fr 100px 34px;gap:8px;align-items:center;margin:8px 0}
 .srow.head{font-family:var(--cond);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:0}
 .srow input{width:100%;min-width:0}
 .srow label{display:flex;align-items:center;gap:4px;font-size:13px}
 .x{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 0;width:34px}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
-.phone{margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
-.phone .line{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.phone input{flex:1;min-width:200px}
 @media (max-width:640px){
   header{padding:10px 12px}main{padding:12px}
   .grid{grid-template-columns:repeat(2,1fr);gap:10px}
@@ -96,16 +93,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3>Saved searches</h3>
-  <p class="note">Live eBay auctions in Sports Trading Card Singles, soonest ending first. A max bid hides anything already above it. Turn on Alert to get a phone push once per auction when it has that many minutes left.</p>
-  <div class="srow head"><span>Name</span><span>eBay search words</span><span>Max bid $</span><span>Alert</span><span>Minutes left</span><span></span></div>
+  <p class="note">Live eBay auctions in Sports Trading Card Singles, soonest ending first. A max bid hides anything already above it.</p>
+  <div class="srow head"><span>Name</span><span>eBay search words</span><span>Max bid $</span><span></span></div>
   <div id="rows"></div>
   <button type="button" class="ghost" id="add">+ Add search</button>
-  <div class="phone">
-    <h3>Phone alerts</h3>
-    <p class="note">Install the free <a href="https://ntfy.sh" target="_blank" rel="noopener">ntfy</a> app, subscribe to a topic name only you know (treat it like a password), and paste that name here.</p>
-    <div class="line"><input id="topic" placeholder="e.g. gavelglove-7f3k2q" autocomplete="off"><button type="button" class="ghost" id="test">Send test alert</button></div>
-    <p class="note" id="testMsg"></p>
-  </div>
   <div class="actions"><button type="button" class="ghost" id="cancel">Cancel</button><button type="submit" id="save">Save</button></div>
 </form></dialog>
 
@@ -156,32 +147,30 @@ function render(){
   $("edit").hidden=$("refresh").hidden=false;
   $("checked").textContent="Updated "+new Date(data.checked).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
   const S=data.searches;
-  if(!S.length){$("main").innerHTML=`<div class="empty">No saved searches yet. Use <b>Searches &amp; alerts</b> to add one.</div>`;return}
+  if(!S.length){$("main").innerHTML=`<div class="empty">No saved searches yet. Use <b>Edit searches</b> to add one.</div>`;return}
   if(!S.some(s=>s.id===active))active=S[0].id;
   const R=Object.fromEntries(data.results.map(r=>[r.id,r]));
   const s=S.find(x=>x.id===active),r=R[active]||{items:[]};
-  const tabs=S.map(x=>`<button class="tab" data-id="${esc(x.id)}" aria-pressed="${x.id===active}">${x.alert?"🔔 ":""}${esc(x.name)}<span class="n">${(R[x.id]?.items||[]).length}</span></button>`).join("");
-  const meta=[`“${esc(s.q)}”`,s.maxBid!=null?`max bid $${s.maxBid}`:"",s.alert?`alerts at ${s.alertWithin} min left`:"alerts off"].filter(Boolean).join(" · ");
+  const tabs=S.map(x=>`<button class="tab" data-id="${esc(x.id)}" aria-pressed="${x.id===active}">${esc(x.name)}<span class="n">${(R[x.id]?.items||[]).length}</span></button>`).join("");
+  const meta=[`“${esc(s.q)}”`,s.maxBid!=null?`max bid $${s.maxBid}`:""].filter(Boolean).join(" · ");
   const cards=r.items.map(it=>{const l=left(it.endsAt);return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener"><div class="img" style="background-image:url('${esc(it.image)}')"></div><div class="b"><div class="t">${esc(it.title)}</div><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div></div></a>`}).join("");
   $("main").innerHTML=`<nav class="tabs">${tabs}</nav><div class="shead"><h2>${esc(s.name)}</h2><span class="note">${meta}</span><a href="${esc(r.sold)}" target="_blank" rel="noopener">Sold comps on eBay ↗</a></div>${r.error?`<p class="err">${esc(r.error)}</p>`:""}${cards?`<div class="grid">${cards}</div>`:`<div class="empty">No live auctions match right now.</div>`}`;
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{active=b.dataset.id;try{localStorage.setItem("auction-tab",active)}catch(e){}render()});
 }
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
 
-function rowHtml(s){return `<div class="srow" data-id="${esc(s.id||"")}"><input class="nm" placeholder="Name" value="${esc(s.name||"")}"><input class="q" placeholder="e.g. bowman chrome 1st auto /99" value="${esc(s.q||"")}" required><input class="mx" type="number" min="0" step="1" placeholder="Any" value="${s.maxBid??""}"><label><input type="checkbox" class="al" ${s.alert?"checked":""}>On</label><input class="aw" type="number" min="5" max="1440" step="5" value="${s.alertWithin||60}" title="Minutes left when the alert fires"><button type="button" class="x" title="Remove">✕</button></div>`}
+function rowHtml(s){return `<div class="srow" data-id="${esc(s.id||"")}"><input class="nm" placeholder="Name" value="${esc(s.name||"")}"><input class="q" placeholder="e.g. bowman chrome 1st auto /99" value="${esc(s.q||"")}" required><input class="mx" type="number" min="0" step="1" placeholder="Any" value="${s.maxBid??""}"><button type="button" class="x" title="Remove">✕</button></div>`}
 function openEdit(){
-  $("rows").innerHTML=data.searches.map(rowHtml).join("");$("topic").value=data.ntfyTopic||"";$("testMsg").textContent="";
+  $("rows").innerHTML=data.searches.map(rowHtml).join("");
   $("dlg").showModal();
 }
-function collect(){return{ntfyTopic:$("topic").value.trim(),searches:[...document.querySelectorAll("#rows .srow")].map(r=>({id:r.dataset.id||undefined,name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),maxBid:r.querySelector(".mx").value,alert:r.querySelector(".al").checked,alertWithin:r.querySelector(".aw").value})).filter(s=>s.q)}}
+function collect(){return{searches:[...document.querySelectorAll("#rows .srow")].map(r=>({id:r.dataset.id||undefined,name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),maxBid:r.querySelector(".mx").value})).filter(s=>s.q)}}
 $("rows").addEventListener("click",e=>{if(e.target.classList.contains("x"))e.target.closest(".srow").remove()});
 $("add").onclick=()=>{$("rows").insertAdjacentHTML("beforeend",rowHtml({}));$("rows").lastElementChild.querySelector(".nm").focus()};
 $("cancel").onclick=()=>$("dlg").close();
 $("edit").onclick=openEdit;
 $("refresh").onclick=load;
-$("form").onsubmit=async e=>{e.preventDefault();$("save").disabled=true;try{await api("/api/auctions",{method:"PUT",body:JSON.stringify(collect())});$("dlg").close();load()}catch(err){alertMsg(err.message)}finally{$("save").disabled=false}};
-$("test").onclick=async()=>{$("testMsg").textContent="Saving and sending…";try{await api("/api/auctions",{method:"PUT",body:JSON.stringify(collect())});await api("/api/auctions",{method:"POST"});$("testMsg").textContent="Sent. Check your phone."}catch(err){$("testMsg").textContent=err.message}};
-function alertMsg(m){$("testMsg").textContent=m}
+$("form").onsubmit=async e=>{e.preventDefault();$("save").disabled=true;try{await api("/api/auctions",{method:"PUT",body:JSON.stringify(collect())});$("dlg").close();load()}catch(err){alert(err.message)}finally{$("save").disabled=false}};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)load()});
 timer=setInterval(()=>{if(!document.hidden&&token)load()},120e3);
 load();

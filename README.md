@@ -43,19 +43,7 @@ The site also runs on Cloudflare Pages, which has no deploy credits.
 ## Auction Watch (`/auctions`)
 
 An owner-only page that lists live eBay auctions for your saved searches (Sports
-Trading Card Singles, soonest ending first) and pushes ending-soon ones to your phone.
-
-1. **eBay keys:** sign up free at developer.ebay.com, create an app, and copy the
-   *Production* App ID (Client ID) and Cert ID (Client Secret). In Cloudflare Pages →
-   Settings → Variables and secrets add `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` (type *Secret*).
-2. **Phone app:** install ntfy (iOS/Android), subscribe to a hard-to-guess topic name,
-   then paste the same name under *Edit searches → Phone alerts* on `/auctions` and tap
-   *Send test alert*.
-3. **Schedule:** pick any long random string as `ALERTS_KEY`. Add it as a Cloudflare
-   Pages secret, and as a GitHub repository secret (Settings → Secrets and variables →
-   Actions). `.github/workflows/auction-alerts.yml` then checks every 10 minutes and
-   pushes each watched auction once when it reaches its *Minutes left* threshold.
-
-eBay's API shows live listings only, not sold prices; each search links to eBay's
-sold results for comps. GitHub pauses scheduled workflows after 60 days with no
-commits to the repo; re-enable it from the Actions tab if alerts stop.
+Trading Card Singles, soonest ending first). Needs `EBAY_CLIENT_ID` and
+`EBAY_CLIENT_SECRET` (a Production keyset from developer.ebay.com) as Cloudflare
+Pages secrets. eBay's API shows live listings only, not sold prices; each search
+links to eBay's sold results for comps.
