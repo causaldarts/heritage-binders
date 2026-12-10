@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Your cards</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2e8d2;--surface:#fbf5e6;--line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:#d9c69e}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 10%,var(--paper) 0%,#d9c69e 100%) fixed;color:var(--ink);font-family:var(--body);line-height:1.4}
+.wrap{max-width:900px;margin:0 auto;padding:26px 16px 40px}
+header{display:flex;align-items:center;gap:14px}
+header a{display:flex;flex:none}
+header img{width:64px;height:64px;flex:none;filter:drop-shadow(0 4px 10px rgba(22,43,71,.2))}
+.kick{font:600 .85rem var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--red);margin:0}
+h1{margin:0;font:700 clamp(1.9rem,6vw,2.7rem)/1 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
+.muted{color:var(--muted);font-size:.92rem}
+.tot{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:22px 0 6px}
+.tot div{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 2px 0 var(--line)}
+.tot b{display:block;font:700 1.6rem/1.1 var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
+.tot span{font:600 .78rem var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.tot .owed{border-left:6px solid var(--mustard)}
+h2{margin:30px 0 10px;font:700 1.35rem var(--cond);text-transform:uppercase;letter-spacing:.04em;color:var(--navy);display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.4)}
+h2 small{font:500 .95rem var(--body);text-transform:none;letter-spacing:0;color:var(--muted)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.f{font:600 .95rem var(--cond);letter-spacing:.04em;text-transform:uppercase;padding:5px 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:var(--navy);cursor:pointer}
+.f[aria-pressed=true]{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
+.list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
+.c{display:grid;grid-template-columns:74px 1fr auto;gap:12px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 2px 0 var(--line)}
+.c .ph{width:74px;height:74px;border-radius:6px;background:#efe3c6;display:grid;place-items:center;overflow:hidden;font-size:.7rem;color:var(--muted)}
+.c .ph img{width:100%;height:100%;object-fit:contain}
+.c .tt{font-weight:600;line-height:1.25}
+.c .tt a{color:inherit;text-decoration:none}.c .tt a:hover{text-decoration:underline}
+.c .sub{font-size:.85rem;color:var(--muted);margin-top:3px}
+.c .num{text-align:right;font-variant-numeric:tabular-nums}
+.c .num b{display:block;font:700 1.35rem/1 var(--cond);color:var(--navy)}
+.c .num span{font-size:.8rem;color:var(--muted)}
+.st{display:inline-block;font:700 .75rem var(--cond);letter-spacing:.1em;text-transform:uppercase;padding:2px 8px;border-radius:4px;margin-right:6px;vertical-align:1px}
+.st.holding{background:#e6d6b4;color:var(--navy-2)}.st.listed{background:var(--navy);color:#fff8ec}
+.st.sold{background:var(--mustard);color:var(--navy-2)}.st.paid{background:var(--green);color:#fff8ec}.st.returned{background:#cdbf9f;color:var(--navy-2)}
+details{margin-top:6px;font-size:.88rem}
+details summary{cursor:pointer;color:var(--navy);font-weight:600}
+.math{display:grid;grid-template-columns:auto auto;gap:2px 14px;justify-content:start;margin-top:6px;font-variant-numeric:tabular-nums}
+.math .r{text-align:right}
+.pay{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.pay td,.pay th{padding:8px 12px;border-bottom:1px solid var(--line);text-align:left}
+.pay th{font:600 .78rem var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.pay td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.how{background:var(--surface);border:1px dashed var(--line-2);border-radius:10px;padding:12px 14px;font-size:.92rem;color:var(--muted)}
+.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:10px}
+footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:36px;padding-top:16px;border-top:3px double rgba(31,58,95,.45);font:700 1.05rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
+footer b{color:var(--mustard)}
+@media (max-width:620px){.tot{grid-template-columns:1fr 1fr}.c{grid-template-columns:60px 1fr}.c .ph{width:60px;height:60px}.c .num{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><div><p class="kick">Gavel &amp; Glove</p><h1 id="who">Your cards</h1><div class="muted" id="upd"></div></div></header>
+  <main id="main"><p class="muted" style="margin-top:24px">Loading…</p></main>
+  <footer><img src="/brand/mark.svg" width="26" height="26" alt=""><span>Gavel <b>&amp;</b> Glove</span></footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $$=c=>c==null?"–":(c<0?"−":"")+"$"+(Math.abs(c)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"";
+const LABEL={holding:"With Nolan",listed:"Listed",sold:"Sold",paid:"Paid",returned:"Returned to you"};
+const PLAT={ebay:"eBay",collx:"CollX",other:"in person"};
+let data=null,show="all";
+const link=(location.pathname.match(/^\/c\/([\w-]+)/)||[])[1]||new URLSearchParams(location.search).get("l")||"";
+
+async function load(){
+  try{
+    const r=await fetch("/api/consign/friend?l="+encodeURIComponent(link),{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status===404?"This link doesn't work any more. Ask Nolan for a new one.":"Couldn't load your cards. Try again in a minute.");
+    data=await r.json();render();
+  }catch(e){$("main").innerHTML=`<p class="empty" style="margin-top:24px">${esc(e.message)}</p>`}
+}
+function card(it){
+  const ph=it.image?`<img src="/api/img?u=${encodeURIComponent(it.image)}" alt="" loading="lazy" onerror="this.remove()">`:"No photo";
+  const title=it.url&&it.status==="listed"?`<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>`:esc(it.title);
+  let sub="",num="";
+  if(it.status==="holding")sub=it.note?esc(it.note):"Waiting to be listed";
+  else if(it.status==="listed")sub=`Listed on ${PLAT[it.platform]||"eBay"}`,num=it.listPrice!=null?`<b>${$$(it.listPrice)}</b><span>asking</span>`:"";
+  else if(it.status==="returned")sub=it.note?esc(it.note):"Handed back to you";
+  else{
+    sub=`Sold ${day(it.soldAt)} on ${PLAT[it.platform]||"eBay"}${it.status==="paid"?" · paid out":""}`;
+    num=`<b>${$$(it.payout)}</b><span>to you</span>`;
+  }
+  const math=it.sale!=null?`<details><summary>How it adds up</summary><div class="math">
+    <span>Sold for</span><span class="r">${$$(it.sale)}</span>
+    <span>${PLAT[it.platform]||"Platform"} fees</span><span class="r">−${$$(it.fees||0)}</span>
+    <span>After fees</span><span class="r">${$$(it.net)}</span>
+    <span>Nolan's ${+it.rate}%</span><span class="r">−${$$(it.cut)}</span>
+    <span><b>Your share</b></span><span class="r"><b>${$$(it.payout)}</b></span></div></details>`:"";
+  return `<div class="c"><div class="ph">${ph}</div><div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${title}</div><div class="sub">${sub}</div>${math}</div><div class="num">${num}</div></div>`;
+}
+function render(){
+  const t=data.totals;
+  document.title="Gavel & Glove · "+data.name+"'s cards";
+  $("who").textContent=data.name+"'s cards";
+  $("upd").textContent=data.updated?"eBay checked "+new Date(data.updated).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
+  const groups=[["all","All"],["holding","With Nolan"],["listed","Listed"],["sold","Sold"],["paid","Paid"]];
+  const cnt=k=>k==="all"?data.items.length:data.items.filter(i=>i.status===k).length;
+  const items=data.items.filter(i=>show==="all"||i.status===show);
+  $("main").innerHTML=`
+  <div class="tot">
+    <div><b>${t.cards}</b><span>Cards</span></div>
+    <div><b>${t.listed}</b><span>Listed now</span></div>
+    <div><b>${$$(t.paid)}</b><span>Paid to you</span></div>
+    <div class="owed"><b>${$$(Math.max(0,t.owed))}</b><span>Coming to you</span></div>
+  </div>
+  <h2>Cards</h2>
+  <div class="filters">${groups.filter(([k])=>k==="all"||cnt(k)).map(([k,l])=>`<button class="f" data-k="${k}" aria-pressed="${show===k}">${l} ${cnt(k)}</button>`).join("")}</div>
+  <div class="list">${items.length?items.map(card).join(""):`<p class="empty">Nothing here yet.</p>`}</div>
+  <h2>Payments <small>${data.payouts.length?"":"none yet"}</small></h2>
+  ${data.payouts.length?`<table class="pay"><tr><th>Date</th><th>How</th><th style="text-align:right">Amount</th></tr>${data.payouts.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?` · ${esc(p.note)}`:""}</td><td class="n">${$$(p.amount)}</td></tr>`).join("")}</table>`:""}
+  <h2>How it works</h2>
+  <p class="how">When a card sells, the platform's fee comes off first. Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo. Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share the link.</p>`;
+  document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{show=b.dataset.k;render()});
+}
+load();
+</script>
+</body>
+</html>

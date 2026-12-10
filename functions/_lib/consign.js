@@ -1,0 +1,312 @@
+// Consignment tracker: friends' cards, eBay sync, payouts.
+// Money is kept in whole cents. A friend's payout on a sale = (sale - fees) - Nolan's cut (rate %, default 20).
+//
+// eBay sync needs a one-time eBay sign-in by the seller (user token), because sales and fees are private:
+//   EBAY_CLIENT_ID, EBAY_CLIENT_SECRET  (already set for Auction Watch)
+//   EBAY_RUNAME                         (the "RuName" from developer.ebay.com > User Tokens; not a secret)
+// The refresh token eBay hands back is kept in the private D1 database, never in this repo.
+import { getDoc, putDoc } from "./auth.js";
+
+const enc = new TextEncoder();
+const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+export const newLink = () => newId(18);             // 144 random bits: the friend's private link
+const cents = (v) => (v === "" || v == null || !isFinite(+v) ? null : Math.round(+v * 100));
+export { cents };
+
+// ---------- tables ----------
+let ready = false;
+export async function cdb(env) {
+  if (ready) return env.DB;
+  await env.DB.batch([
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_friends (id TEXT PRIMARY KEY, name TEXT NOT NULL, code TEXT UNIQUE NOT NULL,
+      link TEXT UNIQUE NOT NULL, rate REAL NOT NULL DEFAULT 20, venmo TEXT, created INTEGER)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_items (id TEXT PRIMARY KEY, friend_id TEXT NOT NULL, title TEXT NOT NULL,
+      image TEXT, url TEXT, platform TEXT NOT NULL DEFAULT 'ebay', ebay_id TEXT, status TEXT NOT NULL DEFAULT 'holding',
+      list_price INTEGER, sale INTEGER, fees INTEGER, rate REAL, sold_at INTEGER, order_id TEXT, payout_id TEXT,
+      note TEXT, added INTEGER, updated INTEGER)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS cs_items_friend ON cs_items(friend_id)`),
+    env.DB.prepare(`CREATE INDEX IF NOT EXISTS cs_items_ebay ON cs_items(ebay_id)`),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_payouts (id TEXT PRIMARY KEY, friend_id TEXT NOT NULL, amount INTEGER NOT NULL,
+      paid_at INTEGER NOT NULL, method TEXT, note TEXT)`),
+    // Every listing of Nolan's that the sync has seen, so new ones can be linked to a friend.
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_ebay (item_id TEXT PRIMARY KEY, title TEXT, image TEXT, url TEXT, price INTEGER,
+      sku TEXT, state TEXT, sale INTEGER, fees INTEGER, sold_at INTEGER, order_id TEXT, hidden INTEGER DEFAULT 0,
+      first_seen INTEGER, last_seen INTEGER)`),
+  ]);
+  ready = true;
+  return env.DB;
+}
+
+// ---------- money ----------
+export function split(item) {
+  if (item.sale == null) return null;
+  const net = item.sale - (item.fees || 0);
+  const cut = Math.round(net * (item.rate ?? 20) / 100);
+  return { net, cut, payout: net - cut };
+}
+export const statusOf = (it) => (it.status === "sold" && it.payout_id ? "paid" : it.status);
+
+// ---------- eBay user sign-in ----------
+const SCOPES = [
+  "https://api.ebay.com/oauth/api_scope",
+  "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
+].join(" ");
+const USER_KEY = "consign/ebay-user";
+const SYNC_KEY = "consign/sync";
+
+export function ebaySetupProblem(env) {
+  const m = ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "EBAY_RUNAME"].filter((k) => !env[k]);
+  return m.length ? "eBay sync needs these Cloudflare settings: " + m.join(", ") : "";
+}
+async function hmac(key, msg) {
+  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return b64url(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
+}
+// "state" sent to eBay and checked on the way back, so only a sign-in Nolan started is accepted.
+export async function makeState(env) {
+  const exp = String(Date.now() + 15 * 60e3);
+  return exp + "." + (await hmac("consign-state:" + env.ADMIN_PASSWORD, exp));
+}
+export async function stateOk(env, s) {
+  const m = /^(\d+)\.([\w-]+)$/.exec(s || "");
+  return !!m && +m[1] > Date.now() && m[2] === (await hmac("consign-state:" + env.ADMIN_PASSWORD, m[1]));
+}
+export function authUrl(env, state) {
+  return "https://auth.ebay.com/oauth2/authorize?client_id=" + encodeURIComponent(env.EBAY_CLIENT_ID) +
+    "&redirect_uri=" + encodeURIComponent(env.EBAY_RUNAME) + "&response_type=code&scope=" + encodeURIComponent(SCOPES) +
+    "&state=" + encodeURIComponent(state);
+}
+async function tokenCall(env, body) {
+  const r = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded", authorization: "Basic " + btoa(env.EBAY_CLIENT_ID + ":" + env.EBAY_CLIENT_SECRET) },
+    body: new URLSearchParams(body),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("eBay sign-in failed (" + r.status + "): " + (j.error_description || j.error || ""));
+  return j;
+}
+export async function finishSignIn(env, code) {
+  const j = await tokenCall(env, { grant_type: "authorization_code", code, redirect_uri: env.EBAY_RUNAME });
+  await putDoc(env, USER_KEY, {
+    refresh: j.refresh_token, refreshExp: Date.now() + (j.refresh_token_expires_in || 0) * 1000,
+    access: j.access_token, accessExp: Date.now() + (j.expires_in || 7200) * 1000, connected: Date.now(),
+  });
+}
+export async function disconnect(env) { await putDoc(env, USER_KEY, {}); }
+async function userToken(env) {
+  const u = await getDoc(env, USER_KEY);
+  if (!u || !u.refresh) return null;
+  if (u.access && u.accessExp > Date.now() + 60e3) return u.access;
+  const j = await tokenCall(env, { grant_type: "refresh_token", refresh_token: u.refresh, scope: SCOPES });
+  u.access = j.access_token; u.accessExp = Date.now() + (j.expires_in || 7200) * 1000;
+  await putDoc(env, USER_KEY, u);
+  return u.access;
+}
+export async function ebayStatus(env) {
+  const u = (await getDoc(env, USER_KEY)) || {};
+  const s = (await getDoc(env, SYNC_KEY)) || {};
+  return { setup: ebaySetupProblem(env), connected: !!u.refresh, connectedAt: u.connected || null,
+    expires: u.refreshExp || null, lastSync: s.at || null, error: s.error || "" };
+}
+
+// ---------- eBay reads ----------
+const tag = (xml, t) => { const m = new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">").exec(xml); return m ? m[1] : ""; };
+const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
+
+// All of Nolan's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.
+async function activeListings(env, token) {
+  const out = [];
+  for (let page = 1, pages = 1; page <= pages && page <= 10; page++) {
+    const body = `<?xml version="1.0" encoding="utf-8"?><GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+<ActiveList><Include>true</Include><Pagination><EntriesPerPage>200</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination></ActiveList>
+<DetailLevel>ReturnAll</DetailLevel></GetMyeBaySellingRequest>`;
+    const r = await fetch("https://api.ebay.com/ws/api.dll", {
+      method: "POST", body,
+      headers: { "content-type": "text/xml", "X-EBAY-API-SITEID": "0", "X-EBAY-API-COMPATIBILITY-LEVEL": "1349",
+        "X-EBAY-API-CALL-NAME": "GetMyeBaySelling", "X-EBAY-API-IAF-TOKEN": token },
+    });
+    const xml = await r.text();
+    if (!r.ok || /<Ack>Failure<\/Ack>/.test(xml)) throw new Error("eBay listings: " + (unxml(tag(xml, "LongMessage")) || "HTTP " + r.status));
+    const list = tag(xml, "ActiveList");
+    pages = +tag(tag(list, "PaginationResult"), "TotalNumberOfPages") || 1;
+    for (const m of list.matchAll(/<Item>([\s\S]*?)<\/Item>/g)) {
+      const x = m[1];
+      const price = tag(tag(x, "SellingStatus"), "CurrentPrice") || tag(x, "BuyItNowPrice") || tag(x, "StartPrice");
+      out.push({
+        item_id: tag(x, "ItemID"), title: unxml(tag(x, "Title")), sku: unxml(tag(x, "SKU")),
+        price: cents(price), image: bigImage(unxml(tag(tag(x, "PictureDetails"), "GalleryURL"))),
+        url: unxml(tag(tag(x, "ListingDetails"), "ViewItemURL")) || "https://www.ebay.com/itm/" + tag(x, "ItemID"),
+      });
+    }
+  }
+  return out;
+}
+
+// Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price.
+async function orders(env, token, since) {
+  const out = [];
+  let url = "https://api.ebay.com/sell/fulfillment/v1/order?limit=200&filter=" +
+    encodeURIComponent("creationdate:[" + new Date(since).toISOString() + "..]");
+  for (let i = 0; url && i < 10; i++) {
+    const r = await fetch(url, { headers: { authorization: "Bearer " + token } });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error("eBay orders: " + (j.errors?.[0]?.message || "HTTP " + r.status));
+    for (const o of j.orders || []) {
+      const dead = o.cancelStatus?.cancelState === "CANCELED" || o.orderPaymentStatus === "FULLY_REFUNDED";
+      const lines = o.lineItems || [];
+      const fee = cents(o.totalMarketplaceFee?.value) || 0;
+      const sum = lines.reduce((a, l) => a + (cents(l.lineItemCost?.value) || 0), 0) || 1;
+      for (const l of lines) {
+        const sale = cents(l.lineItemCost?.value) || 0;
+        out.push({ item_id: l.legacyItemId, sku: l.sku || "", title: l.title || "", sale,
+          fees: Math.round(fee * sale / sum), sold_at: Date.parse(o.creationDate) || Date.now(), order_id: o.orderId, dead });
+      }
+    }
+    url = j.next || null;
+  }
+  return out;
+}
+
+// ---------- sync ----------
+const codeOf = (sku) => String(sku || "").trim().split(/[-_ /.#]/)[0].toUpperCase();
+
+export async function sync(env) {
+  const DB = await cdb(env);
+  const status = (await getDoc(env, SYNC_KEY)) || {};
+  try {
+    const token = await userToken(env);
+    if (!token) return { skipped: "eBay not connected" };
+    const now = Date.now();
+    const since = Math.min(status.ordersFrom || now - 90 * 864e5, now - 3 * 864e5);
+    const [live, sold] = await Promise.all([activeListings(env, token), orders(env, token, since)]);
+    const friends = (await DB.prepare("SELECT id, code, rate FROM cs_friends").all()).results;
+    const byCode = new Map(friends.map((f) => [f.code, f]));
+    const items = (await DB.prepare("SELECT * FROM cs_items WHERE ebay_id IS NOT NULL OR (status = 'holding' AND platform = 'ebay')").all()).results;
+    const byEbay = new Map(items.filter((i) => i.ebay_id).map((i) => [i.ebay_id, i]));
+    const known = new Map((await DB.prepare("SELECT item_id FROM cs_ebay WHERE state = 'active'").all()).results.map((r) => [r.item_id, r]));
+    const stmts = [];
+
+    // 1. Live listings: remember them, keep linked cards "listed", and link by custom label when it names a friend.
+    const liveIds = new Set();
+    for (const l of live) {
+      liveIds.add(l.item_id);
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, image, url, price, sku, state, first_seen, last_seen)
+        VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?) ON CONFLICT(item_id) DO UPDATE SET title = excluded.title, image = excluded.image,
+        url = excluded.url, price = excluded.price, sku = excluded.sku, state = 'active', last_seen = excluded.last_seen`)
+        .bind(l.item_id, l.title, l.image, l.url, l.price, l.sku, now, now));
+      const it = byEbay.get(l.item_id);
+      if (it) {
+        if (it.status !== "sold") stmts.push(DB.prepare("UPDATE cs_items SET status = 'listed', title = ?, image = ?, url = ?, list_price = ?, updated = ? WHERE id = ?")
+          .bind(l.title, l.image, l.url, l.price, now, it.id));
+        continue;
+      }
+      const f = byCode.get(codeOf(l.sku));
+      if (!f) continue;
+      // A relisted card: same friend, same title, waiting "with Nolan" after its last listing ended.
+      const again = items.find((i) => i.friend_id === f.id && i.status === "holding" && i.title === l.title);
+      if (again) {
+        stmts.push(DB.prepare("UPDATE cs_items SET ebay_id = ?, status = 'listed', image = ?, url = ?, list_price = ?, note = NULL, updated = ? WHERE id = ?")
+          .bind(l.item_id, l.image, l.url, l.price, now, again.id));
+        again.status = "listed"; again.ebay_id = l.item_id;
+      } else {
+        stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, list_price, rate, added, updated)
+          VALUES (?, ?, ?, ?, ?, 'ebay', ?, 'listed', ?, ?, ?, ?)`).bind(newId(), f.id, l.title, l.image, l.url, l.item_id, l.price, f.rate, now, now));
+      }
+      byEbay.set(l.item_id, { ebay_id: l.item_id });
+    }
+
+    // 2. Sales: fill in sale price and eBay's fee. A cancelled or refunded order puts the card back "with Nolan".
+    const soldIds = new Set();
+    for (const s of sold) {
+      if (!s.item_id) continue;
+      const it = byEbay.get(s.item_id);
+      if (s.dead) {
+        if (it && it.id && it.order_id === s.order_id && !it.payout_id) stmts.push(DB.prepare(
+          "UPDATE cs_items SET status = 'holding', sale = NULL, fees = NULL, sold_at = NULL, order_id = NULL, note = 'Sale was cancelled', updated = ? WHERE id = ?").bind(now, it.id));
+        continue;
+      }
+      soldIds.add(s.item_id);
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, state, sale, fees, sold_at, order_id, first_seen, last_seen)
+        VALUES (?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
+        sold_at = excluded.sold_at, order_id = excluded.order_id, last_seen = excluded.last_seen`)
+        .bind(s.item_id, s.title, s.sku, s.sale, s.fees, s.sold_at, s.order_id, now, now));
+      if (it && it.id) {
+        // Don't overwrite numbers Nolan has corrected by hand on an order we've already recorded.
+        if (it.order_id !== s.order_id) stmts.push(DB.prepare(
+          "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
+          .bind(s.sale, s.fees, s.sold_at, s.order_id, now, it.id));
+      } else if (!it) {
+        const f = byCode.get(codeOf(s.sku));
+        if (f) {
+          stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, url, added, updated)
+            VALUES (?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, s.title, s.item_id, s.sale, s.fees, f.rate, s.sold_at,
+            s.order_id, "https://www.ebay.com/itm/" + s.item_id, now, now));
+          byEbay.set(s.item_id, { ebay_id: s.item_id });
+        }
+      }
+    }
+
+    // 3. Listings that disappeared without a sale ended unsold: the card is back "with Nolan".
+    for (const it of items) {
+      if (it.status === "listed" && it.ebay_id && !liveIds.has(it.ebay_id) && !soldIds.has(it.ebay_id)) {
+        stmts.push(DB.prepare("UPDATE cs_items SET status = 'holding', note = 'Listing ended without a sale', updated = ? WHERE id = ?").bind(now, it.id));
+      }
+    }
+    for (const id of known.keys()) if (!liveIds.has(id) && !soldIds.has(id))
+      stmts.push(DB.prepare("UPDATE cs_ebay SET state = 'ended' WHERE item_id = ? AND state = 'active'").bind(id));
+
+    for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+    await putDoc(env, SYNC_KEY, { at: now, error: "", ordersFrom: now, listings: live.length, orders: sold.length });
+    return { ok: true, listings: live.length, orders: sold.length };
+  } catch (e) {
+    await putDoc(env, SYNC_KEY, { ...status, error: e.message, tried: Date.now() });
+    return { error: e.message };
+  }
+}
+
+export async function syncIfStale(env, minutes) {
+  const s = (await getDoc(env, SYNC_KEY)) || {};
+  if (Date.now() - Math.max(s.at || 0, s.tried || 0) < minutes * 60e3) return null;
+  return sync(env);
+}
+
+// ---------- views ----------
+export function itemOut(it, forFriend) {
+  const sp = split(it) || {};
+  const o = {
+    id: it.id, title: it.title, image: it.image || "", url: it.url || "", platform: it.platform, status: statusOf(it),
+    listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: it.rate ?? 20, net: sp.net ?? null, cut: sp.cut ?? null,
+    payout: sp.payout ?? null, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null,
+  };
+  if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
+  return o;
+}
+export function totals(items, payouts) {
+  const t = { cards: items.length, holding: 0, listed: 0, sold: 0, salesTotal: 0, earned: 0, paid: 0, owed: 0 };
+  for (const it of items) {
+    const st = statusOf(it);
+    if (st === "holding") t.holding++; else if (st === "listed") t.listed++; else if (st === "sold" || st === "paid") t.sold++;
+    const sp = split(it);
+    if (sp && it.status === "sold") { t.salesTotal += it.sale; t.earned += sp.payout; }
+  }
+  t.paid = payouts.reduce((a, p) => a + p.amount, 0);
+  t.owed = t.earned - t.paid;
+  return t;
+}
+export async function friendView(env, link) {
+  const DB = await cdb(env);
+  const f = await DB.prepare("SELECT * FROM cs_friends WHERE link = ?").bind(link).first();
+  if (!f) return null;
+  const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? ORDER BY COALESCE(sold_at, added) DESC").bind(f.id).all()).results;
+  const payouts = (await DB.prepare("SELECT * FROM cs_payouts WHERE friend_id = ? ORDER BY paid_at DESC").bind(f.id).all()).results;
+  const s = (await getDoc(env, SYNC_KEY)) || {};
+  return {
+    name: f.name, rate: f.rate, updated: s.at || null,
+    items: items.map((i) => itemOut(i, true)),
+    payouts: payouts.map((p) => ({ amount: p.amount, paidAt: p.paid_at, method: p.method || "", note: p.note || "" })),
+    totals: totals(items, payouts),
+  };
+}

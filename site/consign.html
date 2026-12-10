@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Consignments</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2e8d2;--surface:#fbf5e6;--line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:#d9c69e}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 10%,var(--paper) 0%,#d9c69e 100%) fixed;color:var(--ink);font-family:var(--body);line-height:1.4}
+a{color:var(--navy)}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:3px double rgba(31,58,95,.4);position:sticky;top:0;background:rgba(242,232,210,.94);backdrop-filter:blur(6px);z-index:5}
+header img{width:40px;height:40px}
+header h1{margin:0;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+header h1 small{display:block;font:600 .75rem var(--cond);letter-spacing:.18em;color:var(--red)}
+header .sp{flex:1}
+main{max-width:1000px;margin:0 auto;padding:18px 16px 40px}
+button,.btn{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:6px;padding:8px 13px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
+button.gold{background:var(--mustard);color:var(--navy-2)}
+button.danger{background:transparent;color:var(--red);border:1px solid var(--line-2)}
+button.sm{padding:4px 9px;font-size:.85rem}
+button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:6px;padding:7px 9px}
+.muted{color:var(--muted);font-size:.9rem}
+.err{background:#f6d9d2;border:1px solid #d79b8f;color:#7a2219;padding:9px 12px;border-radius:8px;margin:0 0 14px}
+.ok{background:#dbe8dc;border:1px solid #9fbea6;color:#1f4a32;padding:9px 12px;border-radius:8px;margin:0 0 14px}
+.box{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;box-shadow:0 2px 0 var(--line);margin-bottom:14px}
+.sync{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sync .dot{width:10px;height:10px;border-radius:50%;background:var(--green)}.sync .dot.off{background:var(--red)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 14px}
+.tab{font:600 1rem var(--cond);letter-spacing:.04em;text-transform:uppercase;padding:6px 13px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:var(--navy)}
+.tab[aria-pressed=true]{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
+.tab .n{opacity:.7;margin-left:3px}
+h2{margin:22px 0 10px;font:700 1.3rem var(--cond);text-transform:uppercase;letter-spacing:.04em;color:var(--navy);display:flex;align-items:center;gap:10px}
+h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.35)}
+.friends{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.fr{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--navy);border-radius:10px;padding:12px 14px;box-shadow:0 2px 0 var(--line)}
+.fr.owes{border-left-color:var(--mustard)}
+.fr h3{margin:0;font:700 1.35rem var(--cond);text-transform:uppercase;color:var(--navy);display:flex;gap:8px;align-items:baseline}
+.code{font:700 .78rem var(--cond);letter-spacing:.1em;background:#e6d6b4;color:var(--navy-2);border-radius:4px;padding:1px 6px}
+.fr .nums{display:flex;gap:14px;margin:8px 0;font-size:.85rem;color:var(--muted)}
+.fr .nums b{display:block;font:700 1.25rem var(--cond);color:var(--navy)}
+.fr .acts{display:flex;gap:6px;flex-wrap:wrap}
+.rows{display:flex;flex-direction:column;gap:8px}
+.row{display:grid;grid-template-columns:auto 56px 1fr auto;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.row.noch{grid-template-columns:56px 1fr auto}
+.row .ph{width:56px;height:56px;background:#efe3c6;border-radius:5px;overflow:hidden;display:grid;place-items:center;font-size:.65rem;color:var(--muted)}
+.row .ph img{width:100%;height:100%;object-fit:contain}
+.row .tt{font-weight:600;font-size:.95rem;line-height:1.25}
+.row .sub{font-size:.82rem;color:var(--muted);margin-top:2px}
+.row .r{text-align:right;display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.row .r span{display:flex;gap:6px}
+.row .r b{font:700 1.15rem var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
+.st{display:inline-block;font:700 .7rem var(--cond);letter-spacing:.1em;text-transform:uppercase;padding:1px 7px;border-radius:4px;margin-right:6px;vertical-align:1px}
+.st.holding{background:#e6d6b4;color:var(--navy-2)}.st.listed{background:var(--navy);color:#fff8ec}.st.sold{background:var(--mustard);color:var(--navy-2)}.st.paid{background:var(--green);color:#fff8ec}.st.returned{background:#cdbf9f}.st.active{background:var(--navy);color:#fff8ec}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.bar .sp{flex:1}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:10px}
+.signin{max-width:340px;margin:12vh auto;text-align:center}
+.signin input{width:100%;margin:12px 0}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:12px;max-width:520px;width:calc(100% - 24px);padding:0}
+dialog::backdrop{background:rgba(22,43,71,.45)}
+.dlg{padding:18px}
+.dlg h3{margin:0 0 6px;font:700 1.35rem var(--cond);text-transform:uppercase;color:var(--navy)}
+.fl{display:flex;flex-direction:column;gap:3px;margin-top:10px;font:600 .78rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.fl input,.fl select,.fl textarea{text-transform:none;letter-spacing:0;font:1rem var(--body);width:100%}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.calc{margin-top:10px;font-size:.92rem;background:#f3ead4;border-radius:8px;padding:8px 10px;font-variant-numeric:tabular-nums}
+table.pay{width:100%;border-collapse:collapse;font-size:.92rem}
+table.pay td{padding:6px 4px;border-bottom:1px solid var(--line)}
+table.pay td.n{text-align:right;font-weight:600}
+@media (max-width:620px){.row{grid-template-columns:auto 48px 1fr}.row.noch{grid-template-columns:48px 1fr}.row .r{grid-column:1/-1;flex-direction:row;justify-content:flex-end;align-items:center}.row .ph{width:48px;height:48px}.two{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <a href="/"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a>
+  <h1><small>Gavel &amp; Glove</small>Consignments</h1>
+  <span class="sp"></span>
+  <button class="ghost sm" id="addFriendBtn" hidden>+ Friend</button>
+</header>
+<main id="main"></main>
+<dialog id="dlg"><form class="dlg" id="form" method="dialog"></form></dialog>
+<script>
+const TOKEN_KEY="heritage-owner-token";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const $$=c=>c==null?"–":(c<0?"−":"")+"$"+(Math.abs(c)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const dol=c=>c==null?"":(c/100).toFixed(2);
+const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric"}):"";
+const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":day(t)};
+const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
+const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
+let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
+let D=null,view="friends",fid=null,flash="",picked=new Set();
+
+async function api(path,opt={}){
+  const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
+  const r=await fetch(path,Object.assign({},opt,{headers:h}));
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&path!=="/api/login"){setToken(null);showSignin();throw new Error("sign in")}
+  if(!r.ok)throw new Error(j.error||("Request failed ("+r.status+")"));
+  return j;
+}
+function setToken(t){token=t||null;try{t?localStorage.setItem(TOKEN_KEY,t):localStorage.removeItem(TOKEN_KEY)}catch(e){}}
+function showSignin(msg){
+  $("addFriendBtn").hidden=true;
+  $("main").innerHTML=`<form class="signin box" id="si"><img src="/brand/mark.svg" width="56" height="56" alt=""><h2 style="justify-content:center">Owner sign-in</h2><p class="muted">Same password as the binders.</p>${msg?`<p class="err">${esc(msg)}</p>`:""}<input type="password" id="pw" placeholder="Password" autocomplete="current-password" required><button>Sign in</button></form>`;
+  $("si").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});setToken(j.token);load()}catch(err){showSignin(err.message)}};
+}
+async function load(force){
+  if(!token)return showSignin();
+  if(!D)$("main").innerHTML=`<p class="muted">Loading…</p>`;
+  try{D=await api("/api/consign"+(force?"?sync=1":""));if(D.synced&&D.synced.error)flash="eBay check failed: "+D.synced.error;render()}
+  catch(e){if(e.message!=="sign in")$("main").innerHTML=`<p class="err">${esc(e.message)}</p>`}
+}
+async function act(body,msg){
+  try{D=await api("/api/consign",{method:"POST",body:JSON.stringify(body)});flash=msg||"";render();return true}
+  catch(e){if(e.message!=="sign in")alertBox(e.message);return false}
+}
+function alertBox(m){const el=document.querySelector("#form .err");if(el&&$("dlg").open){el.textContent=m;el.hidden=false}else{flash="!"+m;render()}}
+
+function syncBox(){
+  const e=D.ebay;
+  if(e.setup)return `<div class="box"><b>eBay sync isn't set up yet.</b> <span class="muted">${esc(e.setup)}. Until then you can still add cards and record sales by hand.</span></div>`;
+  if(!e.connected)return `<div class="box sync"><span class="dot off"></span><span><b>eBay not connected.</b> <span class="muted">Sign in once so sales and fees fill in on their own.</span></span><span style="flex:1"></span><button class="gold" id="connect">Connect eBay</button></div>`;
+  return `<div class="box sync"><span class="dot${e.error?" off":""}"></span><span><b>eBay connected.</b> <span class="muted">${e.lastSync?"Checked "+ago(e.lastSync):"Not checked yet"}${e.error?" · last try failed: "+esc(e.error):""}</span></span><span style="flex:1"></span><button class="ghost sm" id="syncNow">Check now</button></div>`;
+}
+function ph(img){return `<div class="ph">${img?`<img src="/api/img?u=${encodeURIComponent(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:"No photo"}</div>`}
+function itemsOf(id){return D.items.filter(i=>i.friendId===id)}
+
+function render(){
+  $("addFriendBtn").hidden=false;
+  const p=new URLSearchParams(location.search);
+  if(p.get("ebay")){const s=p.get("ebay");flash=s==="connected"?"eBay connected. Your listings and sales are loading.":"!eBay sign-in "+(s==="declined"?"was cancelled.":s==="expired"?"took too long. Try again.":"failed: "+(p.get("why")||""));history.replaceState(null,"","/consign")}
+  const f=fid&&D.friends.find(x=>x.id===fid);if(!f)fid=null;
+  const inboxN=D.inbox.length;
+  let h=(flash?`<p class="${flash[0]==="!"?"err":"ok"}">${esc(flash.replace(/^!/,""))}</p>`:"")+syncBox();
+  h+=`<nav class="tabs"><button class="tab" data-v="friends" aria-pressed="${view==="friends"&&!fid}">Friends<span class="n">${D.friends.length}</span></button><button class="tab" data-v="inbox" aria-pressed="${view==="inbox"}">Not linked yet<span class="n">${inboxN}</span></button>${f?`<button class="tab" aria-pressed="true">${esc(f.name)}</button>`:""}</nav>`;
+  if(f)h+=friendHtml(f);else if(view==="inbox")h+=inboxHtml();else h+=friendsHtml();
+  $("main").innerHTML=h;flash="";wire();
+}
+function friendsHtml(){
+  if(!D.friends.length)return `<div class="empty">No friends yet. Tap <b>+ Friend</b> to add the first one. Their code (like JAKE) is what you put in eBay's Custom label so listings link to them on their own.</div>`;
+  const owed=D.friends.reduce((a,f)=>a+Math.max(0,f.totals.owed),0);
+  return `<p class="muted">You owe ${$$(owed)} in total across everyone.</p><div class="friends">${D.friends.map(f=>{const t=f.totals;return `<div class="fr${t.owed>0?" owes":""}">
+    <h3>${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
+    <div class="nums"><span><b>${t.holding}</b>with you</span><span><b>${t.listed}</b>listed</span><span><b>${t.sold}</b>sold</span><span><b>${$$(t.owed)}</b>owed</span></div>
+    <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Paid</button>`:""}<button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
+}
+function inboxHtml(){
+  if(!D.ebay.connected)return `<div class="empty">Connect eBay first. Your new listings will show up here so you can link them to a friend.</div>`;
+  if(!D.inbox.length)return `<div class="empty">Every recent listing is linked or hidden. Listings whose Custom label starts with a friend's code link on their own.</div>`;
+  const opts=D.friends.map(f=>`<option value="${f.id}">${esc(f.name)} (${esc(f.code)})</option>`).join("");
+  return `<p class="muted">Your eBay listings that aren't linked to a friend. Tick a batch, pick who they belong to, and link them. Hide your own cards so they stay out of the way.</p>
+  <div class="bar"><label><input type="checkbox" id="all"> All</label><span class="sp"></span><select id="who"><option value="">Pick a friend…</option>${opts}</select><button id="link">Link</button><button class="ghost" id="hide">Mine, hide</button></div>
+  <div class="rows">${D.inbox.map(e=>`<label class="row"><input type="checkbox" data-pick="${esc(e.ebayId)}"${picked.has(e.ebayId)?" checked":""}>${ph(e.image)}<div><div class="tt">${esc(e.title)}</div><div class="sub"><span class="st ${e.state}">${e.state==="sold"?"Sold "+day(e.soldAt):"Listed"}</span>${e.sku?"Custom label "+esc(e.sku)+" · ":""}<a href="${esc(e.url)}" target="_blank" rel="noopener">eBay ${esc(e.ebayId)}</a></div></div><div class="r"><b>${$$(e.state==="sold"?e.sale:e.price)}</b></div></label>`).join("")}</div>`;
+}
+function itemRow(it){
+  const sub=[PLAT[it.platform]];
+  if(it.status==="listed"&&it.listPrice!=null)sub.push("asking "+$$(it.listPrice));
+  if(it.sale!=null)sub.push("sold "+$$(it.sale)+" − fees "+$$(it.fees||0)+" − your "+(+it.rate)+"% "+$$(it.cut)+" "+day(it.soldAt));
+  if(it.note)sub.push(esc(it.note));
+  const right=it.payout!=null?`<b>${$$(it.payout)}</b>`:"";
+  const btns=(it.status==="holding"||it.status==="listed")&&it.platform!=="ebay"||it.status==="holding"?`<button class="gold sm" data-sold="${it.id}">Sold</button>`:"";
+  return `<div class="row noch">${ph(it.image)}<div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>`:esc(it.title)}</div><div class="sub">${sub.join(" · ")}</div></div><div class="r">${right}<span>${btns}<button class="ghost sm" data-edit="${it.id}">Edit</button></span></div></div>`;
+}
+function friendHtml(f){
+  const t=f.totals,items=itemsOf(f.id),pays=D.payouts.filter(p=>p.friendId===f.id);
+  const order={sold:0,listed:1,holding:2,paid:3,returned:4};
+  items.sort((a,b)=>order[a.status]-order[b.status]);
+  return `<div class="box"><div class="bar" style="margin:0"><div><h3 style="margin:0;font:700 1.6rem var(--cond);text-transform:uppercase;color:var(--navy)">${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
+    <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${+f.rate}%${f.venmo?" · Venmo "+esc(f.venmo):""}</div></div><span class="sp"></span>
+    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Paid</button>`:""}<button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
+  <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
+  <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, link listings from <i>Not linked yet</i>, or add cards here.</div>`}</div>
+  <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
+}
+
+function dialog(html,onSubmit){
+  $("form").innerHTML=html+`<p class="err" hidden></p><div class="actions"><button type="button" class="ghost" id="dx">Cancel</button><button id="dok">Save</button></div>`;
+  $("dx").onclick=()=>$("dlg").close();
+  $("form").onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData($("form")));$("dok").disabled=true;const ok=await onSubmit(fd);$("dok").disabled=false;if(ok)$("dlg").close()};
+  $("dlg").showModal();
+}
+function friendForm(f){
+  dialog(`<h3>${f?"Settings":"Add a friend"}</h3>
+  <div class="two"><label class="fl">Name<input name="name" required value="${esc(f?.name)}"></label><label class="fl">Code<input name="code" maxlength="12" placeholder="JAKE" value="${esc(f?.code)}" style="text-transform:uppercase"></label></div>
+  <p class="muted" style="margin:6px 0 0">Put the code in eBay's Custom label (or start it with the code, like JAKE-01) and the listing links to them.</p>
+  <div class="two"><label class="fl">Your cut %<input name="rate" type="number" min="0" max="100" step="0.5" value="${f?f.rate:20}"></label><label class="fl">Venmo<input name="venmo" placeholder="@name" value="${esc(f?.venmo)}"></label></div>
+  ${f?`<div class="actions" style="justify-content:flex-start"><button type="button" class="ghost sm" id="reset">New private link</button><button type="button" class="danger sm" id="del">Delete friend</button></div>`:""}`,
+  fd=>act(f?{action:"updateFriend",id:f.id,...fd}:{action:"addFriend",...fd},f?"Saved.":"Added "+fd.name+". Copy their link from the card."));
+  if(f){$("reset").onclick=async()=>{if(await act({action:"resetLink",id:f.id},"New link made. The old one no longer works."))$("dlg").close()};
+        $("del").onclick=async()=>{if(await act({action:"deleteFriend",id:f.id},"Deleted."))$("dlg").close()}}
+}
+function soldForm(it){
+  dialog(`<h3>Sold</h3><p class="muted" style="margin:0">${esc(it.title)}</p>
+  <div class="two"><label class="fl">Where<select name="platform"><option value="collx"${it.platform==="collx"?" selected":""}>CollX</option><option value="other"${it.platform==="other"?" selected":""}>Other / in person</option><option value="ebay"${it.platform==="ebay"?" selected":""}>eBay</option></select></label>
+  <label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label></div>
+  <label class="fl">What you received after fees<input name="received" type="number" step="0.01" min="0" required></label>
+  <div class="calc" id="calc"></div>`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
+  const upd=()=>{const g=+$("form").received.value||0,net=Math.round(g*100),cut=Math.round(net*it.rate/100);$("calc").innerHTML=`Your ${+it.rate}%: ${$$(cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-cut)}</b>`};
+  $("form").received.oninput=upd;upd();
+}
+function friendName(id){return (D.friends.find(f=>f.id===id)||{}).name||""}
+function editForm(it){
+  const locked=!!it.payoutId;
+  dialog(`<h3>Edit card</h3>
+  <label class="fl">Title<input name="title" value="${esc(it.title)}"></label>
+  <div class="two"><label class="fl">Status<select name="status">${["holding","listed","sold","returned"].map(s=>`<option value="${s}"${(it.status==="paid"?"sold":it.status)===s?" selected":""}>${{holding:"With you",listed:"Listed",sold:"Sold",returned:"Returned to friend"}[s]}</option>`).join("")}</select></label>
+  <label class="fl">Belongs to<select name="friendId">${D.friends.map(f=>`<option value="${f.id}"${f.id===it.friendId?" selected":""}>${esc(f.name)}</option>`).join("")}</select></label></div>
+  <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" value="${dol(it.sale)}"${locked?" disabled":""}></label><label class="fl">Fees<input name="fees" type="number" step="0.01" value="${dol(it.fees)}"${locked?" disabled":""}></label></div>
+  <div class="two"><label class="fl">Asking price<input name="listPrice" type="number" step="0.01" value="${dol(it.listPrice)}"></label><label class="fl">Your cut %<input name="rate" type="number" step="0.5" min="0" max="100" value="${+it.rate}"></label></div>
+  <label class="fl">Note (your friend sees this)<input name="note" maxlength="300" value="${esc(it.note)}"></label>
+  ${locked?`<p class="muted">Paid out, so the sale numbers are locked. Undo the payment to change them.</p>`:""}
+  <div class="actions" style="justify-content:flex-start"><button type="button" class="danger sm" id="rm">Remove card</button></div>`,
+  fd=>act({action:"updateItem",id:it.id,...fd},"Saved."));
+  $("rm").onclick=async()=>{if(await act({action:"removeItem",id:it.id},"Removed."))$("dlg").close()};
+}
+function addCardsForm(f){
+  dialog(`<h3>Add cards for ${esc(f.name)}</h3><p class="muted" style="margin:0">For cards you have but haven't listed, or ones going on CollX. eBay listings with ${esc(f.code)} in the Custom label add themselves.</p>
+  <label class="fl">One card per line<textarea name="titles" rows="7" required placeholder="2024 Bowman Chrome 1st Auto Jane Doe /250"></textarea></label>
+  <div class="two"><label class="fl">Where it'll sell<select name="platform"><option value="ebay">eBay</option><option value="collx">CollX</option><option value="other">Other</option></select></label><label class="fl">Asking price (optional)<input name="listPrice" type="number" step="0.01"></label></div>`,
+  fd=>act({action:"addCards",friendId:f.id,...fd},"Cards added."));
+}
+function payForm(f){
+  const owed=Math.max(0,f.totals.owed);
+  dialog(`<h3>Paid ${esc(f.name)}</h3><p class="muted" style="margin:0">Owed now: <b>${$$(owed)}</b>${f.venmo?" · Venmo "+esc(f.venmo):""}</p>
+  <div class="two"><label class="fl">Amount sent<input name="amount" type="number" step="0.01" min="0.01" required value="${dol(owed)}"></label><label class="fl">Date<input name="paidAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
+  <div class="two"><label class="fl">How<select name="method"><option>Venmo</option><option>Cash</option><option>PayPal</option><option>Other</option></select></label><label class="fl">Note<input name="note" maxlength="200"></label></div>`,
+  fd=>act({action:"markPaid",friendId:f.id,...fd,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},"Payment recorded."));
+}
+async function copyLink(f){
+  const url=location.origin+"/c/"+f.link;
+  try{await navigator.clipboard.writeText(url);flash="Copied "+f.name+"'s link: "+url}catch(e){flash=f.name+"'s link: "+url}
+  render();
+}
+function wire(){
+  const q=(s,fn)=>document.querySelectorAll(s).forEach(fn);
+  const F=id=>D.friends.find(f=>f.id===id),I=id=>D.items.find(i=>i.id===id);
+  q("[data-v]",b=>b.onclick=()=>{view=b.dataset.v;fid=null;render()});
+  q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;render();scrollTo(0,0)});
+  q("[data-pay]",b=>b.onclick=()=>payForm(F(b.dataset.pay)));
+  q("[data-copy]",b=>b.onclick=()=>copyLink(F(b.dataset.copy)));
+  q("[data-fset]",b=>b.onclick=()=>friendForm(F(b.dataset.fset)));
+  q("[data-addcards]",b=>b.onclick=()=>addCardsForm(F(b.dataset.addcards)));
+  q("[data-sold]",b=>b.onclick=()=>soldForm(I(b.dataset.sold)));
+  q("[data-edit]",b=>b.onclick=()=>editForm(I(b.dataset.edit)));
+  q("[data-undo]",b=>b.onclick=()=>act({action:"undoPayout",id:b.dataset.undo},"Payment removed."));
+  q("[data-pick]",c=>c.onchange=()=>{c.checked?picked.add(c.dataset.pick):picked.delete(c.dataset.pick)});
+  if($("all"))$("all").onchange=e=>{q("[data-pick]",c=>{c.checked=e.target.checked;c.onchange()})};
+  if($("link"))$("link").onclick=async()=>{const w=$("who").value;if(!w)return alertBox("Pick a friend first");if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"assign",friendId:w,ebayIds:[...picked]},`Linked ${n} to ${friendName(w)}.`))picked.clear(),render()};
+  if($("hide"))$("hide").onclick=async()=>{if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"hide",ebayIds:[...picked]},`Hid ${n}.`))picked.clear(),render()};
+  if($("connect"))$("connect").onclick=async()=>{try{location.href=(await api("/api/consign/ebay-connect")).url}catch(e){alertBox(e.message)}};
+  if($("syncNow"))$("syncNow").onclick=e=>{e.target.disabled=true;e.target.textContent="Checking…";load(true)};
+}
+$("addFriendBtn").onclick=()=>friendForm(null);
+load();
+setInterval(()=>{if(!document.hidden&&token&&!$("dlg").open)load()},5*60e3);
+</script>
+</body>
+</html>

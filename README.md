@@ -48,3 +48,36 @@ Trading Card Singles, soonest ending first). Needs `EBAY_CLIENT_ID` and
 Pages secrets. eBay's API shows live listings only, not sold prices; each search
 links to eBay's sold results for comps.
 
+
+## Consignments (`/consign`, friends at `/c/<link>`)
+
+Owner-only tracker for cards consigned by friends, plus a private page for each friend.
+Nothing on the public site links to it.
+
+- **Linking cards to a friend.** Each friend has a short code (like `JAKE`). Put it in eBay's
+  *Custom label (SKU)*, alone or at the start (`JAKE-014`), and the listing links to them on the
+  next check. Listings without a code show under *Not linked yet*: tick them, pick a friend, Link.
+  Cards for CollX or not listed yet can be added by hand (one title per line).
+- **Sales.** eBay sales fill in the sale price (item price, not shipping) and eBay's
+  `totalMarketplaceFee` (shared across items in a multi-card order). Promoted-listing fees aren't
+  in that number; edit the card to adjust. CollX or in-person sales: tap *Sold* and enter what you received.
+- **Payouts.** Friend's share = (sale − fees) − your cut (20% by default, per friend). *Paid* records
+  a Venmo payment; it marks their sold cards paid, oldest first, as far as the amount goes.
+- **Private links.** `/c/<random code>`: not indexed, no referrer. *Settings → New private link*
+  retires the old one.
+- **eBay checks** run when you open `/consign` (every 3 minutes at most) or a friend opens their
+  page (every 10 minutes at most), and on *Check now*.
+
+### eBay sign-in (one time)
+
+The sync reads your own listings (Trading API `GetMyeBaySelling`) and orders (Fulfillment API),
+which need your eBay sign-in, not just the app keys.
+
+1. developer.ebay.com → *Application Keys* → your **Production** keyset → *User Tokens* →
+   *Get a Token from eBay via Your Application* → *Add eBay Redirect URL*.
+2. Set *Your auth accepted URL* to `https://toppsheritage.pages.dev/api/consign/ebay-callback`
+   (and a privacy policy URL, e.g. the homepage). Save, and copy the **RuName** it shows.
+3. Cloudflare Pages → *Settings → Variables and Secrets*: add `EBAY_RUNAME` = that RuName. Redeploy.
+4. Open `/consign` → *Connect eBay* → sign in and agree. The sign-in renews itself for about 18 months.
+
+The token is kept in the D1 database, never in this repo.
