@@ -31,56 +31,79 @@ export function ebayProblem(env) {
   return missing.length ? "Auctions setup is missing: " + missing.join(", ") : "";
 }
 
-// One saved search: { id, name, q, maxBid, minBids }
+// One saved search:
+// { id, name, q (title words, optional), exclude (words to drop), filters: { "<eBay item specific>": "<value>" },
+//   maxBid, minBids, sort }
+// filters use eBay's own item specifics for Sports Trading Card Singles, e.g. { Sport: "Baseball", Autographed: "Yes" }.
+const SORTS = ["endingSoonest", "newlyListed", "price", "-price"];
 export function cleanSearch(s, i) {
   const num = (v) => (v === "" || v == null || !isFinite(+v) ? null : Math.max(0, +v));
+  const str = (v, n) => String(v ?? "").replace(/[{}|]/g, " ").trim().slice(0, n);
+  const filters = {};
+  for (const [k, v] of Object.entries(s.filters && typeof s.filters === "object" ? s.filters : {}).slice(0, 10)) {
+    const name = str(k, 60).replace(/[:,]/g, " ").trim(), val = str(v, 80).replace(/,/g, " ").trim();
+    if (name && val) filters[name] = val;
+  }
   return {
     id: String(s.id || "s" + Date.now().toString(36) + i).slice(0, 40),
-    name: String(s.name || s.q || "Search").slice(0, 80),
-    q: String(s.q || "").slice(0, 200),
+    name: String(s.name || s.q || Object.values(filters).join(" ") || "Search").slice(0, 80),
+    q: String(s.q || "").slice(0, 200).trim(),
+    exclude: String(s.exclude || "").slice(0, 200).trim(),
+    filters,
     maxBid: num(s.maxBid),
     minBids: num(s.minBids) ?? 0,
+    sort: SORTS.includes(s.sort) ? s.sort : "endingSoonest",
   };
 }
 
 const STARTER = [
-  { id: "bowman1st", name: "Bowman Chrome 1st autos", q: "bowman chrome 1st auto", maxBid: null, minBids: 0 },
-  { id: "psa10rc", name: "PSA 10 rookies", q: "psa 10 rookie rc", maxBid: null, minBids: 0 },
+  { id: "bowman1st", name: "Bowman Chrome 1st autos", q: "bowman chrome 1st", exclude: "lot", filters: { Sport: "Baseball", Autographed: "Yes" }, maxBid: null, minBids: 0, sort: "endingSoonest" },
+  { id: "psa10rc", name: "PSA 10 baseball rookies", q: "", exclude: "", filters: { Sport: "Baseball", Graded: "Yes", Grade: "10", Features: "Rookie" }, maxBid: null, minBids: 0, sort: "endingSoonest" },
 ];
 
 export async function getConfig(env) {
   const c = (await getDoc(env, CONFIG_KEY)) || {};
-  return { searches: Array.isArray(c.searches) ? c.searches : STARTER };
+  return { searches: (Array.isArray(c.searches) ? c.searches : STARTER).map(cleanSearch) };
 }
 export async function saveConfig(env, body) {
-  const searches = (Array.isArray(body.searches) ? body.searches : []).slice(0, 25).map(cleanSearch).filter((s) => s.q);
+  const searches = (Array.isArray(body.searches) ? body.searches : []).slice(0, 25).map(cleanSearch)
+    .filter((s) => s.q || Object.keys(s.filters).length);
   const cfg = { searches };
   await putDoc(env, CONFIG_KEY, cfg);
   return cfg;
 }
 
-// Live auctions for one saved search, soonest ending first.
-export async function searchAuctions(env, s, limit = 50) {
-  const filter = ["buyingOptions:{AUCTION}"];
-  if (s.maxBid != null) filter.push("price:[..%MAX%]", "priceCurrency:USD");
-  const p = new URLSearchParams({
-    q: s.q,
-    category_ids: SPORTS_CARD_SINGLES,
-    sort: "endingSoonest",
-    limit: String(limit),
-    filter: filter.join(",").replace("%MAX%", String(s.maxBid)),
-  });
-  const r = await fetch("https://api.ebay.com/buy/browse/v1/item_summary/search?" + p, {
+async function browse(env, params) {
+  const r = await fetch("https://api.ebay.com/buy/browse/v1/item_summary/search?" + new URLSearchParams(params), {
     headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
   });
-  if (!r.ok) throw new Error("eBay search failed (" + r.status + ") for \"" + s.q + "\"");
-  const j = await r.json();
+  if (!r.ok) {
+    let msg = ""; try { msg = (await r.json()).errors?.[0]?.message || ""; } catch {}
+    throw new Error("eBay search failed (" + r.status + ")" + (msg ? ": " + msg : ""));
+  }
+  return r.json();
+}
+const aspectFilter = (filters) => {
+  const parts = Object.entries(filters || {}).map(([k, v]) => k + ":{" + v + "}");
+  return parts.length ? "categoryId:" + SPORTS_CARD_SINGLES + "," + parts.join(",") : null;
+};
+const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
+
+// Live auctions for one saved search.
+export async function searchAuctions(env, s, limit = 60) {
+  const filter = ["buyingOptions:{AUCTION}"];
+  if (s.maxBid != null) filter.push("price:[.." + s.maxBid + "]", "priceCurrency:USD");
+  const params = { category_ids: SPORTS_CARD_SINGLES, sort: s.sort || "endingSoonest", limit: String(limit), filter: filter.join(",") };
+  if (s.q) params.q = s.q;
+  const af = aspectFilter(s.filters); if (af) params.aspect_filter = af;
+  const j = await browse(env, params);
+  const drop = (s.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
   return (j.itemSummaries || []).map((it) => {
     const bid = it.currentBidPrice || it.price || {};
     return {
       id: it.itemId,
       title: it.title,
-      image: it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || "",
+      image: bigImage(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl || ""),
       url: it.itemWebUrl,
       bid: bid.value != null ? +bid.value : null,
       currency: bid.currency || "USD",
@@ -89,8 +112,25 @@ export async function searchAuctions(env, s, limit = 50) {
       shipping: it.shippingOptions?.[0]?.shippingCost?.value != null ? +it.shippingOptions[0].shippingCost.value : null,
       seller: it.seller?.username || "",
     };
-  }).filter((it) => it.bids >= (s.minBids || 0) && (s.maxBid == null || it.bid == null || it.bid <= s.maxBid));
+  }).filter((it) => it.bids >= (s.minBids || 0) && (s.maxBid == null || it.bid == null || it.bid <= s.maxBid)
+    && !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
 }
 
-export const soldUrl = (q) =>
-  "https://www.ebay.com/sch/i.html?_nkw=" + encodeURIComponent(q) + "&_sacat=" + SPORTS_CARD_SINGLES + "&LH_Sold=1&LH_Complete=1";
+// eBay's item specifics (filters) and their most common values, for the search editor.
+export async function getAspects(env, q, filters) {
+  const params = { category_ids: SPORTS_CARD_SINGLES, limit: "1", fieldgroups: "ASPECT_REFINEMENTS", filter: "buyingOptions:{AUCTION}" };
+  if (q) params.q = q;
+  const af = aspectFilter(filters); if (af) params.aspect_filter = af;
+  const j = await browse(env, params);
+  return (j.refinement?.aspectDistributions || []).map((a) => ({
+    name: a.localizedAspectName,
+    values: (a.aspectValueDistributions || []).map((v) => ({ v: v.localizedAspectValue, n: v.matchCount || 0 })),
+  })).filter((a) => a.values.length);
+}
+
+// eBay's own sold-listings page for the same search, with the item specifics as eBay's URL filters.
+export const soldUrl = (s) => {
+  const p = new URLSearchParams({ _nkw: s.q || "", _sacat: SPORTS_CARD_SINGLES, LH_Sold: "1", LH_Complete: "1" });
+  for (const [k, v] of Object.entries(s.filters || {})) p.set(k, v);
+  return "https://www.ebay.com/sch/i.html?" + p;
+};

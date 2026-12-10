@@ -48,7 +48,8 @@ input,select{font:inherit;color:var(--ink);background:#111814;border:1px solid v
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
 .card:hover{border-color:var(--gold)}
-.card .img{aspect-ratio:1/1;background:#0e1310 center/contain no-repeat}
+.card .img{aspect-ratio:1/1;background:#0e1310;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:13px}
+.card .img img{width:100%;height:100%;object-fit:contain;display:block}
 .card .b{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
 .card .t{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .card .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:auto}
@@ -61,17 +62,25 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 dialog::backdrop{background:rgba(0,0,0,.6)}
 .dlg{padding:20px}
 .dlg h3{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:0 0 4px;font-size:22px}
-.srow{display:grid;grid-template-columns:1.1fr 1.4fr 100px 34px;gap:8px;align-items:center;margin:8px 0}
-.srow.head{font-family:var(--cond);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:0}
-.srow input{width:100%;min-width:0}
-.srow label{display:flex;align-items:center;gap:4px;font-size:13px}
+.sblk{border:1px solid var(--line);border-radius:10px;padding:12px;margin:12px 0;background:#161e1a}
+.sblk .top{display:flex;gap:8px}.sblk .top input{flex:1;font-weight:600}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:8px}
+.fl{display:flex;flex-direction:column;gap:3px;font-family:var(--cond);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);min-width:0}
+.fl input,.fl select{width:100%;min-width:0;text-transform:none;letter-spacing:0;font-family:var(--body);font-size:15px}
+.frows{margin-top:10px}
+.frow{display:grid;grid-template-columns:1fr 1fr 34px;gap:8px;margin:6px 0}
+.frow input{min-width:0}
+.addf{font-size:13px;padding:5px 10px;margin-top:2px}
+.chips{display:inline-flex;flex-wrap:wrap;gap:4px}
+.chip{font-family:var(--cond);font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:#2a3a31;color:var(--ink)}
 .x{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 0;width:34px}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 @media (max-width:640px){
   header{padding:10px 12px}main{padding:12px}
   .grid{grid-template-columns:repeat(2,1fr);gap:10px}
-  .srow{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-bottom:10px}
-  .srow.head{display:none}
+  .grid2,.grid3{grid-template-columns:1fr 1fr}
+  .grid3 .fl:last-child{grid-column:1/-1}
   #checked{display:none}
   header h1{font-size:19px}header h1 small{font-size:11px}
   header button{padding:7px 10px;font-size:14px}
@@ -93,9 +102,10 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
   <h3>Saved searches</h3>
-  <p class="note">Live eBay auctions in Sports Trading Card Singles, soonest ending first. A max bid hides anything already above it.</p>
-  <div class="srow head"><span>Name</span><span>eBay search words</span><span>Max bid $</span><span></span></div>
+  <p class="note">Live eBay auctions in Sports Trading Card Singles. Filters are eBay's own item specifics (Sport, Autographed, Graded, Manufacturer, Season and more), the same ones as the filter menu on eBay. Title words are optional.</p>
   <div id="rows"></div>
+  <datalist id="aspNames"></datalist><div id="aspLists" hidden></div>
+  <p class="note" id="aspNote"></p>
   <button type="button" class="ghost" id="add">+ Add search</button>
   <div class="actions"><button type="button" class="ghost" id="cancel">Cancel</button><button type="submit" id="save">Save</button></div>
 </form></dialog>
@@ -152,21 +162,52 @@ function render(){
   const R=Object.fromEntries(data.results.map(r=>[r.id,r]));
   const s=S.find(x=>x.id===active),r=R[active]||{items:[]};
   const tabs=S.map(x=>`<button class="tab" data-id="${esc(x.id)}" aria-pressed="${x.id===active}">${esc(x.name)}<span class="n">${(R[x.id]?.items||[]).length}</span></button>`).join("");
-  const meta=[`“${esc(s.q)}”`,s.maxBid!=null?`max bid $${s.maxBid}`:""].filter(Boolean).join(" · ");
-  const cards=r.items.map(it=>{const l=left(it.endsAt);return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener"><div class="img" style="background-image:url('${esc(it.image)}')"></div><div class="b"><div class="t">${esc(it.title)}</div><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div></div></a>`}).join("");
-  $("main").innerHTML=`<nav class="tabs">${tabs}</nav><div class="shead"><h2>${esc(s.name)}</h2><span class="note">${meta}</span><a href="${esc(r.sold)}" target="_blank" rel="noopener">Sold comps on eBay ↗</a></div>${r.error?`<p class="err">${esc(r.error)}</p>`:""}${cards?`<div class="grid">${cards}</div>`:`<div class="empty">No live auctions match right now.</div>`}`;
+  const meta=`<span class="chips">${[s.q?`“${esc(s.q)}”`:"",...Object.entries(s.filters||{}).map(([k,v])=>`${esc(k)}: ${esc(v)}`),s.exclude?`not ${esc(s.exclude)}`:"",s.maxBid!=null?`max $${s.maxBid}`:"",s.minBids?`${s.minBids}+ bids`:""].filter(Boolean).map(t=>`<span class="chip">${t}</span>`).join("")}</span>`;
+  const cards=r.items.map(it=>{const l=left(it.endsAt);return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener"><div class="img">${it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo"}</div><div class="b"><div class="t">${esc(it.title)}</div><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div></div></a>`}).join("");
+  $("main").innerHTML=`<nav class="tabs">${tabs}</nav><div class="shead"><h2>${esc(s.name)}</h2>${meta}<a href="${esc(r.sold)}" target="_blank" rel="noopener">Sold comps on eBay ↗</a></div>${r.error?`<p class="err">${esc(r.error)}</p>`:""}${cards?`<div class="grid">${cards}</div>`:`<div class="empty">No live auctions match right now.</div>`}`;
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{active=b.dataset.id;try{localStorage.setItem("auction-tab",active)}catch(e){}render()});
 }
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
 
-function rowHtml(s){return `<div class="srow" data-id="${esc(s.id||"")}"><input class="nm" placeholder="Name" value="${esc(s.name||"")}"><input class="q" placeholder="e.g. bowman chrome 1st auto /99" value="${esc(s.q||"")}" required><input class="mx" type="number" min="0" step="1" placeholder="Any" value="${s.maxBid??""}"><button type="button" class="x" title="Remove">✕</button></div>`}
+let aspects=null;
+const SORT_OPTS=[["endingSoonest","Ending soonest"],["newlyListed","Newly listed"],["price","Lowest price"],["-price","Highest price"]];
+const listId=name=>{const i=(aspects||[]).findIndex(a=>a.name.toLowerCase()===String(name).trim().toLowerCase());return i<0?"":"av"+i};
+function frowHtml(k="",v=""){return `<div class="frow"><input class="fk" list="aspNames" placeholder="Filter, e.g. Sport" value="${esc(k)}"><input class="fv" list="${listId(k)}" placeholder="Value, e.g. Baseball" value="${esc(v)}"><button type="button" class="x fx" title="Remove filter">✕</button></div>`}
+function rowHtml(s){
+  const f=Object.entries(s.filters||{});
+  return `<div class="sblk" data-id="${esc(s.id||"")}">
+  <div class="top"><input class="nm" placeholder="Search name, e.g. Bowman Chrome 1st autos" value="${esc(s.name||"")}"><button type="button" class="x sx" title="Remove search">✕</button></div>
+  <div class="grid2"><label class="fl">Title contains<input class="q" placeholder="e.g. bowman chrome 1st" value="${esc(s.q||"")}"></label><label class="fl">Leave out words<input class="ex" placeholder="e.g. lot, reprint" value="${esc(s.exclude||"")}"></label></div>
+  <div class="frows">${f.map(([k,v])=>frowHtml(k,v)).join("")}</div>
+  <button type="button" class="ghost addf">+ Add eBay filter</button>
+  <div class="grid3"><label class="fl">Max bid $<input class="mx" type="number" min="0" step="1" placeholder="Any" value="${s.maxBid??""}"></label><label class="fl">Min bids<input class="mb" type="number" min="0" step="1" placeholder="0" value="${s.minBids||""}"></label><label class="fl">Sort<select class="so">${SORT_OPTS.map(([v,t])=>`<option value="${v}" ${(s.sort||"endingSoonest")===v?"selected":""}>${t}</option>`).join("")}</select></label></div>
+</div>`}
+async function loadAspects(){
+  if(aspects)return;
+  $("aspNote").textContent="Loading eBay's filter list…";
+  try{
+    aspects=(await api("/api/auctions?aspects=1")).aspects||[];
+    $("aspNames").innerHTML=aspects.map(a=>`<option value="${esc(a.name)}">`).join("");
+    $("aspLists").innerHTML=aspects.map((a,i)=>`<datalist id="av${i}">${a.values.map(v=>`<option value="${esc(v.v)}">${v.n.toLocaleString()} live</option>`).join("")}</datalist>`).join("");
+    document.querySelectorAll(".frow").forEach(r=>r.querySelector(".fv").setAttribute("list",listId(r.querySelector(".fk").value)));
+    $("aspNote").textContent="Tap a filter box to pick from eBay's list, or type your own value (for example a set name).";
+  }catch(e){aspects=null;$("aspNote").textContent="Couldn't load eBay's filter list ("+e.message+"). You can still type filters by hand."}
+}
 function openEdit(){
   $("rows").innerHTML=data.searches.map(rowHtml).join("");
-  $("dlg").showModal();
+  $("dlg").showModal();loadAspects();
 }
-function collect(){return{searches:[...document.querySelectorAll("#rows .srow")].map(r=>({id:r.dataset.id||undefined,name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),maxBid:r.querySelector(".mx").value})).filter(s=>s.q)}}
-$("rows").addEventListener("click",e=>{if(e.target.classList.contains("x"))e.target.closest(".srow").remove()});
-$("add").onclick=()=>{$("rows").insertAdjacentHTML("beforeend",rowHtml({}));$("rows").lastElementChild.querySelector(".nm").focus()};
+function collect(){return{searches:[...document.querySelectorAll("#rows .sblk")].map(r=>{
+  const filters={};r.querySelectorAll(".frow").forEach(f=>{const k=f.querySelector(".fk").value.trim(),v=f.querySelector(".fv").value.trim();if(k&&v)filters[k]=v});
+  return{id:r.dataset.id||undefined,name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),exclude:r.querySelector(".ex").value.trim(),filters,maxBid:r.querySelector(".mx").value,minBids:r.querySelector(".mb").value,sort:r.querySelector(".so").value}
+}).filter(s=>s.q||Object.keys(s.filters).length)}}
+$("rows").addEventListener("click",e=>{
+  if(e.target.classList.contains("sx"))e.target.closest(".sblk").remove();
+  else if(e.target.classList.contains("fx"))e.target.closest(".frow").remove();
+  else if(e.target.classList.contains("addf")){const fr=e.target.closest(".sblk").querySelector(".frows");fr.insertAdjacentHTML("beforeend",frowHtml());fr.lastElementChild.querySelector(".fk").focus()}
+});
+$("rows").addEventListener("input",e=>{if(e.target.classList.contains("fk"))e.target.closest(".frow").querySelector(".fv").setAttribute("list",listId(e.target.value))});
+$("add").onclick=()=>{$("rows").insertAdjacentHTML("beforeend",rowHtml({filters:{Sport:"Baseball",Autographed:"Yes"}}));const b=$("rows").lastElementChild;b.scrollIntoView({block:"nearest"});b.querySelector(".nm").focus()};
 $("cancel").onclick=()=>$("dlg").close();
 $("edit").onclick=openEdit;
 $("refresh").onclick=load;
