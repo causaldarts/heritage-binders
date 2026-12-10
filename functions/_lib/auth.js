@@ -30,6 +30,58 @@ export async function isOwner(request, env) {
   const m = /^Bearer (\d+)\.([\w-]+)$/.exec(request.headers.get("authorization") || "");
   return !!m && +m[1] > Date.now() && same(m[2], await sign(env, m[1]));
 }
+// ---------- friend sign-in ----------
+// Each consignment friend has their own sign-in code (set on /consign). Signed in, a friend can use
+// Auction Watch and see their own consignment page, nothing else. Token: f.<friend id>.<expiry>.<signature>.
+// The signature covers the friend's current code, so "New sign-in code" signs that friend out everywhere.
+const FRIEND_DAYS = 90;
+const friendSig = (env, id, exp, login) => sign(env, "friend|" + id + "|" + exp + "|" + login);
+export const normCode = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+export async function friendByCode(env, code) {
+  const c = normCode(code);
+  if (!env.DB || c.length !== 8) return null;
+  try { return await env.DB.prepare("SELECT id, name, login FROM cs_friends WHERE login = ?").bind(c).first(); } catch { return null; }
+}
+export async function makeFriendToken(env, f) {
+  const exp = String(Date.now() + FRIEND_DAYS * 864e5);
+  return "f." + f.id + "." + exp + "." + (await friendSig(env, f.id, exp, f.login));
+}
+// Who is asking: { role: "owner" } | { role: "friend", id, name } | null
+export async function whoIs(request, env) {
+  if (await isOwner(request, env)) return { role: "owner" };
+  if (!secret(env) || !env.DB) return null;
+  const m = /^Bearer f\.([\w-]{6,40})\.(\d+)\.([\w-]+)$/.exec(request.headers.get("authorization") || "");
+  if (!m || +m[2] <= Date.now()) return null;
+  let f = null;
+  try { f = await env.DB.prepare("SELECT id, name, login FROM cs_friends WHERE id = ?").bind(m[1]).first(); } catch {}
+  if (!f || !f.login || !same(m[3], await friendSig(env, f.id, m[2], f.login))) return null;
+  return { role: "friend", id: f.id, name: f.name };
+}
+
+// ---------- slowing down guessing ----------
+// After 10 wrong passwords or codes from one address in 15 minutes, that address waits out the 15 minutes.
+const WINDOW = 15 * 60e3, MAX_TRIES = 10;
+const ipOf = (request) => request.headers.get("cf-connecting-ip") || "unknown";
+async function triesTable(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS login_fails (ip TEXT PRIMARY KEY, n INTEGER NOT NULL, since INTEGER NOT NULL)").run();
+  return env.DB;
+}
+export async function lockedOut(env, request) {
+  if (!env.DB) return false;
+  const r = await (await triesTable(env)).prepare("SELECT n, since FROM login_fails WHERE ip = ?").bind(ipOf(request)).first();
+  return !!r && r.since > Date.now() - WINDOW && r.n >= MAX_TRIES;
+}
+export async function noteFail(env, request) {
+  if (!env.DB) return;
+  const now = Date.now();
+  await (await triesTable(env)).prepare(`INSERT INTO login_fails (ip, n, since) VALUES (?, 1, ?)
+    ON CONFLICT(ip) DO UPDATE SET n = CASE WHEN since > ? THEN n + 1 ELSE 1 END, since = CASE WHEN since > ? THEN since ELSE ? END`)
+    .bind(ipOf(request), now, now - WINDOW, now - WINDOW, now).run();
+}
+export async function clearFails(env, request) {
+  if (env.DB) await (await triesTable(env)).prepare("DELETE FROM login_fails WHERE ip = ?").bind(ipOf(request)).run();
+}
+
 export const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
 

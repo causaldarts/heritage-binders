@@ -1,52 +1,39 @@
-# Topps Heritage Binders
+# Gavel & Glove website (heritage-binders)
 
-A virtual binder for every Topps Heritage set. Anyone with the link can flip
-through it; only the owner can sign in and add cards.
+Nolan's Gavel & Glove site, on Cloudflare Pages at toppsheritage.pages.dev.
 
-## How it runs
-- `site/` is the website: `index.html` is the Gavel & Glove homepage (links to
-  eBay, Instagram, CollX and the binders); `heritage.html` is the binder app,
-  served at `/heritage`. Old `/#y2026` links forward there. One checklist file per year in `sets/`,
-  and card photos packed into sheets in `cards/` (2026) and `cards2025/` (2025).
-- `netlify/functions/` is the small server:
-  - `/api/login` checks the owner password and hands back a 60-day sign-in.
-  - `/api/collection` reads (anyone) and saves (owner only) each binder.
-  - `/api/photo` and `/_blob/<id>` store and serve photos the owner uploads.
-- Collections and uploaded photos are kept in Netlify Blobs (built into Netlify,
-  nothing to set up).
+## Pages
+- `/` (`site/index.html`): the Gavel & Glove homepage, linking to eBay, Instagram, CollX and the binders.
+- `/heritage` (`site/heritage.html`): a virtual binder for every Topps Heritage set, 2001 to 2026. Anyone can
+  flip through; only the owner can sign in and add cards. Old `/#y2026` links forward there.
+- `/auctions`: Auction Watch (owner and signed-in friends).
+- `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
+- `/signin`: where friends sign in with their code.
 
-## One setting
-In Netlify: Site configuration → Environment variables → add `ADMIN_PASSWORD`.
-Changing it signs every device out.
+Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `site/cards*/`.
 
-## Starting point
-The checklist files carry the collection as of November 2026 (2026: 352 of 400,
-2025: 143 of 725). The first change saved after signing in creates the stored
-copy, and from then on the stored copy is what everyone sees.
+## Hosting on Cloudflare Pages
+- **Build settings:** framework preset *None*, build command empty, build output directory `site`.
+- **Server code:** `functions/` (Cloudflare Pages Functions). `/api/login` checks the owner password (or a friend's
+  code) and hands back a sign-in; `/api/collection` reads (anyone) and saves (owner only) each binder;
+  `/api/photo` and `/_blob/<id>` store and serve photos the owner uploads.
+- **Bindings** (Settings → Bindings):
+  - D1 database bound as `DB` (binder records, consignments, eBay sync state)
+  - KV namespace bound as `PHOTOS` (photos uploaded from the site)
+- **Variables and secrets:** `ADMIN_PASSWORD` (Secret; changing it signs every device out, friends included),
+  `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
+- **Sign-in safety:** after 10 wrong passwords or codes from one address in 15 minutes, that address waits 15 minutes.
 
 ## Adding a year
-Add `site/sets/<year>.js` and its photo sheets, then add the year to `READY` in
-`site/heritage.html`.
-
-## Hosting on Cloudflare Pages (current)
-
-The site also runs on Cloudflare Pages, which has no deploy credits.
-
-- **Build settings:** framework preset *None*, build command empty, build output directory `site`.
-- **Server code:** `functions/` (Cloudflare Pages Functions). The old Netlify versions in `netlify/` are kept until the move is finished.
-- **Bindings** (Settings → Bindings):
-  - D1 database bound as `DB` (binder records: owned cards, prices, rotations, photo links)
-  - KV namespace bound as `PHOTOS` (photos uploaded from the site)
-- **Variables and secrets:** `ADMIN_PASSWORD` (type *Secret*).
-- **Moving data from Netlify:** open `/move` on the new site, enter the password, and it copies every binder and uploaded photo across. Safe to repeat.
+Add `site/sets/<year>.js` and its photo sheets, then add the year to `READY` in `site/heritage.html`.
 
 ## Auction Watch (`/auctions`)
 
-An owner-only page that lists live eBay auctions for your saved searches (Sports
-Trading Card Singles, soonest ending first). Needs `EBAY_CLIENT_ID` and
-`EBAY_CLIENT_SECRET` (a Production keyset from developer.ebay.com) as Cloudflare
-Pages secrets. eBay's API shows live listings only, not sold prices; each search
-links to eBay's sold results for comps.
+Live eBay listings (Sports Trading Card Singles) from plain filter boxes: player, team, sport, auto,
+graded, rookie, auction or Buy It Now, words to leave out, max price. *Comps* shows the same card's live
+asks across parallels and links to eBay's sold results. Open to the owner and to friends signed in with
+their code. Needs `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` (a Production keyset from developer.ebay.com).
+eBay's API shows live listings only, not sold prices.
 
 
 ## Consignments (`/consign`, friends at `/c/<link>`)
@@ -65,6 +52,9 @@ Nothing on the public site links to it.
   a Venmo payment; it marks their sold cards paid, oldest first, as far as the amount goes.
 - **Private links.** `/c/<random code>`: not indexed, no referrer. *Settings → New private link*
   retires the old one.
+- **Friend sign-in codes.** Each friend also gets an 8-character code (like `K7QM-3XPA`), shown on their card.
+  *Copy sign-in* copies a message with `/signin` and the code. Signed in, a friend can use Auction Watch and
+  see only their own cards and payments. *Settings → New sign-in code* retires the old code and signs them out.
 - **eBay checks** run when you open `/consign` (every 3 minutes at most) or a friend opens their
   page (every 10 minutes at most), and on *Check now*.
 

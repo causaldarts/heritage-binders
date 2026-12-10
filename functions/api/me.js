@@ -1,4 +1,7 @@
-import { isOwner, json } from "../_lib/auth.js";
+// Who is signed in: { role: "owner" } or { role: "friend", name }.
+import { whoIs, json } from "../_lib/auth.js";
 export async function onRequestGet({ request, env }) {
-  return (await isOwner(request, env)) ? json({ owner: true }) : json({ owner: false }, 401);
+  const w = await whoIs(request, env);
+  if (!w) return json({ owner: false }, 401);
+  return json(w.role === "owner" ? { role: "owner", owner: true } : { role: "friend", name: w.name, owner: false });
 }

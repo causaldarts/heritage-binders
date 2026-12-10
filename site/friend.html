@@ -63,14 +63,17 @@ details summary{cursor:pointer;color:var(--navy);font-weight:600}
 .pay td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .how{background:var(--surface);border:1px dashed var(--line-2);border-radius:10px;padding:12px 14px;font-size:.92rem;color:var(--muted)}
 .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:10px}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-self:center}
+.nav a,.nav button{font:600 .9rem var(--cond);letter-spacing:.05em;text-transform:uppercase;padding:6px 12px;border-radius:6px;border:1px solid var(--line-2);background:transparent;color:var(--navy);text-decoration:none;cursor:pointer}
+.nav a.main{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
 footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:36px;padding-top:16px;border-top:3px double rgba(31,58,95,.45);font:700 1.05rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
 footer b{color:var(--mustard)}
-@media (max-width:620px){.tot{grid-template-columns:1fr 1fr}.c{grid-template-columns:60px 1fr}.c .ph{width:60px;height:60px}.c .num{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline}}
+@media (max-width:620px){header{flex-wrap:wrap}.nav{margin-left:0;flex-basis:100%}.tot{grid-template-columns:1fr 1fr}.c{grid-template-columns:60px 1fr}.c .ph{width:60px;height:60px}.c .num{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline}}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><div><p class="kick">Gavel &amp; Glove</p><h1 id="who">Your cards</h1><div class="muted" id="upd"></div></div></header>
+  <header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><div><p class="kick">Gavel &amp; Glove</p><h1 id="who">Your cards</h1><div class="muted" id="upd"></div></div><nav class="nav" id="nav" hidden><a class="main" href="/auctions">Auction Watch</a><button type="button" id="out">Sign out</button></nav></header>
   <main id="main"><p class="muted" style="margin-top:24px">Loading…</p></main>
   <footer><img src="/brand/mark.svg" width="26" height="26" alt=""><span>Gavel <b>&amp;</b> Glove</span></footer>
 </div>
@@ -83,11 +86,17 @@ const LABEL={holding:"With Nolan",listed:"Listed",sold:"Sold",paid:"Paid",return
 const PLAT={ebay:"eBay",collx:"CollX",other:"in person"};
 let data=null,show="all";
 const link=(location.pathname.match(/^\/c\/([\w-]+)/)||[])[1]||new URLSearchParams(location.search).get("l")||"";
+// Without a private link, this page shows the cards of the friend signed in with their code (see /signin).
+const FRIEND_KEY="gg-friend-token";
+let token=null;try{token=localStorage.getItem(FRIEND_KEY)}catch(e){}
+if(!link&&token){$("nav").hidden=false;$("out").onclick=()=>{try{localStorage.removeItem(FRIEND_KEY);localStorage.removeItem("gg-friend-name")}catch(e){}location.href="/signin"}}
 
 async function load(){
+  if(!link&&!token){location.replace("/signin");return}
   try{
-    const r=await fetch("/api/consign/friend?l="+encodeURIComponent(link),{cache:"no-store"});
-    if(!r.ok)throw new Error(r.status===404?"This link doesn't work any more. Ask Nolan for a new one.":"Couldn't load your cards. Try again in a minute.");
+    const r=await fetch("/api/consign/friend"+(link?"?l="+encodeURIComponent(link):""),{cache:"no-store",headers:link?{}:{Authorization:"Bearer "+token}});
+    if(r.status===401){try{localStorage.removeItem(FRIEND_KEY)}catch(e){}location.replace("/signin");return}
+    if(!r.ok)throw new Error(r.status===404?(link?"This link doesn't work any more. Ask Nolan for a new one.":"Your sign-in isn't linked to any cards. Ask Nolan."):"Couldn't load your cards. Try again in a minute.");
     data=await r.json();render();
   }catch(e){$("main").innerHTML=`<p class="empty" style="margin-top:24px">${esc(e.message)}</p>`}
 }
@@ -131,7 +140,7 @@ function render(){
   <h2>Payments <small>${data.payouts.length?"":"none yet"}</small></h2>
   ${data.payouts.length?`<table class="pay"><tr><th>Date</th><th>How</th><th style="text-align:right">Amount</th></tr>${data.payouts.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?` · ${esc(p.note)}`:""}</td><td class="n">${$$(p.amount)}</td></tr>`).join("")}</table>`:""}
   <h2>How it works</h2>
-  <p class="how">When a card sells, the platform's fee comes off first. Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo. Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share the link.</p>`;
+  <p class="how">When a card sells, the platform's fee comes off first. Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo. Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share your link or sign-in code.</p>`;
   document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{show=b.dataset.k;render()});
 }
 load();
