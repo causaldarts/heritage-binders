@@ -1,2 +1,14 @@
 /cards*/*
   Cache-Control: public, max-age=604800
+
+/c/*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+  Cache-Control: no-store
+
+/friend*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+
+/consign*
+  X-Robots-Tag: noindex, nofollow
