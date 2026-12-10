@@ -62,6 +62,8 @@ h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.4)}
 .stat:empty{display:none}
 footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin-top:40px;padding-top:18px;border-top:3px double rgba(31,58,95,.45);font:700 1.1rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
 footer b{color:var(--mustard)}
+footer .owner{flex-basis:100%;text-align:center;margin-top:6px;font:600 .85rem var(--cond);letter-spacing:.12em}
+footer .owner a{color:var(--navy)}
 footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
 @media (prefers-reduced-motion:reduce){.tile{transition:none}}
 </style>
@@ -100,9 +102,11 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
     </div>
   </section>
 
-  <footer><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span><small>Sports cards &amp; collectibles</small></footer>
+  <footer><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span><small>Sports cards &amp; collectibles</small><span class="owner" id="ownerLinks" hidden><a href="/auctions">Auction Watch ›</a></span></footer>
 </main>
 <script>
+// Owner-only links: shown when this browser holds a current owner sign-in (made on the binders page).
+try{const t=localStorage.getItem("heritage-owner-token")||"";if(+t.split(".")[0]>Date.now())document.getElementById("ownerLinks").hidden=false}catch(e){}
 // Live card count for the Heritage binders, if the server answers.
 fetch("/api/summary").then(r=>r.ok?r.json():null).then(d=>{
   if(!d||!d.counts)return;
