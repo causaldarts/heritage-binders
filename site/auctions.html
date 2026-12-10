@@ -48,6 +48,19 @@ input,select{font:inherit;color:var(--ink);background:#111814;border:1px solid v
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
 .card:hover{border-color:var(--gold)}
+.card a{color:inherit;text-decoration:none}
+.card .comps{margin-top:6px;padding:5px 10px;font-size:13px}
+#cdlg{max-width:900px}
+.ctable{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
+.ctable th{font-family:var(--cond);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px;border-bottom:1px solid var(--line)}
+.ctable td{padding:6px;border-bottom:1px solid #26332c}
+.ctable td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctable tr.me td{background:#2a3a31}
+.clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
+.cl{background:#161e1a;border:1px solid var(--line);border-radius:8px;overflow:hidden;color:inherit;text-decoration:none;font-size:12px}
+.cl img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0e1310;display:block}
+.cl div{padding:6px 8px}.cl b{font-family:var(--cond);font-size:17px}
+.cbtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .card .img{aspect-ratio:1/1;background:#0e1310;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:13px}
 .card .img img{width:100%;height:100%;object-fit:contain;display:block}
 .card .b{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
@@ -86,6 +99,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   header button{padding:7px 10px;font-size:14px}
   .card .row{flex-direction:column;align-items:flex-start;gap:2px}
   .card .bid{font-size:20px}
+  .ctable{font-size:13px}.ctable th,.ctable td{padding:5px 3px}
 }
 </style>
 </head>
@@ -110,6 +124,7 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <div class="actions"><button type="button" class="ghost" id="cancel">Cancel</button><button type="submit" id="save">Save</button></div>
 </form></dialog>
 
+<dialog id="cdlg"><div class="dlg" id="cbody"></div></dialog>
 <script>
 const TOKEN_KEY="heritage-owner-token";
 const $=id=>document.getElementById(id);
@@ -163,11 +178,56 @@ function render(){
   const s=S.find(x=>x.id===active),r=R[active]||{items:[]};
   const tabs=S.map(x=>`<button class="tab" data-id="${esc(x.id)}" aria-pressed="${x.id===active}">${esc(x.name)}<span class="n">${(R[x.id]?.items||[]).length}</span></button>`).join("");
   const meta=`<span class="chips">${[s.q?`“${esc(s.q)}”`:"",...Object.entries(s.filters||{}).map(([k,v])=>`${esc(k)}: ${esc(v)}`),s.exclude?`not ${esc(s.exclude)}`:"",s.maxBid!=null?`max $${s.maxBid}`:"",s.minBids?`${s.minBids}+ bids`:""].filter(Boolean).map(t=>`<span class="chip">${t}</span>`).join("")}</span>`;
-  const cards=r.items.map(it=>{const l=left(it.endsAt);return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener"><div class="img">${it.image?`<img src="${esc(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo"}</div><div class="b"><div class="t">${esc(it.title)}</div><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div></div></a>`}).join("");
+  const cards=r.items.map(it=>{const l=left(it.endsAt);return `<div class="card"><a class="img" href="${esc(it.url)}" target="_blank" rel="noopener">${it.image?`<img src="/api/img?u=${encodeURIComponent(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo"}</a><div class="b"><a class="t" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div><button type="button" class="comps ghost" data-item="${esc(it.id)}">Comps</button></div></div>`}).join("");
   $("main").innerHTML=`<nav class="tabs">${tabs}</nav><div class="shead"><h2>${esc(s.name)}</h2>${meta}<a href="${esc(r.sold)}" target="_blank" rel="noopener">Sold comps on eBay ↗</a></div>${r.error?`<p class="err">${esc(r.error)}</p>`:""}${cards?`<div class="grid">${cards}</div>`:`<div class="empty">No live auctions match right now.</div>`}`;
+  document.querySelectorAll(".comps").forEach(b=>b.onclick=()=>openComps(b.dataset.item));
   document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{active=b.dataset.id;try{localStorage.setItem("auction-tab",active)}catch(e){}render()});
 }
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
+
+const fmtDate=d=>{const t=new Date(d);return isNaN(t)?esc(d):t.toLocaleDateString([], {month:"short",day:"numeric"})};
+function salesList(x){
+  if(x.error)return `<p class="err">${esc(x.error)}</p>`;
+  if(!x.sales||!x.sales.length)return `<p class="note">No recorded sales at this grade yet.</p>`;
+  return `<table class="ctable"><thead><tr><th>Date</th><th class="n">Price</th><th>Type</th><th>Listing</th></tr></thead><tbody>${x.sales.slice(0,20).map(s=>`<tr><td>${fmtDate(s.date)}</td><td class="n">${money(s.price)}</td><td>${esc(s.type||s.source)}</td><td>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc((s.title||"view").slice(0,60))} ↗</a>`:esc(s.title.slice(0,60))}</td></tr>`).join("")}</tbody></table>`;
+}
+function soldHtml(h,mine){
+  if(!h||!h.enabled)return "";
+  if(h.error)return `<h3 style="margin-top:14px">Sold prices</h3><p class="err">CardHedger: ${esc(h.error)}</p>`;
+  if(!h.matched)return `<h3 style="margin-top:14px">Sold prices</h3><p class="note">CardHedger couldn't match this listing to a card.</p>`;
+  const k=h.card;
+  const rows=h.variants.map(v=>`<tr class="${v.card_id===k.card_id?"me":""}" data-card="${esc(v.card_id)}" style="cursor:pointer"><td>${esc(v.variant)}</td><td class="n">${money(v.price)}</td><td class="n">${v.sales30??"—"}</td><td class="n">${v.sales7??"—"}</td></tr>`).join("");
+  return `<h3 style="margin-top:14px">Sold prices <span class="note" style="font-size:13px;text-transform:none;letter-spacing:0">CardHedger${h.confidence!=null?` · match ${Math.round(h.confidence*100)}%`:""}</span></h3>
+  <p><b>${esc(k.description||[k.set,k.player,k.number].filter(Boolean).join(" "))}</b><br><span class="note">Matched parallel: ${esc(k.variant)} · grade ${esc(h.grade)}${h.comp!=null?` · market <b>${money(h.comp)}</b>`:""}</span></p>
+  <div id="chSales">${salesList(h)}</div>
+  ${rows?`<p class="note">Every parallel of this card. Market price at ${esc(h.grade)}; tap a row for its recent sales.</p><table class="ctable" id="chVar"><thead><tr><th>Parallel</th><th class="n">Market</th><th class="n">Sales 30d</th><th class="n">7d</th></tr></thead><tbody>${rows}</tbody></table>`:""}`;
+}
+document.addEventListener("click",async e=>{
+  const tr=e.target.closest("#chVar tr[data-card]");if(!tr)return;
+  document.querySelectorAll("#chVar tr").forEach(r=>r.classList.toggle("me",r===tr));
+  const box=$("chSales");box.innerHTML=`<p class="note">Loading sales for ${esc(tr.cells[0].textContent)}…</p>`;
+  try{box.innerHTML=salesList(await api("/api/auctions?sales="+encodeURIComponent(tr.dataset.card)+"&grade="+encodeURIComponent(window._chGrade||"Raw")))}catch(err){box.innerHTML=`<p class="err">${esc(err.message)}</p>`}
+});
+async function openComps(id){
+  const it=Object.values(data.results).flatMap(r=>r.items).find(x=>x.id===id)||{};
+  $("cbody").innerHTML=`<h3>Comps</h3><p class="note">${esc(it.title||"")}</p><p class="note">Finding the same card across every parallel…</p>`;
+  $("cdlg").showModal();
+  let c;try{c=await api("/api/auctions?comps="+encodeURIComponent(id))}catch(e){$("cbody").innerHTML=`<h3>Comps</h3><p class="err">${esc(e.message)}</p><div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;return}
+  window._chGrade=c.sold&&c.sold.grade||"Raw";
+  const k=c.card,mine=(k.parallel||"")+(k.grade?" · "+k.grade:"");
+  const who=[k.set&&k.set.includes(k.season)?"":k.season,k.set,k.player,k.number?"#"+k.number:"",k.autographed?"Auto":""].filter(Boolean).map(esc).join(" · ")||esc(k.title);
+  const rows=c.rows.map(r=>`<tr class="${r.key.toLowerCase()===mine.toLowerCase()?"me":""}"><td>${esc(r.parallel)}${r.grade?` <span class="chip">${esc(r.grade)}</span>`:""}</td><td class="n">${r.count}</td><td class="n">${money(r.lowAsk)}</td><td class="n">${money(r.medianAsk)}</td><td class="n">${money(r.topBid)}</td></tr>`).join("");
+  const list=c.listings.slice(0,60).map(l=>`<a class="cl" href="${esc(l.url)}" target="_blank" rel="noopener">${l.image?`<img src="/api/img?u=${encodeURIComponent(l.image)}" alt="" loading="lazy">`:""}<div><b>${money(l.price)}</b> ${l.auction?`bid · ${l.bids}`:"Buy It Now"}<br>${esc(l.parallel)}${l.grade?" · "+esc(l.grade):""}</div></a>`).join("");
+  $("cbody").innerHTML=`<h3>Comps</h3>
+  <p><b>${who}</b><br><span class="note">This auction: ${esc(mine||"Base")} · current bid ${money(it.bid)}</span></p>
+  <div class="cbtns"><a class="btn" href="${esc(c.links.soldAll)}" target="_blank" rel="noopener">eBay sold: all parallels ↗</a>${c.links.soldParallel?`<a class="btn" href="${esc(c.links.soldParallel)}" target="_blank" rel="noopener">eBay sold: ${esc(k.parallel)} ↗</a>`:""}</div>
+  ${soldHtml(c.sold,mine)}
+  <h3 style="margin-top:18px">Live asks</h3>
+  <p class="note">Live listings on eBay right now. Buy It Now asks show where sellers are pricing it; auction bids are still running.</p>
+  ${rows?`<table class="ctable"><thead><tr><th>Parallel</th><th class="n">Live</th><th class="n">Lowest ask</th><th class="n">Median ask</th><th class="n">Top auction bid</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No other live listings of this card right now.</div>`}
+  ${list?`<div class="clist">${list}</div>`:""}
+  <div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;
+}
 
 let aspects=null;
 const SORT_OPTS=[["endingSoonest","Ending soonest"],["newlyListed","Newly listed"],["price","Lowest price"],["-price","Highest price"]];
