@@ -2,11 +2,12 @@
 // GET  /api/auctions            -> saved searches + live auctions for each, soonest ending first
 // GET  /api/auctions?aspects=1&q=..&filters={json} -> eBay item specifics and common values, for the editor
 // GET  /api/auctions?comps=<itemId> -> same card across all parallels: live asks + sold links
+// GET  /api/auctions?find=1&player=&team=&graded=&rookie=&auto=&kw=&exclude=&type=&sort=&max=&offset= -> one search
 // GET  /api/auctions?feed=ending|new -> every saved search merged: auctions ending soon, or new listings
 // PUT  /api/auctions            -> save { searches }
 import { isOwner, json } from "../_lib/auth.js";
 import { compsFor } from "../_lib/comps.js";
-import { ebayProblem, getConfig, saveConfig, searchAuctions, soldUrl, getAspects, feed } from "../_lib/ebay.js";
+import { ebayProblem, getConfig, saveConfig, searchAuctions, soldUrl, getAspects, feed, searchBoxes } from "../_lib/ebay.js";
 
 async function guard(request, env) {
   const problem = ebayProblem(env);
@@ -27,6 +28,11 @@ export async function onRequestGet({ request, env }) {
   if (url.searchParams.get("aspects")) {
     let filters = {}; try { filters = JSON.parse(url.searchParams.get("filters") || "{}"); } catch {}
     try { return json({ aspects: await getAspects(env, url.searchParams.get("q") || "", filters) }); }
+    catch (e) { return json({ error: e.message }, 502); }
+  }
+  if (url.searchParams.get("find")) {
+    const f = Object.fromEntries(url.searchParams);
+    try { return json(await searchBoxes(env, f)); }
     catch (e) { return json({ error: e.message }, 502); }
   }
   const mode = url.searchParams.get("feed");

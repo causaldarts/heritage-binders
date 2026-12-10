@@ -137,6 +137,53 @@ export async function searchListings(env, s, mode = "ending", limit = 50) {
 }
 export const searchAuctions = (env, s, limit) => searchListings(env, s, "ending", limit);
 
+// One search from the filter boxes on the page.
+// f: { player, team, kw, exclude, graded, rookie, auto, type: auction|bin|all, sort, max, offset }
+export async function searchBoxes(env, f) {
+  const clean = (v) => String(v || "").replace(/[{}|,:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+  const yn = (v) => (v === "yes" ? "Yes" : v === "no" ? "No" : "");
+  const filters = {};
+  if (clean(f.team)) filters.Team = clean(f.team);
+  if (yn(f.graded)) filters.Graded = yn(f.graded);
+  if (yn(f.auto)) filters.Autographed = yn(f.auto);
+  if (f.rookie === "yes") filters.Features = "Rookie";
+  if (clean(f.sport)) filters.Sport = clean(f.sport);
+  const q = [clean(f.player), clean(f.kw)].filter(Boolean).join(" ");
+  const type = f.type === "bin" ? "FIXED_PRICE" : f.type === "all" ? "AUCTION|FIXED_PRICE" : "AUCTION";
+  const filter = ["buyingOptions:{" + type + "}"];
+  const max = f.max !== "" && f.max != null && isFinite(+f.max) ? Math.max(0, +f.max) : null;
+  if (max != null) filter.push("price:[.." + max + "]", "priceCurrency:USD");
+  const sorts = { ending: "endingSoonest", new: "newlyListed", low: "price", high: "-price" };
+  const params = { category_ids: SPORTS_CARD_SINGLES, sort: sorts[f.sort] || "endingSoonest", limit: "50", offset: String(Math.max(0, +f.offset || 0)), filter: filter.join(",") };
+  if (q) params.q = q;
+  const af = aspectFilter(filters); if (af) params.aspect_filter = af;
+  const j = await browse(env, params);
+  const drop = String(f.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
+  const list = j.itemSummaries || [];
+  await fillMissingImages(env, list);
+  const items = list.map((it) => {
+    const auction = (it.buyingOptions || []).includes("AUCTION");
+    const p = (auction ? it.currentBidPrice : null) || it.price || {};
+    const ship = it.shippingOptions?.[0];
+    return {
+      id: it.itemId, title: it.title, url: it.itemWebUrl,
+      image: bigImage(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl || ""),
+      auction, buyNow: (it.buyingOptions || []).includes("FIXED_PRICE"), bestOffer: (it.buyingOptions || []).includes("BEST_OFFER"),
+      bid: p.value != null ? +p.value : null, currency: p.currency || "USD",
+      binPrice: auction && it.price && it.currentBidPrice && it.price.value !== it.currentBidPrice.value ? +it.price.value : null,
+      bids: it.bidCount ?? 0,
+      endsAt: it.itemEndDate || null, listedAt: it.itemCreationDate || null,
+      shipping: ship?.shippingCost?.value != null ? +ship.shippingCost.value : null,
+      shipType: ship?.shippingCostType || "",
+      condition: it.condition || "",
+      seller: it.seller?.username || "", feedback: it.seller?.feedbackScore ?? null, positive: it.seller?.feedbackPercentage || "",
+      location: [it.itemLocation?.stateOrProvince, it.itemLocation?.country].filter(Boolean).join(", "),
+      watchers: it.watchCount ?? null,
+    };
+  }).filter((it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
+  return { items, total: j.total ?? items.length, next: j.next ? (+params.offset + 50) : null, query: { q, filters, type } };
+}
+
 // The feed: every saved search merged. Each search's eBay answer is kept 3 minutes so a page
 // left open doesn't use up eBay's daily call allowance.
 export async function feed(env, searches, mode) {
