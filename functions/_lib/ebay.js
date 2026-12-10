@@ -98,7 +98,9 @@ export async function searchAuctions(env, s, limit = 60) {
   const af = aspectFilter(s.filters); if (af) params.aspect_filter = af;
   const j = await browse(env, params);
   const drop = (s.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
-  return (j.itemSummaries || []).map((it) => {
+  const list = j.itemSummaries || [];
+  await fillMissingImages(env, list);
+  return list.map((it) => {
     const bid = it.currentBidPrice || it.price || {};
     return {
       id: it.itemId,
@@ -114,6 +116,26 @@ export async function searchAuctions(env, s, limit = 60) {
     };
   }).filter((it) => it.bids >= (s.minBids || 0) && (s.maxBid == null || it.bid == null || it.bid <= s.maxBid)
     && !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
+}
+
+// Search results sometimes leave the photo out; the full listing (getItems, 20 at a time) has it.
+async function fillMissingImages(env, list) {
+  const missing = list.filter((it) => !(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl));
+  for (let i = 0; i < missing.length; i += 20) {
+    const batch = missing.slice(i, i + 20);
+    try {
+      const r = await fetch("https://api.ebay.com/buy/browse/v1/item/?item_ids=" + encodeURIComponent(batch.map((b) => b.itemId).join(",")), {
+        headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
+      });
+      if (!r.ok) continue;
+      const byId = Object.fromEntries(((await r.json()).items || []).map((x) => [x.itemId, x]));
+      for (const b of batch) {
+        const full = byId[b.itemId];
+        const url = full?.image?.imageUrl || full?.additionalImages?.[0]?.imageUrl;
+        if (url) b.image = { imageUrl: url };
+      }
+    } catch {}
+  }
 }
 
 // eBay's item specifics (filters) and their most common values, for the search editor.
