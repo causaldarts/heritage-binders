@@ -48,6 +48,3 @@ Trading Card Singles, soonest ending first). Needs `EBAY_CLIENT_ID` and
 Pages secrets. eBay's API shows live listings only, not sold prices; each search
 links to eBay's sold results for comps.
 
-Sold prices in the Comps panel come from CardHedger when the `CARDHEDGER_API_KEY`
-secret is set (Cloudflare Pages → Variables and secrets). CardHedger answers are
-cached for 12 hours in D1 to save the plan's quota.
