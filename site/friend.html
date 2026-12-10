@@ -24,6 +24,7 @@ html{background:#d9c69e}
 body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 10%,var(--paper) 0%,#d9c69e 100%) fixed;color:var(--ink);font-family:var(--body);line-height:1.4}
 .wrap{max-width:900px;margin:0 auto;padding:26px 16px 40px}
 header{display:flex;align-items:center;gap:14px}
+header a{display:flex;flex:none}
 header img{width:64px;height:64px;flex:none;filter:drop-shadow(0 4px 10px rgba(22,43,71,.2))}
 .kick{font:600 .85rem var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--red);margin:0}
 h1{margin:0;font:700 clamp(1.9rem,6vw,2.7rem)/1 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
@@ -69,7 +70,7 @@ footer b{color:var(--mustard)}
 </head>
 <body>
 <div class="wrap">
-  <header><img src="/brand/mark.svg" alt=""><div><p class="kick">Gavel &amp; Glove</p><h1 id="who">Your cards</h1><div class="muted" id="upd"></div></div></header>
+  <header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><div><p class="kick">Gavel &amp; Glove</p><h1 id="who">Your cards</h1><div class="muted" id="upd"></div></div></header>
   <main id="main"><p class="muted" style="margin-top:24px">Loading…</p></main>
   <footer><img src="/brand/mark.svg" width="26" height="26" alt=""><span>Gavel <b>&amp;</b> Glove</span></footer>
 </div>

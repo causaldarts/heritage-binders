@@ -578,6 +578,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2{font-family:var(--vintage);font-weight:
 .home-kick{color:var(--red)}
 .home-h2{font:700 1.6rem var(--cond);text-transform:uppercase;letter-spacing:.03em}
 .brand-mark{flex:none;width:40px;height:40px;border-radius:50%}
+.brand-home{flex:none;display:flex;border-radius:50%;margin-right:-14px}.brand-home:focus-visible{outline:3px solid var(--mustard,#d4a53a);outline-offset:2px}
 .brand-h{font:700 1.4rem/1.05 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
 .home-brand{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin:30px 0 0;padding-top:18px;border-top:3px double rgba(31,58,95,.45);font:700 1.2rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
 .home-brand b{color:var(--mustard)}
@@ -593,7 +594,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
 <main class="home" id="home" hidden aria-labelledby="homeTitle">
   <div class="home-in">
     <header class="home-hero">
-      <img class="home-logo" src="/brand/logo-plate.svg" width="275" height="308" alt="Gavel &amp; Glove, sports cards and collectibles">
+      <a href="/" title="Gavel &amp; Glove home"><img class="home-logo" src="/brand/logo-plate.svg" width="275" height="308" alt="Gavel &amp; Glove home"></a>
       <p class="home-kick">Topps Heritage · 2001 to 2026</p>
       <h1 id="homeTitle">Nolan's Heritage Collection</h1>
       <p class="home-sub">Every Topps Heritage set, one binder per year. Pick a binder to open it.</p>
@@ -610,8 +611,8 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
   </div>
 </main>
 <header class="top">
+  <a class="brand-home" href="/" title="Gavel &amp; Glove home"><img class="brand-mark" src="/brand/mark.svg" width="40" height="40" alt="Gavel &amp; Glove home"></a>
   <button class="brand" id="binderBtn" type="button" aria-haspopup="dialog" title="Switch binder">
-    <img class="brand-mark" src="/brand/mark.svg" width="40" height="40" alt="">
     <span class="brand-txt"><span class="brand-h" id="setTitle">Topps Heritage</span><span class="brand-p" id="setSub">Loading binder…</span></span>
     <span class="brand-sw">Switch binder</span>
   </button>
