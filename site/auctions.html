@@ -49,6 +49,15 @@ input,select{font:inherit;color:var(--ink);background:#111814;border:1px solid v
 .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
 .card:hover{border-color:var(--gold)}
 .card a{color:inherit;text-decoration:none}
+.card .who{display:flex;flex-wrap:wrap;gap:4px;padding:8px 10px 0}
+.card .who span{font-family:var(--cond);font-weight:700;font-size:14px;letter-spacing:.4px;text-transform:uppercase;color:#1b1a14;background:var(--gold);border-radius:4px;padding:1px 7px}
+.card .img{margin-top:8px}
+.gh{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.5px;font-size:20px;margin:22px 0 10px}
+.gh .note{font-size:14px;letter-spacing:0;text-transform:none;font-family:var(--body)}
+.addp{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px}
+.addp input[type=text],.addp #pname{flex:1;min-width:200px}
+.addp label{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--muted)}
+.views{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 0;padding-top:10px;border-top:1px solid var(--line)}
 .card .comps{margin-top:6px;padding:5px 10px;font-size:13px}
 #cdlg{max-width:900px}
 .ctable{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
@@ -110,12 +119,12 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <span class="sp"></span>
   <span class="note" id="checked"></span>
   <button class="ghost" id="refresh" hidden>Refresh</button>
-  <button id="edit" hidden>Edit<span class="wide"> searches</span></button>
+  <button id="edit" hidden>Edit<span class="wide"> watch list</span></button>
 </header>
 <main id="main"></main>
 
 <dialog id="dlg"><form class="dlg" method="dialog" id="form">
-  <h3>Saved searches</h3>
+  <h3>Watch list</h3>
   <p class="note">Live eBay auctions in Sports Trading Card Singles. Filters are eBay's own item specifics (Sport, Autographed, Graded, Manufacturer, Season and more), the same ones as the filter menu on eBay. Title words are optional.</p>
   <div id="rows"></div>
   <datalist id="aspNames"></datalist><div id="aspLists" hidden></div>
@@ -130,8 +139,7 @@ const TOKEN_KEY="heritage-owner-token";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
-let data=null,active=null,timer=null;
-try{active=localStorage.getItem("auction-tab")}catch(e){}
+let data=null,timer=null;
 
 async function api(path,opt={}){
   const h=Object.assign({"Content-Type":"application/json"},opt.headers||{});if(token)h.Authorization="Bearer "+token;
@@ -150,15 +158,58 @@ function showSignin(msg){
   $("pw").focus();
 }
 
+let view="ending",only="";
+try{view=localStorage.getItem("auction-view")==="new"?"new":"ending"}catch(e){}
 async function load(){
   if(!token)return showSignin();
   $("refresh").disabled=true;
-  if(!data)$("main").innerHTML=`<p class="note">Loading auctions…</p>`;
-  try{data=await api("/api/auctions");render()}
+  if(!data)$("main").innerHTML=`<p class="note">Loading your feed…</p>`;
+  try{data=await api("/api/auctions?feed="+view);render()}
   catch(e){if(e.message!=="sign in")$("main").innerHTML=`<p class="err">${esc(e.message)}</p>`}
   finally{$("refresh").disabled=false}
 }
-
+async function saveSearches(searches){data.searches=(await api("/api/auctions",{method:"PUT",body:JSON.stringify({searches})})).searches;}
+function ago(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/60e3));return m<1?"just now":m<60?m+"m ago":Math.floor(m/60)+"h "+(m%60)+"m ago"}
+function groupOf(it){
+  if(view==="new"){const m=(Date.now()-new Date(it.listedAt))/60e3;return m<60?"Listed in the last hour":m<360?"Last 6 hours":"Earlier"}
+  const ms=new Date(it.endsAt)-Date.now(),mid=new Date();mid.setHours(24,0,0,0);
+  return ms<30*60e3?"Ending in the next 30 minutes":ms<2*3600e3?"Next 2 hours":new Date(it.endsAt)<mid?"Later today":"Tomorrow and later";
+}
+function cardHtml(it){
+  const l=it.endsAt?left(it.endsAt):null;
+  const head=view==="new"
+    ? `<div class="left">Listed ${ago(it.listedAt)}</div>`
+    : `<div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div>`;
+  const price=it.auction
+    ? `<span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${view==="new"&&l?` · ends in ${l.t.replace(" left","")}`:""}</span>`
+    : `<span class="bid">${money(it.bid,it.currency)}</span><span class="bids">Buy It Now${it.bestOffer?" · or offer":""}</span>`;
+  return `<div class="card"><div class="who">${it.watch.map(w=>`<span>${esc(w)}</span>`).join("")}</div><a class="img" href="${esc(it.url)}" target="_blank" rel="noopener">${it.image?`<img src="/api/img?u=${encodeURIComponent(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo"}</a><div class="b">${head}<a class="t" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a><div class="row">${price}</div><button type="button" class="comps ghost" data-item="${esc(it.id)}">Comps</button></div></div>`;
+}
+function render(){
+  $("edit").hidden=$("refresh").hidden=false;
+  $("checked").textContent="Updated "+new Date(data.checked).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  const S=data.searches;
+  if(only&&!S.some(s=>s.name===only))only="";
+  const chips=S.map(x=>`<button class="tab" data-name="${esc(x.name)}" aria-pressed="${x.name===only}">${esc(x.name)}${x.autos?" <span class=\"n\">autos</span>":""}</button>`).join("");
+  const items=(data.items||[]).filter(it=>!only||it.watch.includes(only));
+  const groups=[];for(const it of items){const g=groupOf(it);let G=groups.find(x=>x.g===g);if(!G)groups.push(G={g,items:[]});G.items.push(it)}
+  const body=groups.map(G=>`<h2 class="gh">${esc(G.g)} <span class="note">${G.items.length}</span></h2><div class="grid">${G.items.map(cardHtml).join("")}</div>`).join("");
+  $("main").innerHTML=`
+  <form class="addp" id="addp"><input id="pname" placeholder="Add a player, e.g. Michael Young" autocomplete="off"><label><input type="checkbox" id="pautos" checked> Autos only</label><button>Watch</button></form>
+  <nav class="tabs">${chips}</nav>
+  <div class="views"><button class="tab" data-view="ending" aria-pressed="${view==="ending"}">Ending soon</button><button class="tab" data-view="new" aria-pressed="${view==="new"}">New listings</button>${only?`<span class="note">Showing ${esc(only)} only · <a href="#" id="showall">show everyone</a></span>`:""}</div>
+  ${(data.errors||[]).map(e=>`<p class="err">${esc(e)}</p>`).join("")}
+  ${body||`<div class="empty">${S.length?(view==="new"?"Nothing new from your watch list in the last day.":"No auctions from your watch list are running right now."):"Add a player above to start your feed."}</div>`}`;
+  document.querySelectorAll(".comps").forEach(b=>b.onclick=()=>openComps(b.dataset.item));
+  document.querySelectorAll(".tab[data-name]").forEach(b=>b.onclick=()=>{only=only===b.dataset.name?"":b.dataset.name;render()});
+  document.querySelectorAll(".tab[data-view]").forEach(b=>b.onclick=()=>{if(view===b.dataset.view)return;view=b.dataset.view;try{localStorage.setItem("auction-view",view)}catch(e){}data.items=[];render();load()});
+  const sa=$("showall");if(sa)sa.onclick=e=>{e.preventDefault();only="";render()};
+  $("addp").onsubmit=async e=>{e.preventDefault();const n=$("pname").value.trim();if(!n)return;const autos=$("pautos").checked;
+    if(data.searches.some(s=>s.name.toLowerCase()===n.toLowerCase()))return;
+    $("pname").disabled=true;
+    try{await saveSearches([...data.searches,{kind:"player",name:n,q:n.toLowerCase(),autos,filters:autos?{Autographed:"Yes"}:{},exclude:"lot reprint"}]);data.items=[];render();load()}
+    catch(err){alert(err.message)}};
+}
 function left(endsAt){
   const ms=new Date(endsAt)-Date.now();
   if(!(ms>0))return{t:"Ended",c:"now"};
@@ -168,52 +219,13 @@ function left(endsAt){
 }
 const money=(v,c)=>v==null?"—":(c&&c!=="USD"?c+" ":"$")+v.toFixed(2);
 
-function render(){
-  $("edit").hidden=$("refresh").hidden=false;
-  $("checked").textContent="Updated "+new Date(data.checked).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
-  const S=data.searches;
-  if(!S.length){$("main").innerHTML=`<div class="empty">No saved searches yet. Use <b>Edit searches</b> to add one.</div>`;return}
-  if(!S.some(s=>s.id===active))active=S[0].id;
-  const R=Object.fromEntries(data.results.map(r=>[r.id,r]));
-  const s=S.find(x=>x.id===active),r=R[active]||{items:[]};
-  const tabs=S.map(x=>`<button class="tab" data-id="${esc(x.id)}" aria-pressed="${x.id===active}">${esc(x.name)}<span class="n">${(R[x.id]?.items||[]).length}</span></button>`).join("");
-  const meta=`<span class="chips">${[s.q?`“${esc(s.q)}”`:"",...Object.entries(s.filters||{}).map(([k,v])=>`${esc(k)}: ${esc(v)}`),s.exclude?`not ${esc(s.exclude)}`:"",s.maxBid!=null?`max $${s.maxBid}`:"",s.minBids?`${s.minBids}+ bids`:""].filter(Boolean).map(t=>`<span class="chip">${t}</span>`).join("")}</span>`;
-  const cards=r.items.map(it=>{const l=left(it.endsAt);return `<div class="card"><a class="img" href="${esc(it.url)}" target="_blank" rel="noopener">${it.image?`<img src="/api/img?u=${encodeURIComponent(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo"}</a><div class="b"><a class="t" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div><button type="button" class="comps ghost" data-item="${esc(it.id)}">Comps</button></div></div>`}).join("");
-  $("main").innerHTML=`<nav class="tabs">${tabs}</nav><div class="shead"><h2>${esc(s.name)}</h2>${meta}<a href="${esc(r.sold)}" target="_blank" rel="noopener">Sold comps on eBay ↗</a></div>${r.error?`<p class="err">${esc(r.error)}</p>`:""}${cards?`<div class="grid">${cards}</div>`:`<div class="empty">No live auctions match right now.</div>`}`;
-  document.querySelectorAll(".comps").forEach(b=>b.onclick=()=>openComps(b.dataset.item));
-  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{active=b.dataset.id;try{localStorage.setItem("auction-tab",active)}catch(e){}render()});
-}
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
 
-const fmtDate=d=>{const t=new Date(d);return isNaN(t)?esc(d):t.toLocaleDateString([], {month:"short",day:"numeric"})};
-function salesList(x){
-  if(x.error)return `<p class="err">${esc(x.error)}</p>`;
-  if(!x.sales||!x.sales.length)return `<p class="note">No recorded sales at this grade yet.</p>`;
-  return `<table class="ctable"><thead><tr><th>Date</th><th class="n">Price</th><th>Type</th><th>Listing</th></tr></thead><tbody>${x.sales.slice(0,20).map(s=>`<tr><td>${fmtDate(s.date)}</td><td class="n">${money(s.price)}</td><td>${esc(s.type||s.source)}</td><td>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc((s.title||"view").slice(0,60))} ↗</a>`:esc(s.title.slice(0,60))}</td></tr>`).join("")}</tbody></table>`;
-}
-function soldHtml(h,mine){
-  if(!h||!h.enabled)return "";
-  if(h.error)return `<h3 style="margin-top:14px">Sold prices</h3><p class="err">CardHedger: ${esc(h.error)}</p>`;
-  if(!h.matched)return `<h3 style="margin-top:14px">Sold prices</h3><p class="note">CardHedger couldn't match this listing to a card.</p>`;
-  const k=h.card;
-  const rows=h.variants.map(v=>`<tr class="${v.card_id===k.card_id?"me":""}" data-card="${esc(v.card_id)}" style="cursor:pointer"><td>${esc(v.variant)}</td><td class="n">${money(v.price)}</td><td class="n">${v.sales30??"—"}</td><td class="n">${v.sales7??"—"}</td></tr>`).join("");
-  return `<h3 style="margin-top:14px">Sold prices <span class="note" style="font-size:13px;text-transform:none;letter-spacing:0">CardHedger${h.confidence!=null?` · match ${Math.round(h.confidence*100)}%`:""}</span></h3>
-  <p><b>${esc(k.description||[k.set,k.player,k.number].filter(Boolean).join(" "))}</b><br><span class="note">Matched parallel: ${esc(k.variant)} · grade ${esc(h.grade)}${h.comp!=null?` · market <b>${money(h.comp)}</b>`:""}</span></p>
-  <div id="chSales">${salesList(h)}</div>
-  ${rows?`<p class="note">Every parallel of this card. Market price at ${esc(h.grade)}; tap a row for its recent sales.</p><table class="ctable" id="chVar"><thead><tr><th>Parallel</th><th class="n">Market</th><th class="n">Sales 30d</th><th class="n">7d</th></tr></thead><tbody>${rows}</tbody></table>`:""}`;
-}
-document.addEventListener("click",async e=>{
-  const tr=e.target.closest("#chVar tr[data-card]");if(!tr)return;
-  document.querySelectorAll("#chVar tr").forEach(r=>r.classList.toggle("me",r===tr));
-  const box=$("chSales");box.innerHTML=`<p class="note">Loading sales for ${esc(tr.cells[0].textContent)}…</p>`;
-  try{box.innerHTML=salesList(await api("/api/auctions?sales="+encodeURIComponent(tr.dataset.card)+"&grade="+encodeURIComponent(window._chGrade||"Raw")))}catch(err){box.innerHTML=`<p class="err">${esc(err.message)}</p>`}
-});
 async function openComps(id){
-  const it=Object.values(data.results).flatMap(r=>r.items).find(x=>x.id===id)||{};
+  const it=(data.items||[]).find(x=>x.id===id)||{};
   $("cbody").innerHTML=`<h3>Comps</h3><p class="note">${esc(it.title||"")}</p><p class="note">Finding the same card across every parallel…</p>`;
   $("cdlg").showModal();
   let c;try{c=await api("/api/auctions?comps="+encodeURIComponent(id))}catch(e){$("cbody").innerHTML=`<h3>Comps</h3><p class="err">${esc(e.message)}</p><div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;return}
-  window._chGrade=c.sold&&c.sold.grade||"Raw";
   const k=c.card,mine=(k.parallel||"")+(k.grade?" · "+k.grade:"");
   const who=[k.set&&k.set.includes(k.season)?"":k.season,k.set,k.player,k.number?"#"+k.number:"",k.autographed?"Auto":""].filter(Boolean).map(esc).join(" · ")||esc(k.title);
   const rows=c.rows.map(r=>`<tr class="${r.key.toLowerCase()===mine.toLowerCase()?"me":""}"><td>${esc(r.parallel)}${r.grade?` <span class="chip">${esc(r.grade)}</span>`:""}</td><td class="n">${r.count}</td><td class="n">${money(r.lowAsk)}</td><td class="n">${money(r.medianAsk)}</td><td class="n">${money(r.topBid)}</td></tr>`).join("");
@@ -221,7 +233,6 @@ async function openComps(id){
   $("cbody").innerHTML=`<h3>Comps</h3>
   <p><b>${who}</b><br><span class="note">This auction: ${esc(mine||"Base")} · current bid ${money(it.bid)}</span></p>
   <div class="cbtns"><a class="btn" href="${esc(c.links.soldAll)}" target="_blank" rel="noopener">eBay sold: all parallels ↗</a>${c.links.soldParallel?`<a class="btn" href="${esc(c.links.soldParallel)}" target="_blank" rel="noopener">eBay sold: ${esc(k.parallel)} ↗</a>`:""}</div>
-  ${soldHtml(c.sold,mine)}
   <h3 style="margin-top:18px">Live asks</h3>
   <p class="note">Live listings on eBay right now. Buy It Now asks show where sellers are pricing it; auction bids are still running.</p>
   ${rows?`<table class="ctable"><thead><tr><th>Parallel</th><th class="n">Live</th><th class="n">Lowest ask</th><th class="n">Median ask</th><th class="n">Top auction bid</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No other live listings of this card right now.</div>`}
@@ -235,7 +246,7 @@ const listId=name=>{const i=(aspects||[]).findIndex(a=>a.name.toLowerCase()===St
 function frowHtml(k="",v=""){return `<div class="frow"><input class="fk" list="aspNames" placeholder="Filter, e.g. Sport" value="${esc(k)}"><input class="fv" list="${listId(k)}" placeholder="Value, e.g. Baseball" value="${esc(v)}"><button type="button" class="x fx" title="Remove filter">✕</button></div>`}
 function rowHtml(s){
   const f=Object.entries(s.filters||{});
-  return `<div class="sblk" data-id="${esc(s.id||"")}">
+  return `<div class="sblk" data-id="${esc(s.id||"")}" data-kind="${esc(s.kind||"search")}">
   <div class="top"><input class="nm" placeholder="Search name, e.g. Bowman Chrome 1st autos" value="${esc(s.name||"")}"><button type="button" class="x sx" title="Remove search">✕</button></div>
   <div class="grid2"><label class="fl">Title contains<input class="q" placeholder="e.g. bowman chrome 1st" value="${esc(s.q||"")}"></label><label class="fl">Leave out words<input class="ex" placeholder="e.g. lot, reprint" value="${esc(s.exclude||"")}"></label></div>
   <div class="frows">${f.map(([k,v])=>frowHtml(k,v)).join("")}</div>
@@ -259,7 +270,7 @@ function openEdit(){
 }
 function collect(){return{searches:[...document.querySelectorAll("#rows .sblk")].map(r=>{
   const filters={};r.querySelectorAll(".frow").forEach(f=>{const k=f.querySelector(".fk").value.trim(),v=f.querySelector(".fv").value.trim();if(k&&v)filters[k]=v});
-  return{id:r.dataset.id||undefined,name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),exclude:r.querySelector(".ex").value.trim(),filters,maxBid:r.querySelector(".mx").value,minBids:r.querySelector(".mb").value,sort:r.querySelector(".so").value}
+  return{id:r.dataset.id||undefined,kind:r.dataset.kind,autos:/^yes$/i.test(filters.Autographed||""),name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),exclude:r.querySelector(".ex").value.trim(),filters,maxBid:r.querySelector(".mx").value,minBids:r.querySelector(".mb").value,sort:r.querySelector(".so").value}
 }).filter(s=>s.q||Object.keys(s.filters).length)}}
 $("rows").addEventListener("click",e=>{
   if(e.target.classList.contains("sx"))e.target.closest(".sblk").remove();
@@ -273,7 +284,7 @@ $("edit").onclick=openEdit;
 $("refresh").onclick=load;
 $("form").onsubmit=async e=>{e.preventDefault();$("save").disabled=true;try{await api("/api/auctions",{method:"PUT",body:JSON.stringify(collect())});$("dlg").close();load()}catch(err){alert(err.message)}finally{$("save").disabled=false}};
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)load()});
-timer=setInterval(()=>{if(!document.hidden&&token)load()},120e3);
+timer=setInterval(()=>{if(!document.hidden&&token)load()},180e3);
 load();
 </script>
 </body>

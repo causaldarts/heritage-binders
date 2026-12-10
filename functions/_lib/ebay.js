@@ -53,6 +53,8 @@ export function cleanSearch(s, i) {
     maxBid: num(s.maxBid),
     minBids: num(s.minBids) ?? 0,
     sort: SORTS.includes(s.sort) ? s.sort : "endingSoonest",
+    kind: s.kind === "player" ? "player" : "search",
+    autos: !!s.autos,
   };
 }
 
@@ -100,11 +102,12 @@ const aspectFilter = (filters) => {
 };
 export const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
-// Live auctions for one saved search.
-export async function searchAuctions(env, s, limit = 60) {
-  const filter = ["buyingOptions:{AUCTION}"];
+// Listings for one saved search.
+// mode "ending": live auctions, soonest ending first.  mode "new": auctions and Buy It Now, newest first.
+export async function searchListings(env, s, mode = "ending", limit = 50) {
+  const filter = [mode === "new" ? "buyingOptions:{AUCTION|FIXED_PRICE}" : "buyingOptions:{AUCTION}"];
   if (s.maxBid != null) filter.push("price:[.." + s.maxBid + "]", "priceCurrency:USD");
-  const params = { category_ids: SPORTS_CARD_SINGLES, sort: s.sort || "endingSoonest", limit: String(limit), filter: filter.join(",") };
+  const params = { category_ids: SPORTS_CARD_SINGLES, sort: mode === "new" ? "newlyListed" : "endingSoonest", limit: String(limit), filter: filter.join(",") };
   if (s.q) params.q = s.q;
   const af = aspectFilter(s.filters); if (af) params.aspect_filter = af;
   const j = await browse(env, params);
@@ -112,21 +115,53 @@ export async function searchAuctions(env, s, limit = 60) {
   const list = j.itemSummaries || [];
   await fillMissingImages(env, list);
   return list.map((it) => {
-    const bid = it.currentBidPrice || it.price || {};
+    const auction = (it.buyingOptions || []).includes("AUCTION");
+    const p = (auction ? it.currentBidPrice : null) || it.price || {};
     return {
       id: it.itemId,
       title: it.title,
       image: bigImage(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl || ""),
       url: it.itemWebUrl,
-      bid: bid.value != null ? +bid.value : null,
-      currency: bid.currency || "USD",
+      auction,
+      bestOffer: (it.buyingOptions || []).includes("BEST_OFFER"),
+      bid: p.value != null ? +p.value : null,
+      currency: p.currency || "USD",
       bids: it.bidCount ?? 0,
       endsAt: it.itemEndDate || null,
+      listedAt: it.itemCreationDate || null,
       shipping: it.shippingOptions?.[0]?.shippingCost?.value != null ? +it.shippingOptions[0].shippingCost.value : null,
       seller: it.seller?.username || "",
     };
-  }).filter((it) => it.bids >= (s.minBids || 0) && (s.maxBid == null || it.bid == null || it.bid <= s.maxBid)
+  }).filter((it) => (!it.auction || it.bids >= (s.minBids || 0)) && (s.maxBid == null || it.bid == null || it.bid <= s.maxBid)
     && !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
+}
+export const searchAuctions = (env, s, limit) => searchListings(env, s, "ending", limit);
+
+// The feed: every saved search merged. Each search's eBay answer is kept 3 minutes so a page
+// left open doesn't use up eBay's daily call allowance.
+export async function feed(env, searches, mode) {
+  const out = new Map(), errors = [];
+  await Promise.all(searches.map(async (s) => {
+    const key = "feedcache/" + mode + "/" + JSON.stringify([s.q, s.filters, s.exclude, s.maxBid, s.minBids]);
+    let items;
+    const hit = await getDoc(env, key);
+    if (hit && hit.at > Date.now() - 180e3) items = hit.items;
+    else {
+      try { items = await searchListings(env, s, mode, 50); await putDoc(env, key, { at: Date.now(), items }); }
+      catch (e) { errors.push(s.name + ": " + e.message); items = hit?.items || []; }
+    }
+    for (const it of items) {
+      const prev = out.get(it.id);
+      if (prev) { if (!prev.watch.includes(s.name)) prev.watch.push(s.name); }
+      else out.set(it.id, { ...it, watch: [s.name] });
+    }
+  }));
+  const now = Date.now();
+  let items = [...out.values()];
+  if (mode === "new") items = items.filter((x) => !x.listedAt || now - new Date(x.listedAt) < 36 * 3600e3)
+    .sort((a, b) => String(b.listedAt).localeCompare(String(a.listedAt)));
+  else items = items.filter((x) => x.endsAt && new Date(x.endsAt) > now).sort((a, b) => new Date(a.endsAt) - new Date(b.endsAt));
+  return { items, errors };
 }
 
 // Search results sometimes leave the photo out; the full listing (getItems, 20 at a time) has it.
