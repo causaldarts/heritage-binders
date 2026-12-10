@@ -4,7 +4,9 @@ A virtual binder for every Topps Heritage set. Anyone with the link can flip
 through it; only the owner can sign in and add cards.
 
 ## How it runs
-- `site/` is the website: `index.html`, one checklist file per year in `sets/`,
+- `site/` is the website: `index.html` is the Gavel & Glove homepage (links to
+  eBay, Instagram, CollX and the binders); `heritage.html` is the binder app,
+  served at `/heritage`. Old `/#y2026` links forward there. One checklist file per year in `sets/`,
   and card photos packed into sheets in `cards/` (2026) and `cards2025/` (2025).
 - `netlify/functions/` is the small server:
   - `/api/login` checks the owner password and hands back a 60-day sign-in.
@@ -24,7 +26,7 @@ copy, and from then on the stored copy is what everyone sees.
 
 ## Adding a year
 Add `site/sets/<year>.js` and its photo sheets, then add the year to `READY` in
-`site/index.html`.
+`site/heritage.html`.
 
 ## Hosting on Cloudflare Pages (current)
 
