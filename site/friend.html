@@ -96,7 +96,7 @@ function card(it){
   const title=it.url&&it.status==="listed"?`<a href="${esc(it.url)}" target="_blank" rel="noopener noreferrer">${esc(it.title)}</a>`:esc(it.title);
   let sub="",num="";
   if(it.status==="holding")sub=it.note?esc(it.note):"Waiting to be listed";
-  else if(it.status==="listed")sub=`Listed on ${PLAT[it.platform]||"eBay"}`,num=it.listPrice!=null?`<b>${$$(it.listPrice)}</b><span>asking</span>`:"";
+  else if(it.status==="listed")sub=it.platform==="ebay"?"Listed on eBay and CollX":`Listed on ${PLAT[it.platform]}`,num=it.listPrice!=null?`<b>${$$(it.listPrice)}</b><span>asking</span>`:"";
   else if(it.status==="returned")sub=it.note?esc(it.note):"Handed back to you";
   else{
     sub=`Sold ${day(it.soldAt)} on ${PLAT[it.platform]||"eBay"}${it.status==="paid"?" · paid out":""}`;

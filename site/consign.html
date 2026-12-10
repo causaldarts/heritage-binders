@@ -177,7 +177,7 @@ function itemRow(it){
   if(it.sale!=null)sub.push("sold "+$$(it.sale)+" − fees "+$$(it.fees||0)+" − your "+(+it.rate)+"% "+$$(it.cut)+" "+day(it.soldAt));
   if(it.note)sub.push(esc(it.note));
   const right=it.payout!=null?`<b>${$$(it.payout)}</b>`:"";
-  const btns=(it.status==="holding"||it.status==="listed")&&it.platform!=="ebay"||it.status==="holding"?`<button class="gold sm" data-sold="${it.id}">Sold</button>`:"";
+  const btns=it.status==="holding"||it.status==="listed"?`<button class="gold sm" data-sold="${it.id}">Sold</button>`:"";
   return `<div class="row noch">${ph(it.image)}<div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>`:esc(it.title)}</div><div class="sub">${sub.join(" · ")}</div></div><div class="r">${right}<span>${btns}<button class="ghost sm" data-edit="${it.id}">Edit</button></span></div></div>`;
 }
 function friendHtml(f){
@@ -210,10 +210,10 @@ function friendForm(f){
 }
 function soldForm(it){
   dialog(`<h3>Sold</h3><p class="muted" style="margin:0">${esc(it.title)}</p>
-  <div class="two"><label class="fl">Where<select name="platform"><option value="collx"${it.platform==="collx"?" selected":""}>CollX</option><option value="other"${it.platform==="other"?" selected":""}>Other / in person</option><option value="ebay"${it.platform==="ebay"?" selected":""}>eBay</option></select></label>
+  <div class="two"><label class="fl">Where<select name="platform"><option value="collx">CollX</option><option value="other"${it.platform==="other"?" selected":""}>Other / in person</option></select></label>
   <label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label></div>
   <label class="fl">What you received after fees<input name="received" type="number" step="0.01" min="0" required></label>
-  <div class="calc" id="calc"></div>`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
+  <div class="calc" id="calc"></div>${it.ebayId?`<p class="muted">End the eBay listing as usual. It won't be counted as an eBay sale.</p>`:""}`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
   const upd=()=>{const g=+$("form").received.value||0,net=Math.round(g*100),cut=Math.round(net*it.rate/100);$("calc").innerHTML=`Your ${+it.rate}%: ${$$(cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-cut)}</b>`};
   $("form").received.oninput=upd;upd();
 }
