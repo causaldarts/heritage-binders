@@ -1,8 +1,10 @@
 // Owner-only auctions monitor.
 // GET  /api/auctions            -> saved searches + live auctions for each, soonest ending first
 // GET  /api/auctions?aspects=1&q=..&filters={json} -> eBay item specifics and common values, for the editor
+// GET  /api/auctions?comps=<itemId> -> same card across all parallels: live asks + sold links
 // PUT  /api/auctions            -> save { searches }
 import { isOwner, json } from "../_lib/auth.js";
+import { compsFor } from "../_lib/comps.js";
 import { ebayProblem, getConfig, saveConfig, searchAuctions, soldUrl, getAspects } from "../_lib/ebay.js";
 
 async function guard(request, env) {
@@ -15,6 +17,10 @@ async function guard(request, env) {
 export async function onRequestGet({ request, env }) {
   const bad = await guard(request, env); if (bad) return bad;
   const url = new URL(request.url);
+  if (url.searchParams.get("comps")) {
+    try { return json(await compsFor(env, url.searchParams.get("comps"))); }
+    catch (e) { return json({ error: e.message }, 502); }
+  }
   if (url.searchParams.get("aspects")) {
     let filters = {}; try { filters = JSON.parse(url.searchParams.get("filters") || "{}"); } catch {}
     try { return json({ aspects: await getAspects(env, url.searchParams.get("q") || "", filters) }); }

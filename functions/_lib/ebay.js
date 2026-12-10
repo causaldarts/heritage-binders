@@ -73,6 +73,17 @@ export async function saveConfig(env, body) {
   return cfg;
 }
 
+export async function ebayGet(env, path) {
+  const r = await fetch("https://api.ebay.com" + path, {
+    headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
+  });
+  if (!r.ok) {
+    let msg = ""; try { msg = (await r.json()).errors?.[0]?.message || ""; } catch {}
+    throw new Error("eBay request failed (" + r.status + ")" + (msg ? ": " + msg : ""));
+  }
+  return r.json();
+}
+
 async function browse(env, params) {
   const r = await fetch("https://api.ebay.com/buy/browse/v1/item_summary/search?" + new URLSearchParams(params), {
     headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
@@ -87,7 +98,7 @@ const aspectFilter = (filters) => {
   const parts = Object.entries(filters || {}).map(([k, v]) => k + ":{" + v + "}");
   return parts.length ? "categoryId:" + SPORTS_CARD_SINGLES + "," + parts.join(",") : null;
 };
-const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
+export const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
 // Live auctions for one saved search.
 export async function searchAuctions(env, s, limit = 60) {
