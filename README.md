@@ -39,3 +39,11 @@ The site also runs on Cloudflare Pages, which has no deploy credits.
   - KV namespace bound as `PHOTOS` (photos uploaded from the site)
 - **Variables and secrets:** `ADMIN_PASSWORD` (type *Secret*).
 - **Moving data from Netlify:** open `/move` on the new site, enter the password, and it copies every binder and uploaded photo across. Safe to repeat.
+
+## Auction Watch (`/auctions`)
+
+An owner-only page that lists live eBay auctions for your saved searches (Sports
+Trading Card Singles, soonest ending first). Needs `EBAY_CLIENT_ID` and
+`EBAY_CLIENT_SECRET` (a Production keyset from developer.ebay.com) as Cloudflare
+Pages secrets. eBay's API shows live listings only, not sold prices; each search
+links to eBay's sold results for comps.

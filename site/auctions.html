@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#17231d">
+<meta name="robots" content="noindex">
+<title>Gavel &amp; Glove · Auction Watch</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --desk:#27382f;--desk-deep:#17231d;--panel:#1b2420;--line:#34463c;
+  --ink:#ece7da;--muted:#a3ab9f;--gold:#e2b33c;--bad:#e0705f;--good:#7cc49a;
+  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;
+  --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 0%,var(--desk) 0%,var(--desk-deep) 100%) fixed var(--desk-deep);color:var(--ink);font-family:var(--body)}
+a{color:var(--gold)}
+header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(23,35,29,.92);backdrop-filter:blur(6px);z-index:5}
+header img{width:36px;height:36px}
+header h1{font-family:var(--display);font-weight:700;text-transform:uppercase;font-size:24px;margin:0;letter-spacing:.5px}
+header h1 small{display:block;font-family:var(--cond);font-weight:600;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+header .sp{flex:1}
+@media (max-width:640px){.wide{display:none}}
+button,.btn{font-family:var(--cond);font-weight:600;font-size:15px;letter-spacing:.5px;text-transform:uppercase;background:var(--gold);color:#1b1a14;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+main{max-width:1200px;margin:0 auto;padding:20px}
+.note{color:var(--muted);font-size:14px}
+.err{background:#3a201c;border:1px solid #6b3129;color:#f3c3ba;padding:10px 14px;border-radius:8px;margin:0 0 16px}
+.signin{max-width:340px;margin:12vh auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
+.signin input{width:100%;margin:12px 0}
+input,select{font:inherit;color:var(--ink);background:#111814;border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.tab{font-family:var(--cond);font-weight:600;font-size:15px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);text-transform:none;letter-spacing:.3px}
+.tab[aria-pressed="true"]{background:var(--ink);color:#1b1a14;border-color:var(--ink)}
+.tab .n{opacity:.65;margin-left:4px}
+.shead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin:8px 0 12px}
+.shead h2{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:0;font-size:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:flex;flex-direction:column;color:inherit;text-decoration:none}
+.card:hover{border-color:var(--gold)}
+.card .img{aspect-ratio:1/1;background:#0e1310 center/contain no-repeat}
+.card .b{padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+.card .t{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card .row{display:flex;justify-content:space-between;align-items:baseline;margin-top:auto}
+.card .bid{font-family:var(--cond);font-weight:700;font-size:22px}
+.card .bids{font-size:13px;color:var(--muted)}
+.left{font-family:var(--cond);font-weight:600;font-size:14px;letter-spacing:.5px;color:var(--muted)}
+.left.soon{color:var(--gold)}.left.now{color:var(--bad)}
+.empty{padding:30px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:760px;width:calc(100% - 24px);padding:0}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.dlg{padding:20px}
+.dlg h3{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:0 0 4px;font-size:22px}
+.srow{display:grid;grid-template-columns:1.1fr 1.4fr 100px 34px;gap:8px;align-items:center;margin:8px 0}
+.srow.head{font-family:var(--cond);font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:0}
+.srow input{width:100%;min-width:0}
+.srow label{display:flex;align-items:center;gap:4px;font-size:13px}
+.x{background:transparent;color:var(--muted);border:1px solid var(--line);padding:6px 0;width:34px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+@media (max-width:640px){
+  header{padding:10px 12px}main{padding:12px}
+  .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+  .srow{grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);padding-bottom:10px}
+  .srow.head{display:none}
+  #checked{display:none}
+  header h1{font-size:19px}header h1 small{font-size:11px}
+  header button{padding:7px 10px;font-size:14px}
+  .card .row{flex-direction:column;align-items:flex-start;gap:2px}
+  .card .bid{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>
+  <a href="/"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a>
+  <h1><small>Gavel &amp; Glove</small>Auction Watch</h1>
+  <span class="sp"></span>
+  <span class="note" id="checked"></span>
+  <button class="ghost" id="refresh" hidden>Refresh</button>
+  <button id="edit" hidden>Edit<span class="wide"> searches</span></button>
+</header>
+<main id="main"></main>
+
+<dialog id="dlg"><form class="dlg" method="dialog" id="form">
+  <h3>Saved searches</h3>
+  <p class="note">Live eBay auctions in Sports Trading Card Singles, soonest ending first. A max bid hides anything already above it.</p>
+  <div class="srow head"><span>Name</span><span>eBay search words</span><span>Max bid $</span><span></span></div>
+  <div id="rows"></div>
+  <button type="button" class="ghost" id="add">+ Add search</button>
+  <div class="actions"><button type="button" class="ghost" id="cancel">Cancel</button><button type="submit" id="save">Save</button></div>
+</form></dialog>
+
+<script>
+const TOKEN_KEY="heritage-owner-token";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
+let data=null,active=null,timer=null;
+try{active=localStorage.getItem("auction-tab")}catch(e){}
+
+async function api(path,opt={}){
+  const h=Object.assign({"Content-Type":"application/json"},opt.headers||{});if(token)h.Authorization="Bearer "+token;
+  const r=await fetch(path,Object.assign({},opt,{headers:h}));
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401&&path!=="/api/login"){setToken(null);showSignin();throw new Error("sign in")}
+  if(!r.ok)throw new Error(j.error||("Request failed ("+r.status+")"));
+  return j;
+}
+function setToken(t){token=t||null;try{t?localStorage.setItem(TOKEN_KEY,t):localStorage.removeItem(TOKEN_KEY)}catch(e){}}
+
+function showSignin(msg){
+  $("edit").hidden=$("refresh").hidden=true;
+  $("main").innerHTML=`<form class="signin" id="si"><img src="/brand/mark.svg" width="56" height="56" alt=""><h2 style="font-family:var(--display);margin:8px 0 0">Owner sign-in</h2><p class="note">Same password as the binders.</p>${msg?`<p class="err">${esc(msg)}</p>`:""}<input type="password" id="pw" placeholder="Password" autocomplete="current-password" required><button>Sign in</button></form>`;
+  $("si").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});setToken(j.token);load()}catch(err){showSignin(err.message)}};
+  $("pw").focus();
+}
+
+async function load(){
+  if(!token)return showSignin();
+  $("refresh").disabled=true;
+  if(!data)$("main").innerHTML=`<p class="note">Loading auctions…</p>`;
+  try{data=await api("/api/auctions");render()}
+  catch(e){if(e.message!=="sign in")$("main").innerHTML=`<p class="err">${esc(e.message)}</p>`}
+  finally{$("refresh").disabled=false}
+}
+
+function left(endsAt){
+  const ms=new Date(endsAt)-Date.now();
+  if(!(ms>0))return{t:"Ended",c:"now"};
+  const m=Math.floor(ms/60e3),h=Math.floor(m/60),d=Math.floor(h/24);
+  const t=d?`${d}d ${h%24}h`:h?`${h}h ${m%60}m`:m?`${m}m ${Math.floor(ms/1e3)%60}s`:`${Math.floor(ms/1e3)}s`;
+  return{t:t+" left",c:ms<15*60e3?"now":ms<60*60e3?"soon":""};
+}
+const money=(v,c)=>v==null?"—":(c&&c!=="USD"?c+" ":"$")+v.toFixed(2);
+
+function render(){
+  $("edit").hidden=$("refresh").hidden=false;
+  $("checked").textContent="Updated "+new Date(data.checked).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  const S=data.searches;
+  if(!S.length){$("main").innerHTML=`<div class="empty">No saved searches yet. Use <b>Edit searches</b> to add one.</div>`;return}
+  if(!S.some(s=>s.id===active))active=S[0].id;
+  const R=Object.fromEntries(data.results.map(r=>[r.id,r]));
+  const s=S.find(x=>x.id===active),r=R[active]||{items:[]};
+  const tabs=S.map(x=>`<button class="tab" data-id="${esc(x.id)}" aria-pressed="${x.id===active}">${esc(x.name)}<span class="n">${(R[x.id]?.items||[]).length}</span></button>`).join("");
+  const meta=[`“${esc(s.q)}”`,s.maxBid!=null?`max bid $${s.maxBid}`:""].filter(Boolean).join(" · ");
+  const cards=r.items.map(it=>{const l=left(it.endsAt);return `<a class="card" href="${esc(it.url)}" target="_blank" rel="noopener"><div class="img" style="background-image:url('${esc(it.image)}')"></div><div class="b"><div class="t">${esc(it.title)}</div><div class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</div><div class="row"><span class="bid">${money(it.bid,it.currency)}</span><span class="bids">${it.bids} bid${it.bids===1?"":"s"}${it.shipping?` · +$${it.shipping.toFixed(2)} ship`:it.shipping===0?" · free ship":""}</span></div></div></a>`}).join("");
+  $("main").innerHTML=`<nav class="tabs">${tabs}</nav><div class="shead"><h2>${esc(s.name)}</h2><span class="note">${meta}</span><a href="${esc(r.sold)}" target="_blank" rel="noopener">Sold comps on eBay ↗</a></div>${r.error?`<p class="err">${esc(r.error)}</p>`:""}${cards?`<div class="grid">${cards}</div>`:`<div class="empty">No live auctions match right now.</div>`}`;
+  document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{active=b.dataset.id;try{localStorage.setItem("auction-tab",active)}catch(e){}render()});
+}
+setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
+
+function rowHtml(s){return `<div class="srow" data-id="${esc(s.id||"")}"><input class="nm" placeholder="Name" value="${esc(s.name||"")}"><input class="q" placeholder="e.g. bowman chrome 1st auto /99" value="${esc(s.q||"")}" required><input class="mx" type="number" min="0" step="1" placeholder="Any" value="${s.maxBid??""}"><button type="button" class="x" title="Remove">✕</button></div>`}
+function openEdit(){
+  $("rows").innerHTML=data.searches.map(rowHtml).join("");
+  $("dlg").showModal();
+}
+function collect(){return{searches:[...document.querySelectorAll("#rows .srow")].map(r=>({id:r.dataset.id||undefined,name:r.querySelector(".nm").value.trim(),q:r.querySelector(".q").value.trim(),maxBid:r.querySelector(".mx").value})).filter(s=>s.q)}}
+$("rows").addEventListener("click",e=>{if(e.target.classList.contains("x"))e.target.closest(".srow").remove()});
+$("add").onclick=()=>{$("rows").insertAdjacentHTML("beforeend",rowHtml({}));$("rows").lastElementChild.querySelector(".nm").focus()};
+$("cancel").onclick=()=>$("dlg").close();
+$("edit").onclick=openEdit;
+$("refresh").onclick=load;
+$("form").onsubmit=async e=>{e.preventDefault();$("save").disabled=true;try{await api("/api/auctions",{method:"PUT",body:JSON.stringify(collect())});$("dlg").close();load()}catch(err){alert(err.message)}finally{$("save").disabled=false}};
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&data)load()});
+timer=setInterval(()=>{if(!document.hidden&&token)load()},120e3);
+load();
+</script>
+</body>
+</html>
