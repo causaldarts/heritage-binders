@@ -54,6 +54,8 @@ h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.35)}
 .code{font:700 .78rem var(--cond);letter-spacing:.1em;background:#e6d6b4;color:var(--navy-2);border-radius:4px;padding:1px 6px}
 .fr .nums{display:flex;gap:14px;margin:8px 0;font-size:.85rem;color:var(--muted)}
 .fr .nums b{display:block;font:700 1.25rem var(--cond);color:var(--navy)}
+.fr .login{font-size:.85rem;color:var(--muted);margin:-2px 0 8px}
+.fr .login b,.login-code{font:700 .95rem var(--cond);letter-spacing:.12em;color:var(--navy-2)}
 .fr .acts{display:flex;gap:6px;flex-wrap:wrap}
 .rows{display:flex;flex-direction:column;gap:8px}
 .row{display:grid;grid-template-columns:auto 56px 1fr auto;gap:10px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -161,7 +163,8 @@ function friendsHtml(){
   return `<p class="muted">You owe ${$$(owed)} in total across everyone.</p><div class="friends">${D.friends.map(f=>{const t=f.totals;return `<div class="fr${t.owed>0?" owes":""}">
     <h3>${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
     <div class="nums"><span><b>${t.holding}</b>with you</span><span><b>${t.listed}</b>listed</span><span><b>${t.sold}</b>sold</span><span><b>${$$(t.owed)}</b>owed</span></div>
-    <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Paid</button>`:""}<button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
+    <div class="login">Sign-in code <b>${esc(fmtLogin(f.login))}</b></div>
+    <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Paid</button>`:""}<button class="ghost sm" data-invite="${f.id}">Copy sign-in</button><button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
 }
 function inboxHtml(){
   if(!D.ebay.connected)return `<div class="empty">Connect eBay first. Your new listings will show up here so you can link them to a friend.</div>`;
@@ -185,8 +188,9 @@ function friendHtml(f){
   const order={sold:0,listed:1,holding:2,paid:3,returned:4};
   items.sort((a,b)=>order[a.status]-order[b.status]);
   return `<div class="box"><div class="bar" style="margin:0"><div><h3 style="margin:0;font:700 1.6rem var(--cond);text-transform:uppercase;color:var(--navy)">${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
-    <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${+f.rate}%${f.venmo?" · Venmo "+esc(f.venmo):""}</div></div><span class="sp"></span>
-    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Paid</button>`:""}<button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
+    <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${+f.rate}%${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
+    <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div></div><span class="sp"></span>
+    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Paid</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
   <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
   <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, link listings from <i>Not linked yet</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
@@ -203,8 +207,9 @@ function friendForm(f){
   <div class="two"><label class="fl">Name<input name="name" required value="${esc(f?.name)}"></label><label class="fl">Code<input name="code" maxlength="12" placeholder="JAKE" value="${esc(f?.code)}" style="text-transform:uppercase"></label></div>
   <p class="muted" style="margin:6px 0 0">Put the code in eBay's Custom label (or start it with the code, like JAKE-01) and the listing links to them.</p>
   <div class="two"><label class="fl">Your cut %<input name="rate" type="number" min="0" max="100" step="0.5" value="${f?f.rate:20}"></label><label class="fl">Venmo<input name="venmo" placeholder="@name" value="${esc(f?.venmo)}"></label></div>
-  ${f?`<div class="actions" style="justify-content:flex-start"><button type="button" class="ghost sm" id="reset">New private link</button><button type="button" class="danger sm" id="del">Delete friend</button></div>`:""}`,
+  ${f?`<div class="actions" style="justify-content:flex-start"><button type="button" class="ghost sm" id="reset">New private link</button><button type="button" class="ghost sm" id="resetLogin">New sign-in code</button><button type="button" class="danger sm" id="del">Delete friend</button></div>`:""}`,
   fd=>act(f?{action:"updateFriend",id:f.id,...fd}:{action:"addFriend",...fd},f?"Saved.":"Added "+fd.name+". Copy their link from the card."));
+  if(f)$("resetLogin").onclick=async()=>{if(await act({action:"resetLogin",id:f.id},"New sign-in code made. The old code no longer works and "+f.name+" is signed out."))$("dlg").close()};
   if(f){$("reset").onclick=async()=>{if(await act({action:"resetLink",id:f.id},"New link made. The old one no longer works."))$("dlg").close()};
         $("del").onclick=async()=>{if(await act({action:"deleteFriend",id:f.id},"Deleted."))$("dlg").close()}}
 }
@@ -245,6 +250,13 @@ function payForm(f){
   <div class="two"><label class="fl">How<select name="method"><option>Venmo</option><option>Cash</option><option>PayPal</option><option>Other</option></select></label><label class="fl">Note<input name="note" maxlength="200"></label></div>`,
   fd=>act({action:"markPaid",friendId:f.id,...fd,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},"Payment recorded."));
 }
+const fmtLogin=c=>c?c.slice(0,4)+"-"+c.slice(4):"";
+// A ready-to-send text: where to sign in and their code.
+async function copyInvite(f){
+  const msg=`Here's your Gavel & Glove sign-in: ${location.origin}/signin  Code: ${fmtLogin(f.login)}  It opens Auction Watch and your consigned cards. Please keep the code to yourself.`;
+  try{await navigator.clipboard.writeText(msg);flash="Copied "+f.name+"'s sign-in message."}catch(e){flash=msg}
+  render();
+}
 async function copyLink(f){
   const url=location.origin+"/c/"+f.link;
   try{await navigator.clipboard.writeText(url);flash="Copied "+f.name+"'s link: "+url}catch(e){flash=f.name+"'s link: "+url}
@@ -257,6 +269,7 @@ function wire(){
   q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;render();scrollTo(0,0)});
   q("[data-pay]",b=>b.onclick=()=>payForm(F(b.dataset.pay)));
   q("[data-copy]",b=>b.onclick=()=>copyLink(F(b.dataset.copy)));
+  q("[data-invite]",b=>b.onclick=()=>copyInvite(F(b.dataset.invite)));
   q("[data-fset]",b=>b.onclick=()=>friendForm(F(b.dataset.fset)));
   q("[data-addcards]",b=>b.onclick=()=>addCardsForm(F(b.dataset.addcards)));
   q("[data-sold]",b=>b.onclick=()=>soldForm(I(b.dataset.sold)));

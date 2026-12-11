@@ -11,6 +11,9 @@ const enc = new TextEncoder();
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 export const newLink = () => newId(18);             // 144 random bits: the friend's private link
+// A friend's sign-in code: 8 characters a person can read out and type (no 0/O, 1/I/L). Shown as ABCD-EFGH.
+const LOGIN_ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+export const newLogin = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => LOGIN_ABC[b % LOGIN_ABC.length]).join("");
 const cents = (v) => (v === "" || v == null || !isFinite(+v) ? null : Math.round(+v * 100));
 export { cents };
 
@@ -34,6 +37,9 @@ export async function cdb(env) {
       sku TEXT, state TEXT, sale INTEGER, fees INTEGER, sold_at INTEGER, order_id TEXT, hidden INTEGER DEFAULT 0,
       first_seen INTEGER, last_seen INTEGER)`),
   ]);
+  // Added later: each friend's sign-in code. Friends from before get one the first time /consign loads.
+  try { await env.DB.prepare("ALTER TABLE cs_friends ADD COLUMN login TEXT").run(); } catch {}
+  await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS cs_friends_login ON cs_friends(login)").run();
   ready = true;
   return env.DB;
 }
@@ -296,9 +302,11 @@ export function totals(items, payouts) {
   t.owed = t.earned - t.paid;
   return t;
 }
-export async function friendView(env, link) {
+// A friend's own page, found by their private link ({ link }) or their sign-in ({ id }).
+export async function friendView(env, { link, id }) {
   const DB = await cdb(env);
-  const f = await DB.prepare("SELECT * FROM cs_friends WHERE link = ?").bind(link).first();
+  const f = link ? await DB.prepare("SELECT * FROM cs_friends WHERE link = ?").bind(link).first()
+    : await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(id).first();
   if (!f) return null;
   const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? ORDER BY COALESCE(sold_at, added) DESC").bind(f.id).all()).results;
   const payouts = (await DB.prepare("SELECT * FROM cs_payouts WHERE friend_id = ? ORDER BY paid_at DESC").bind(f.id).all()).results;

@@ -12,3 +12,10 @@
 
 /consign*
   X-Robots-Tag: noindex, nofollow
+
+/auctions*
+  X-Robots-Tag: noindex, nofollow
+
+/signin*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer

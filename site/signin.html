@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Sign in</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f2e8d2;--surface:#fbf5e6;--line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html{background:#d9c69e}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 10%,var(--paper) 0%,#d9c69e 100%) fixed;color:var(--ink);font-family:var(--body);line-height:1.4;display:flex;align-items:center;justify-content:center;padding:20px}
+.box{width:100%;max-width:360px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--navy);border-radius:10px;padding:26px 24px;text-align:center;box-shadow:0 2px 0 var(--line),0 10px 22px rgba(80,60,20,.12)}
+.box a.home{display:inline-block}
+.box img{width:72px;height:72px;filter:drop-shadow(0 4px 10px rgba(22,43,71,.2))}
+.kick{margin:8px 0 0;font:600 .8rem var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--red)}
+h1{margin:2px 0 6px;font:700 1.9rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+p{margin:6px 0;color:var(--muted);font-size:.95rem}
+input{width:100%;margin:14px 0 10px;font:600 1.3rem var(--cond);letter-spacing:.2em;text-align:center;text-transform:uppercase;color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:6px;padding:9px 10px}
+button,.btn{display:block;width:100%;font:600 1.05rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:6px;padding:10px 14px;cursor:pointer;text-decoration:none;margin-top:8px}
+.btn.alt{background:var(--mustard);color:var(--navy-2)}
+button.ghost{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
+button:disabled{opacity:.5;cursor:default}
+.err{background:#f6d9d2;border:1px solid #d79b8f;color:#7a2219;padding:8px 10px;border-radius:8px;margin:10px 0 0;font-size:.92rem}
+</style>
+</head>
+<body>
+<main class="box" id="main"></main>
+<script>
+// Friends sign in here with the 8-character code Nolan gives them (set on /consign).
+// A friend can use Auction Watch and see their own consignment page. Nothing else.
+const FRIEND_KEY="gg-friend-token",NAME_KEY="gg-friend-name";
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const get=k=>{try{return localStorage.getItem(k)}catch(e){return null}};
+const live=t=>{const p=String(t||"").split(".");return p[0]==="f"&&+p[2]>Date.now()};
+const HEAD=`<a class="home" href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><p class="kick">Gavel &amp; Glove</p>`;
+
+function signedIn(){
+  const name=get(NAME_KEY)||"";
+  $("main").innerHTML=`${HEAD}<h1>${name?"Hi, "+esc(name.split(" ")[0]):"You're signed in"}</h1>
+  <a class="btn" href="/auctions">Auction Watch</a><a class="btn alt" href="/friend">Your consigned cards</a><button class="ghost" id="out">Sign out</button>`;
+  $("out").onclick=()=>{try{localStorage.removeItem(FRIEND_KEY);localStorage.removeItem(NAME_KEY)}catch(e){}form()};
+}
+function form(msg){
+  $("main").innerHTML=`${HEAD}<h1>Sign in</h1><p>Enter the sign-in code Nolan gave you.</p>
+  <form id="f"><input id="code" placeholder="ABCD-EFGH" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" required>
+  ${msg?`<p class="err">${esc(msg)}</p>`:""}<button id="go">Sign in</button></form>`;
+  $("code").focus();
+  $("f").onsubmit=async e=>{
+    e.preventDefault();$("go").disabled=true;
+    try{
+      const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("code").value,friends:true})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)return form(j.error||"Couldn't sign in. Try again.");
+      if(j.role==="owner"){try{localStorage.setItem("heritage-owner-token",j.token)}catch(e){}location.href="/consign";return}
+      try{localStorage.setItem(FRIEND_KEY,j.token);localStorage.setItem(NAME_KEY,j.name||"")}catch(e){}
+      signedIn();
+    }catch(err){form("Couldn't reach the site. Try again.")}
+  };
+}
+live(get(FRIEND_KEY))?signedIn():form();
+</script>
+</body>
+</html>

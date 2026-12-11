@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#17231d">
+<meta name="theme-color" content="#f2e8d2">
 <meta name="robots" content="noindex">
 <title>Gavel &amp; Glove · Auction Watch</title>
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
@@ -13,35 +13,39 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --desk:#27382f;--desk-deep:#17231d;--panel:#1b2420;--line:#34463c;
-  --ink:#ece7da;--muted:#a3ab9f;--gold:#e2b33c;--bad:#e0705f;--good:#7cc49a;
-  --display:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  --paper:#f2e8d2;--surface:#fbf5e6;--line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
   --body:"Barlow","Helvetica Neue",Arial,sans-serif;
   --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
-  color-scheme:dark;
+  color-scheme:light;
 }
 *{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 0%,var(--desk) 0%,var(--desk-deep) 100%) fixed var(--desk-deep);color:var(--ink);font-family:var(--body)}
-a{color:var(--gold)}
-header{display:flex;align-items:center;gap:12px;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(23,35,29,.92);backdrop-filter:blur(6px);z-index:5}
-header img{width:36px;height:36px}
-header h1{font-family:var(--display);font-weight:700;text-transform:uppercase;font-size:24px;margin:0;letter-spacing:.5px}
-header h1 small{display:block;font-family:var(--cond);font-weight:600;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted)}
+html{background:#d9c69e}
+body{margin:0;min-height:100vh;background:radial-gradient(120% 90% at 50% 10%,var(--paper) 0%,#d9c69e 100%) fixed;color:var(--ink);font-family:var(--body);line-height:1.4}
+a{color:var(--navy)}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:3px double rgba(31,58,95,.4);position:sticky;top:0;background:rgba(242,232,210,.94);backdrop-filter:blur(6px);z-index:5}
+header img{width:40px;height:40px}
+header h1{margin:0;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+header h1 small{display:block;font:600 .75rem var(--cond);letter-spacing:.18em;color:var(--red)}
 header .sp{flex:1}
-button,.btn{font-family:var(--cond);font-weight:600;font-size:15px;letter-spacing:.5px;text-transform:uppercase;background:var(--gold);color:#1b1a14;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none}
-button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+header .who{font:600 .85rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+button,.btn{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
+button.ghost,.btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
+button.sm,.btn.sm{padding:4px 9px;font-size:.85rem}
 button:disabled{opacity:.5;cursor:default}
-main{max-width:1100px;margin:0 auto;padding:20px}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
 .note{color:var(--muted);font-size:14px}
-.err{background:#3a201c;border:1px solid #6b3129;color:#f3c3ba;padding:10px 14px;border-radius:8px;margin:0 0 16px}
-.signin{max-width:340px;margin:12vh auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:24px;text-align:center}
+.err{background:#f6d9d2;border:1px solid #d79b8f;color:#7a2219;padding:9px 12px;border-radius:8px;margin:0 0 14px}
+.signin{max-width:340px;margin:12vh auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;text-align:center;box-shadow:0 2px 0 var(--line)}
+.signin h2{margin:8px 0 0;font:700 1.4rem var(--cond);text-transform:uppercase;letter-spacing:.04em;color:var(--navy)}
 .signin input{width:100%;margin:12px 0}
-input,select{font:inherit;color:var(--ink);background:#111814;border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+input,select{font:inherit;color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:6px;padding:7px 10px}
 
 /* filter boxes */
-.form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
-.fl{display:flex;flex-direction:column;gap:3px;font-family:var(--cond);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);min-width:0}
-.fl input,.fl select{width:100%;min-width:0;text-transform:none;letter-spacing:0;font-family:var(--body);font-size:15px}
+.form{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px;box-shadow:0 2px 0 var(--line)}
+.fl{display:flex;flex-direction:column;gap:3px;font:600 .78rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);min-width:0}
+.fl input,.fl select{width:100%;min-width:0;text-transform:none;letter-spacing:0;font:15px var(--body)}
 .fl.two{grid-column:span 2}
 .form .go{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;align-items:center}
 .form .go .note{margin-right:auto}
@@ -49,45 +53,45 @@ input,select{font:inherit;color:var(--ink);background:#111814;border:1px solid v
 /* results list */
 .count{margin:0 0 8px}
 .list{display:flex;flex-direction:column;gap:8px}
-.row2{display:grid;grid-template-columns:120px 1fr auto;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;align-items:start}
-.row2:hover{border-color:#4d6356}
-.row2 .ph{width:120px;height:120px;background:#0e1310;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:12px}
+.row2{display:grid;grid-template-columns:120px 1fr auto;gap:14px;background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--navy);border-radius:10px;padding:10px;align-items:start;box-shadow:0 2px 0 var(--line)}
+.row2:hover{border-color:var(--line-2);border-left-color:var(--navy)}
+.row2 .ph{width:120px;height:120px;background:#efe3c6;border-radius:6px;display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--muted);font-size:12px}
 .row2 .ph img{width:100%;height:100%;object-fit:contain;display:block}
 .row2 .t{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px;line-height:1.3}
-.row2 .t:hover{color:var(--gold)}
+.row2 .t:hover{color:var(--red)}
 .facts{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:13px;color:var(--muted)}
 .facts b{color:var(--ink);font-weight:600}
-.facts .free{color:var(--good)}
+.facts .free{color:var(--green);font-weight:600}
 .pr{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:4px;min-width:120px}
-.pr .bid{font-family:var(--cond);font-weight:700;font-size:24px;line-height:1}
+.pr .bid{font:700 24px/1 var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
 .pr .sub{font-size:13px;color:var(--muted)}
 .pr .comps{margin-top:4px;padding:5px 10px;font-size:13px}
-.left{font-family:var(--cond);font-weight:600;font-size:15px;letter-spacing:.5px;color:var(--muted)}
-.left.soon{color:var(--gold)}.left.now{color:var(--bad)}
+.left{font:600 15px var(--cond);letter-spacing:.03em;color:var(--muted)}
+.left.soon{color:#8a6410}.left.now{color:var(--red)}
 .more{display:flex;justify-content:center;margin:16px 0}
-.empty{padding:30px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:10px}
+.empty{padding:30px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:10px}
 
 /* comps dialog */
-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;max-width:900px;width:calc(100% - 24px);padding:0}
-dialog::backdrop{background:rgba(0,0,0,.6)}
+dialog{background:var(--surface);color:var(--ink);border:1px solid var(--line-2);border-radius:12px;max-width:900px;width:calc(100% - 24px);padding:0}
+dialog::backdrop{background:rgba(22,43,71,.45)}
 .dlg{padding:20px}
-.dlg h3{font-family:var(--display);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin:0 0 4px;font-size:22px}
+.dlg h3{margin:0 0 4px;font:700 1.35rem var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
 .ctable{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}
-.ctable th{font-family:var(--cond);font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px;border-bottom:1px solid var(--line)}
-.ctable td{padding:6px;border-bottom:1px solid #26332c}
+.ctable th{font:600 12px var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding:6px;border-bottom:1px solid var(--line-2)}
+.ctable td{padding:6px;border-bottom:1px solid var(--line)}
 .ctable td.n,.ctable th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
-.ctable tr.me td{background:#2a3a31}
-.chip{font-family:var(--cond);font-size:13px;font-weight:600;padding:2px 8px;border-radius:999px;background:#2a3a31;color:var(--ink)}
+.ctable tr.me td{background:#f0e2bf}
+.chip{font:600 13px var(--cond);padding:2px 8px;border-radius:999px;background:#e6d6b4;color:var(--navy-2)}
 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:10px}
-.cl{background:#161e1a;border:1px solid var(--line);border-radius:8px;overflow:hidden;color:inherit;text-decoration:none;font-size:12px}
-.cl img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#0e1310;display:block}
-.cl div{padding:6px 8px}.cl b{font-family:var(--cond);font-size:17px}
+.cl{background:#fffdf6;border:1px solid var(--line);border-radius:8px;overflow:hidden;color:inherit;text-decoration:none;font-size:12px}
+.cl img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#efe3c6;display:block}
+.cl div{padding:6px 8px}.cl b{font:700 17px var(--cond);color:var(--navy)}
 .cbtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
 
 @media (max-width:760px){
   header{padding:10px 12px}main{padding:12px}
-  header h1{font-size:19px}header h1 small{font-size:11px}
+  header h1{font-size:1.3rem}header .who{display:none}
   .form{grid-template-columns:1fr 1fr;padding:12px;gap:8px}
   .fl.two{grid-column:1/-1}
   .row2{grid-template-columns:84px 1fr;gap:10px}
@@ -104,15 +108,19 @@ dialog::backdrop{background:rgba(0,0,0,.6)}
   <a href="/"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a>
   <h1><small>Gavel &amp; Glove</small>Auction Watch</h1>
   <span class="sp"></span>
+  <span class="who" id="who"></span><a class="btn ghost sm" id="mine" href="/friend" hidden>Your cards</a><button class="ghost sm" id="out" hidden>Sign out</button>
 </header>
 <main id="main"></main>
 <datalist id="teams"></datalist>
 <dialog id="cdlg"><div class="dlg" id="cbody"></div></dialog>
 <script>
-const TOKEN_KEY="heritage-owner-token",FORM_KEY="auction-filters";
+// Owner sign-in (shared with the binders) or a friend's sign-in code (from /signin or this page).
+const OWNER_KEY="heritage-owner-token",FRIEND_KEY="gg-friend-token",FORM_KEY="auction-filters";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
+const live=t=>{const p=String(t||"").split(".");const exp=+(p[0]==="f"?p[2]:p[0]);return exp>Date.now()?t:null};
+let token=null,tokenKey=null;
+try{const o=live(localStorage.getItem(OWNER_KEY)),f=live(localStorage.getItem(FRIEND_KEY));token=o||f;tokenKey=o?OWNER_KEY:f?FRIEND_KEY:null}catch(e){}
 let items=[],next=null,total=0,busy=false;
 
 async function api(path,opt={}){
@@ -123,11 +131,21 @@ async function api(path,opt={}){
   if(!r.ok)throw new Error(j.error||("Request failed ("+r.status+")"));
   return j;
 }
-function setToken(t){token=t||null;try{t?localStorage.setItem(TOKEN_KEY,t):localStorage.removeItem(TOKEN_KEY)}catch(e){}}
+function setToken(t,key){
+  try{if(t)localStorage.setItem(key,t);else if(tokenKey)localStorage.removeItem(tokenKey)}catch(e){}
+  token=t||null;tokenKey=t?key:null;
+  try{localStorage.removeItem("gg-friend-name")}catch(e){}
+}
+function header(name){
+  $("out").hidden=!token;$("mine").hidden=tokenKey!==FRIEND_KEY;
+  $("who").textContent=token?(tokenKey===OWNER_KEY?"Owner":name||localStorage.getItem("gg-friend-name")||"Friend"):"";
+}
+$("out").onclick=()=>{setToken(null);header();showSignin()};
 
 function showSignin(msg){
-  $("main").innerHTML=`<form class="signin" id="si"><img src="/brand/mark.svg" width="56" height="56" alt=""><h2 style="font-family:var(--display);margin:8px 0 0">Owner sign-in</h2><p class="note">Same password as the binders.</p>${msg?`<p class="err">${esc(msg)}</p>`:""}<input type="password" id="pw" placeholder="Password" autocomplete="current-password" required><button>Sign in</button></form>`;
-  $("si").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value})});setToken(j.token);start()}catch(err){showSignin(err.message)}};
+  header();
+  $("main").innerHTML=`<form class="signin" id="si"><img src="/brand/mark.svg" width="56" height="56" alt=""><h2>Sign in</h2><p class="note">Enter the sign-in code Nolan gave you.</p>${msg?`<p class="err">${esc(msg)}</p>`:""}<input type="password" id="pw" placeholder="Sign-in code" autocomplete="current-password" autocapitalize="characters" required><button>Sign in</button></form>`;
+  $("si").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value,friends:true})});setToken(j.token,j.role==="owner"?OWNER_KEY:FRIEND_KEY);try{if(j.name)localStorage.setItem("gg-friend-name",j.name)}catch(e){}start()}catch(err){showSignin(err.message)}};
   $("pw").focus();
 }
 
@@ -157,6 +175,7 @@ function readForm(){const f={};new FormData($("f")).forEach((v,k)=>f[k]=String(v
 
 function start(){
   if(!token)return showSignin();
+  header();
   $("main").innerHTML=formHtml(saved());
   $("f").onsubmit=e=>{e.preventDefault();run(false)};
   $("f").onchange=e=>{if(e.target.tagName==="SELECT")run(false)};

@@ -2,7 +2,7 @@
 // GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json } from "../../_lib/auth.js";
-import { cdb, cents, newId, newLink, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect } from "../../_lib/consign.js";
+import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect } from "../../_lib/consign.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -12,6 +12,9 @@ async function guard(request, env) {
 
 async function state(env) {
   const DB = await cdb(env);
+  // Friends added before sign-in codes existed get one now.
+  const noLogin = (await DB.prepare("SELECT id FROM cs_friends WHERE login IS NULL").all()).results;
+  for (const f of noLogin) await DB.prepare("UPDATE cs_friends SET login = ? WHERE id = ?").bind(newLogin(), f.id).run();
   const [friends, items, payouts, inbox] = await Promise.all([
     DB.prepare("SELECT * FROM cs_friends ORDER BY name COLLATE NOCASE").all(),
     DB.prepare("SELECT * FROM cs_items ORDER BY COALESCE(sold_at, added) DESC").all(),
@@ -23,7 +26,7 @@ async function state(env) {
   const I = items.results, P = payouts.results;
   return {
     friends: friends.results.map((f) => ({
-      id: f.id, name: f.name, code: f.code, link: f.link, rate: f.rate, venmo: f.venmo || "",
+      id: f.id, name: f.name, code: f.code, link: f.link, login: f.login, rate: f.rate, venmo: f.venmo || "",
       totals: totals(I.filter((i) => i.friend_id === f.id), P.filter((p) => p.friend_id === f.id)),
     })),
     items: I.map((i) => itemOut(i, false)),
@@ -53,8 +56,8 @@ const ACTIONS = {
     if (!CODE.test(code)) throw new Error("The code needs 2 to 12 letters or numbers");
     if (await DB.prepare("SELECT 1 FROM cs_friends WHERE code = ?").bind(code).first()) throw new Error("Code " + code + " is already used");
     const rate = b.rate === "" || b.rate == null ? 20 : Math.min(100, Math.max(0, +b.rate || 0));
-    await DB.prepare("INSERT INTO cs_friends (id, name, code, link, rate, venmo, created) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .bind(newId(), name, code, newLink(), rate, str(b.venmo, 60), Date.now()).run();
+    await DB.prepare("INSERT INTO cs_friends (id, name, code, link, login, rate, venmo, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(newId(), name, code, newLink(), newLogin(), rate, str(b.venmo, 60), Date.now()).run();
   },
   async updateFriend(DB, b) {
     const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(b.id).first();
@@ -69,6 +72,8 @@ const ACTIONS = {
     if (rate !== f.rate) await DB.prepare("UPDATE cs_items SET rate = ? WHERE friend_id = ? AND status != 'sold'").bind(rate, f.id).run();
   },
   async resetLink(DB, b) { await DB.prepare("UPDATE cs_friends SET link = ? WHERE id = ?").bind(newLink(), b.id).run(); },
+  // New sign-in code: the old code stops working and that friend is signed out everywhere.
+  async resetLogin(DB, b) { await DB.prepare("UPDATE cs_friends SET login = ? WHERE id = ?").bind(newLogin(), b.id).run(); },
   async deleteFriend(DB, b) {
     const n = await DB.prepare("SELECT COUNT(*) AS n FROM cs_items WHERE friend_id = ?").bind(b.id).first();
     if (n.n) throw new Error("Remove or move their cards first");
