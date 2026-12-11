@@ -16,7 +16,7 @@
 <meta property="og:site_name" content="Gavel &amp; Glove">
 <meta property="og:title" content="Gavel &amp; Glove · Sports Cards &amp; Collectibles">
 <meta property="og:description" content="Modern baseball and sports cards. Shop, follow and browse the binders.">
-<meta property="og:image" content="https://toppsheritage.pages.dev/brand/og-image.png">
+<meta property="og:image" content="https://gavelandglove.com/brand/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
@@ -108,14 +108,16 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
     </div>
   </section>
 
-  <footer><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span><small>Sports cards &amp; collectibles</small><span class="owner" id="ownerLinks" hidden><a href="/auctions">Auction Watch ›</a> &nbsp; <a href="/consign">Consignments ›</a></span><span class="owner" id="friendLinks" hidden><a href="/auctions">Auction Watch ›</a> &nbsp; <a href="/friend">Your cards ›</a></span></footer>
+  <footer><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span><small>Sports cards &amp; collectibles</small><span class="owner" id="ownerLinks" hidden><a href="/auctions">Auction Watch ›</a> &nbsp; <a href="/consign">Consignments ›</a></span><span class="owner" id="signinLink"><a href="/signin">Sign in ›</a></span><span class="owner" id="friendLinks" hidden><a href="/auctions">Auction Watch ›</a> &nbsp; <a href="/friend">Your cards ›</a></span></footer>
 </main>
 <script>
-// Owner-only links: shown when this browser holds a current owner sign-in (made on the binders page).
-// A friend signed in at /signin sees their own two links instead.
+// Owner-only links: shown when this browser holds a current owner sign-in.
+// A friend signed in at /signin sees their own two links instead. Anyone else sees a small "Sign in" link.
+// Sign-ins are kept per web address, so a new domain needs one fresh sign-in.
 try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.getItem("gg-friend-token")||"").split(".");
-  if(+t.split(".")[0]>Date.now())document.getElementById("ownerLinks").hidden=false;
-  else if(f[0]==="f"&&+f[2]>Date.now())document.getElementById("friendLinks").hidden=false}catch(e){}
+  const show=id=>{document.getElementById(id).hidden=false;document.getElementById("signinLink").hidden=true};
+  if(+t.split(".")[0]>Date.now())show("ownerLinks");
+  else if(f[0]==="f"&&+f[2]>Date.now())show("friendLinks")}catch(e){}
 // How many cards are listed right now, for the For Sale tile.
 fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;
