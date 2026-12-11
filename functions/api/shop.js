@@ -1,0 +1,50 @@
+// Public "For sale" page: everything Nolan has live on eBay, for anyone (no sign-in).
+// GET /api/shop -> { items: [...], total, at, seller }
+// Whose listings: the EBAY_SELLER setting (an eBay user name) if set; otherwise the eBay account
+// connected on /consign (looked up once and remembered). Results are kept for 10 minutes so
+// visitors never hit eBay directly.
+import { json, getDoc, putDoc } from "../_lib/auth.js";
+import { ebayProblem, sellerListings } from "../_lib/ebay.js";
+import { ebayUserId } from "../_lib/consign.js";
+
+const CACHE_KEY = "shop/listings";
+const SELLER_KEY = "shop/seller";
+const FRESH = 10 * 60e3;
+
+async function sellerName(env) {
+  if (env.EBAY_SELLER) return String(env.EBAY_SELLER).trim();
+  const saved = await getDoc(env, SELLER_KEY);
+  if (saved?.name) return saved.name;
+  const name = await ebayUserId(env).catch(() => "");
+  if (name) await putDoc(env, SELLER_KEY, { name, at: Date.now() });
+  return name;
+}
+
+// Only what the page shows: no seller feedback, location or watcher counts.
+const publicItem = (it) => ({
+  id: it.id, title: it.title, url: it.url, image: it.image, auction: it.auction, buyNow: it.buyNow,
+  bestOffer: it.bestOffer, price: it.bid, currency: it.currency, binPrice: it.binPrice, bids: it.bids,
+  endsAt: it.endsAt, listedAt: it.listedAt, shipping: it.shipping, shipType: it.shipType, condition: it.condition,
+});
+
+const reply = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "public, max-age=120" } });
+
+export async function onRequestGet({ env }) {
+  const problem = ebayProblem(env);
+  if (problem) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
+  const cached = await getDoc(env, CACHE_KEY);
+  if (cached && Date.now() - cached.at < FRESH) return reply(cached);
+  try {
+    const seller = await sellerName(env);
+    if (!seller) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
+    const { items, total } = await sellerListings(env, seller);
+    const doc = { at: Date.now(), seller, total, items: items.map(publicItem) };
+    await putDoc(env, CACHE_KEY, doc);
+    return reply(doc);
+  } catch (e) {
+    // eBay hiccup: show the last good list rather than an empty shop.
+    if (cached) return reply({ ...cached, stale: true });
+    return json({ error: "Couldn't reach eBay just now.", items: [] }, 502);
+  }
+}

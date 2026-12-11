@@ -148,6 +148,19 @@ async function userToken(env) {
   await putDoc(env, USER_KEY, u);
   return u.access;
 }
+// Nolan's eBay user name, read with his eBay sign-in (Trading API GetUser). Used by the public For sale page.
+export async function ebayUserId(env) {
+  const token = await userToken(env);
+  if (!token) return "";
+  const r = await fetch("https://api.ebay.com/ws/api.dll", {
+    method: "POST",
+    body: '<?xml version="1.0" encoding="utf-8"?><GetUserRequest xmlns="urn:ebay:apis:eBLBaseComponents"></GetUserRequest>',
+    headers: { "content-type": "text/xml", "X-EBAY-API-SITEID": "0", "X-EBAY-API-COMPATIBILITY-LEVEL": "1349",
+      "X-EBAY-API-CALL-NAME": "GetUser", "X-EBAY-API-IAF-TOKEN": token },
+  });
+  const xml = await r.text();
+  return r.ok ? unxml(tag(tag(xml, "User"), "UserID")) : "";
+}
 export async function ebayStatus(env) {
   const u = (await getDoc(env, USER_KEY)) || {};
   const s = (await getDoc(env, SYNC_KEY)) || {};

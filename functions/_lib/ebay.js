@@ -55,6 +55,28 @@ const aspectFilter = (filters) => {
 };
 export const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
+// One search result, cut down to what the pages show.
+function summarize(it) {
+  const auction = (it.buyingOptions || []).includes("AUCTION");
+  const p = (auction ? it.currentBidPrice : null) || it.price || {};
+  const ship = it.shippingOptions?.[0];
+  return {
+    id: it.itemId, title: it.title, url: it.itemWebUrl,
+    image: bigImage(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl || ""),
+    auction, buyNow: (it.buyingOptions || []).includes("FIXED_PRICE"), bestOffer: (it.buyingOptions || []).includes("BEST_OFFER"),
+    bid: p.value != null ? +p.value : null, currency: p.currency || "USD",
+    binPrice: auction && it.price && it.currentBidPrice && it.price.value !== it.currentBidPrice.value ? +it.price.value : null,
+    bids: it.bidCount ?? 0,
+    endsAt: it.itemEndDate || null, listedAt: it.itemCreationDate || null,
+    shipping: ship?.shippingCost?.value != null ? +ship.shippingCost.value : null,
+    shipType: ship?.shippingCostType || "",
+    condition: it.condition || "",
+    seller: it.seller?.username || "", feedback: it.seller?.feedbackScore ?? null, positive: it.seller?.feedbackPercentage || "",
+    location: [it.itemLocation?.stateOrProvince, it.itemLocation?.country].filter(Boolean).join(", "),
+    watchers: it.watchCount ?? null,
+  };
+}
+
 // One search from the filter boxes on the page.
 // f: { player, team, kw, exclude, graded, rookie, auto, type: auction|bin|all, sort, max, offset }
 export async function searchBoxes(env, f) {
@@ -79,26 +101,7 @@ export async function searchBoxes(env, f) {
   const drop = String(f.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
   const list = j.itemSummaries || [];
   await fillMissingImages(env, list);
-  const items = list.map((it) => {
-    const auction = (it.buyingOptions || []).includes("AUCTION");
-    const p = (auction ? it.currentBidPrice : null) || it.price || {};
-    const ship = it.shippingOptions?.[0];
-    return {
-      id: it.itemId, title: it.title, url: it.itemWebUrl,
-      image: bigImage(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl || ""),
-      auction, buyNow: (it.buyingOptions || []).includes("FIXED_PRICE"), bestOffer: (it.buyingOptions || []).includes("BEST_OFFER"),
-      bid: p.value != null ? +p.value : null, currency: p.currency || "USD",
-      binPrice: auction && it.price && it.currentBidPrice && it.price.value !== it.currentBidPrice.value ? +it.price.value : null,
-      bids: it.bidCount ?? 0,
-      endsAt: it.itemEndDate || null, listedAt: it.itemCreationDate || null,
-      shipping: ship?.shippingCost?.value != null ? +ship.shippingCost.value : null,
-      shipType: ship?.shippingCostType || "",
-      condition: it.condition || "",
-      seller: it.seller?.username || "", feedback: it.seller?.feedbackScore ?? null, positive: it.seller?.feedbackPercentage || "",
-      location: [it.itemLocation?.stateOrProvince, it.itemLocation?.country].filter(Boolean).join(", "),
-      watchers: it.watchCount ?? null,
-    };
-  }).filter((it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
+  const items = list.map(summarize).filter((it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
   return { items, total: j.total ?? items.length, next: j.next ? (+params.offset + 50) : null, query: { q, filters, type } };
 }
 
@@ -132,4 +135,21 @@ export async function getAspects(env, q, filters) {
     name: a.localizedAspectName,
     values: (a.aspectValueDistributions || []).map((v) => ({ v: v.localizedAspectValue, n: v.matchCount || 0 })),
   })).filter((a) => a.values.length);
+}
+
+// Everything one seller has live in Sports Mem, Cards & Fan Shop (category 64482), for the public For sale page.
+// Browse API: up to 200 a page; stops at 1,000 listings.
+export const SPORTS_MEM = "64482";
+export async function sellerListings(env, seller) {
+  const out = [];
+  let total = 0;
+  for (let offset = 0; offset < 1000; offset += 200) {
+    const j = await browse(env, { category_ids: SPORTS_MEM, filter: "sellers:{" + seller + "}", sort: "newlyListed", limit: "200", offset: String(offset) });
+    const list = j.itemSummaries || [];
+    total = j.total ?? out.length + list.length;
+    await fillMissingImages(env, list);
+    out.push(...list.map(summarize));
+    if (!j.next || !list.length) break;
+  }
+  return { items: out, total };
 }

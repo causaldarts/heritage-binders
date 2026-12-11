@@ -6,6 +6,7 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/` (`site/index.html`): the Gavel & Glove homepage, linking to eBay, Instagram, CollX and the binders.
 - `/heritage` (`site/heritage.html`): a virtual binder for every Topps Heritage set, 2001 to 2026. Anyone can
   flip through; only the owner can sign in and add cards. Old `/#y2026` links forward there.
+- `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/signin`: where friends sign in with their code.
@@ -26,6 +27,16 @@ Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `
 
 ## Adding a year
 Add `site/sets/<year>.js` and its photo sheets, then add the year to `READY` in `site/heritage.html`.
+
+## For Sale (`/shop`)
+
+Public page for Instagram followers: everything live in the eBay account, as a cream-and-navy grid with
+search, Auctions / Buy It Now and sort. Each card opens the eBay listing. Linked first on the homepage.
+`/api/shop` reads eBay's Browse API (Sports Mem, Cards & Fan Shop, one seller) and keeps the list for
+10 minutes, so visitors never hit eBay directly; if eBay is down it shows the last good list.
+
+Whose listings: set `EBAY_SELLER` (the eBay user name, not the store name) in Cloudflare, or leave it out
+and the site looks up the account connected on `/consign` once and remembers it.
 
 ## Auction Watch (`/auctions`)
 
