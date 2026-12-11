@@ -38,6 +38,9 @@ export async function cdb(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_ebay (item_id TEXT PRIMARY KEY, title TEXT, image TEXT, url TEXT, price INTEGER,
       sku TEXT, state TEXT, sale INTEGER, fees INTEGER, sold_at INTEGER, order_id TEXT, hidden INTEGER DEFAULT 0,
       first_seen INTEGER, last_seen INTEGER)`),
+    // Each time a friend accepts the consignment agreement: the exact words they saw, the name they typed, when.
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_agreements (id TEXT PRIMARY KEY, friend_id TEXT NOT NULL, version TEXT NOT NULL,
+      terms TEXT NOT NULL, name TEXT NOT NULL, accepted_at INTEGER NOT NULL, via TEXT)`),
   ]);
   // Added later: each friend's sign-in code. Friends from before get one the first time /consign loads.
   try { await env.DB.prepare("ALTER TABLE cs_friends ADD COLUMN login TEXT").run(); } catch {}
@@ -337,6 +340,49 @@ export function totals(items, payouts) {
   t.owed = t.earned - t.paid;
   return t;
 }
+// ---------- consignment agreement ----------
+// Change AGREEMENT_VERSION whenever the wording changes: friends are then asked to accept again.
+export const AGREEMENT_VERSION = "2026-12-11";
+const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
+function cutWords(rate) {
+  if (!isTiered(rate)) return `${+rate}% of what's left`;
+  let lo = 0;
+  const parts = TIERS.map((t) => {
+    const range = t.under == null ? usd(lo) + " and up" : lo ? usd(lo) + " to " + usd(t.under - 1) : "under " + usd(t.under);
+    lo = t.under;
+    return `${range}: ${t.pct}%${t.min ? " (at least " + usd(t.min) + ")" : ""}`;
+  });
+  return "a share of what's left, set by the sale price: " + parts.join("; ");
+}
+export function agreementTerms(friendName, rate) {
+  return [
+    `This is between ${friendName} ("you") and Nolan at Gavel & Glove ("me") for the cards you leave with me to sell.`,
+    "Your cards stay yours until they sell. I'm holding them and selling them for you.",
+    "I list your cards on eBay and CollX, and sometimes sell them in person. I set prices at current market value, and I'll check with you first on any card you ask me to.",
+    `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest.`,
+    "I send your share by Venmo, usually within 7 days after the buyer's payment clears. Every sale and payment shows on your page.",
+    "If a sale is cancelled or the buyer returns the card, the card comes back to your list, and any share already paid for it comes off your next payment.",
+    "I store and ship your cards carefully and handle buyers, shipping and returns.",
+    "You can ask for any unsold card back at any time. A card in a live auction or with an accepted offer finishes first.",
+    "Your share is your income, and you handle any taxes on it.",
+    "Either of us can end this at any time. Unsold cards then come back to you.",
+  ];
+}
+async function agreementOf(DB, friendId) {
+  return DB.prepare("SELECT version, name, accepted_at, terms FROM cs_agreements WHERE friend_id = ? ORDER BY accepted_at DESC LIMIT 1").bind(friendId).first();
+}
+export async function acceptAgreement(env, { link, id }, typedName, via) {
+  const DB = await cdb(env);
+  const f = link ? await DB.prepare("SELECT * FROM cs_friends WHERE link = ?").bind(link).first()
+    : await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(id).first();
+  if (!f) return null;
+  const name = String(typedName || "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (name.length < 2) throw new Error("Type your full name to accept");
+  await DB.prepare("INSERT INTO cs_agreements (id, friend_id, version, terms, name, accepted_at, via) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .bind(newId(), f.id, AGREEMENT_VERSION, agreementTerms(f.name, f.rate).join("\n"), name, Date.now(), via).run();
+  return true;
+}
+
 // A friend's own page, found by their private link ({ link }) or their sign-in ({ id }).
 export async function friendView(env, { link, id }) {
   const DB = await cdb(env);
@@ -346,7 +392,12 @@ export async function friendView(env, { link, id }) {
   const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? ORDER BY COALESCE(sold_at, added) DESC").bind(f.id).all()).results;
   const payouts = (await DB.prepare("SELECT * FROM cs_payouts WHERE friend_id = ? ORDER BY paid_at DESC").bind(f.id).all()).results;
   const s = (await getDoc(env, SYNC_KEY)) || {};
+  const a = await agreementOf(DB, f.id);
   return {
+    agreement: {
+      version: AGREEMENT_VERSION, terms: agreementTerms(f.name, f.rate),
+      accepted: a ? { at: a.accepted_at, name: a.name, current: a.version === AGREEMENT_VERSION } : null,
+    },
     name: f.name, rate: isTiered(f.rate) ? TIERED : f.rate, tiers: TIERS, updated: s.at || null,
     items: items.map((i) => itemOut(i, true)),
     payouts: payouts.map((p) => ({ amount: p.amount, paidAt: p.paid_at, method: p.method || "", note: p.note || "" })),

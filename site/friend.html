@@ -62,6 +62,15 @@ details summary{cursor:pointer;color:var(--navy);font-weight:600}
 .pay th{font:600 .78rem var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .pay td.n{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .how{background:var(--surface);border:1px dashed var(--line-2);border-radius:10px;padding:12px 14px;font-size:.92rem;color:var(--muted)}
+.agree{background:var(--surface);border:1px solid var(--line);border-left:6px solid var(--mustard);border-radius:10px;padding:14px 16px;margin-top:20px;box-shadow:0 2px 0 var(--line)}
+.agree h2{margin:0 0 4px}.agree h2::after{display:none}
+.agree ol{margin:8px 0 12px;padding-left:20px;font-size:.95rem}.agree li{margin:5px 0}
+.agree form{display:flex;gap:8px;flex-wrap:wrap}
+.agree input{flex:1;min-width:200px;font:1rem var(--body);padding:9px 11px;border:1px solid var(--line-2);border-radius:6px;background:#fffdf6;color:var(--ink)}
+.agree button{font:700 1rem var(--cond);letter-spacing:.06em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:6px;padding:9px 18px;cursor:pointer}
+.agree .err{color:var(--red);font-size:.9rem;margin:8px 0 0}
+.done-agree{font-size:.9rem;color:var(--muted);margin-top:10px}.done-agree summary{cursor:pointer;color:var(--navy)}
+.done-agree ol{padding-left:20px}
 .empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line-2);border-radius:10px}
 .nav{display:flex;gap:8px;flex-wrap:wrap;margin-left:auto;align-self:center}
 .nav a,.nav button{font:600 .9rem var(--cond);letter-spacing:.05em;text-transform:uppercase;padding:6px 12px;border-radius:6px;border:1px solid var(--line-2);background:transparent;color:var(--navy);text-decoration:none;cursor:pointer}
@@ -129,7 +138,12 @@ function render(){
   const groups=[["all","All"],["holding","With Nolan"],["listed","Listed"],["sold","Sold"],["paid","Paid"]];
   const cnt=k=>k==="all"?data.items.length:data.items.filter(i=>i.status===k).length;
   const items=data.items.filter(i=>show==="all"||i.status===show);
-  $("main").innerHTML=`
+  const ag=data.agreement||{},acc=ag.accepted;
+  const terms=`<ol>${(ag.terms||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`;
+  const agreeBox=ag.terms&&!(acc&&acc.current)?`<section class="agree"><h2>Consignment agreement</h2>
+    <p class="muted" style="margin:0">${acc?"The wording changed since you last accepted. Please read it and accept again.":"Before your cards sell, please read this and accept. It takes a few seconds."}</p>${terms}
+    <form id="agreeF"><input id="agreeName" placeholder="Type your full name" autocomplete="name" required minlength="2"><button>I agree</button></form><p class="err" id="agreeErr" hidden></p></section>`:"";
+  $("main").innerHTML=agreeBox+`
   <div class="tot">
     <div><b>${t.cards}</b><span>Cards</span></div>
     <div><b>${t.listed}</b><span>Listed now</span></div>
@@ -144,6 +158,16 @@ function render(){
   <h2>How it works</h2>
   <p class="how">When a card sells, the platform's fee comes off first. ${data.rate<0?`Nolan keeps a share of what's left, smaller as the price goes up (${tierText()}), and sends you the rest by Venmo.`:`Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo.`} Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share your link or sign-in code.</p>`;
   document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{show=b.dataset.k;render()});
+  if(acc&&acc.current)$("main").insertAdjacentHTML("beforeend",`<details class="done-agree"><summary>You accepted the consignment agreement on ${day(acc.at)}</summary>${terms}</details>`);
+  if($("agreeF"))$("agreeF").onsubmit=async e=>{
+    e.preventDefault();const btn=e.target.querySelector("button");btn.disabled=true;
+    try{
+      const r=await fetch("/api/consign/friend",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},link?{}:{Authorization:"Bearer "+token}),body:JSON.stringify({action:"agree",name:$("agreeName").value,l:link||undefined})});
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(j.error||"Couldn't save that. Try again.");
+      data=j;render();
+    }catch(err){$("agreeErr").textContent=err.message;$("agreeErr").hidden=false;btn.disabled=false}
+  };
 }
 load();
 </script>
