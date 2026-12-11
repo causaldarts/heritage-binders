@@ -48,7 +48,13 @@ Nothing on the public site links to it.
 - **Sales.** eBay sales fill in the sale price (item price, not shipping) and eBay's
   `totalMarketplaceFee` (shared across items in a multi-card order). Promoted-listing fees aren't
   in that number; edit the card to adjust. CollX or in-person sales: tap *Sold* and enter what you received.
-- **Payouts.** Friend's share = (sale − fees) − your cut (20% by default, per friend). *Paid* records
+- **Your cut.** Taken from what's left after platform fees, with the tier set by the sale price:
+  under $50 25% (at least $1.50), $50–$249.99 20%, $250–$999.99 15%, $1,000 and up 10%
+  (`TIERS` in `functions/_lib/consign.js`). A friend or a single card can be set to a flat % instead.
+  Cards sold before the tiers keep the rate they sold under.
+- **Taxes.** The *Taxes* tab shows a year's consigned sales, fees, friends' share, your income and the
+  payments sent, and downloads them as a CSV.
+- **Payouts.** Friend's share = (sale − fees) − your cut. *Paid* records
   a Venmo payment; it marks their sold cards paid, oldest first, as far as the amount goes.
 - **Private links.** `/c/<random code>`: not indexed, no referrer. *Settings → New private link*
   retires the old one.

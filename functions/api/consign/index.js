@@ -2,7 +2,7 @@
 // GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json } from "../../_lib/auth.js";
-import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect } from "../../_lib/consign.js";
+import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS } from "../../_lib/consign.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -34,6 +34,7 @@ async function state(env) {
     inbox: inbox.results.map((e) => ({ ebayId: e.item_id, title: e.title, image: e.image || "", url: e.url || "https://www.ebay.com/itm/" + e.item_id,
       price: e.price, sku: e.sku || "", state: e.state, sale: e.sale, fees: e.fees, soldAt: e.sold_at })),
     ebay: await ebayStatus(env),
+    tiers: TIERS,
   };
 }
 
@@ -55,7 +56,7 @@ const ACTIONS = {
     if (!name) throw new Error("Give your friend a name");
     if (!CODE.test(code)) throw new Error("The code needs 2 to 12 letters or numbers");
     if (await DB.prepare("SELECT 1 FROM cs_friends WHERE code = ?").bind(code).first()) throw new Error("Code " + code + " is already used");
-    const rate = b.rate === "" || b.rate == null ? 20 : Math.min(100, Math.max(0, +b.rate || 0));
+    const rate = parseRate(b.rate, TIERED);
     await DB.prepare("INSERT INTO cs_friends (id, name, code, link, login, rate, venmo, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .bind(newId(), name, code, newLink(), newLogin(), rate, str(b.venmo, 60), Date.now()).run();
   },
@@ -65,7 +66,7 @@ const ACTIONS = {
     const code = b.code != null ? str(b.code, 12).toUpperCase() : f.code;
     if (!CODE.test(code)) throw new Error("The code needs 2 to 12 letters or numbers");
     if (code !== f.code && await DB.prepare("SELECT 1 FROM cs_friends WHERE code = ?").bind(code).first()) throw new Error("Code " + code + " is already used");
-    const rate = b.rate != null && b.rate !== "" ? Math.min(100, Math.max(0, +b.rate || 0)) : f.rate;
+    const rate = parseRate(b.rate, f.rate);
     await DB.prepare("UPDATE cs_friends SET name = ?, code = ?, rate = ?, venmo = ? WHERE id = ?")
       .bind(str(b.name ?? f.name, 60) || f.name, code, rate, b.venmo != null ? str(b.venmo, 60) : f.venmo, f.id).run();
     // A new rate applies to cards that haven't sold yet; sold ones keep the rate they sold under.
@@ -119,7 +120,7 @@ const ACTIONS = {
       list_price: b.listPrice !== undefined ? cents(b.listPrice) : it.list_price,
       sale: b.sale !== undefined ? cents(b.sale) : it.sale,
       fees: b.fees !== undefined ? cents(b.fees) || 0 : it.fees,
-      rate: b.rate !== undefined && b.rate !== "" ? Math.min(100, Math.max(0, +b.rate || 0)) : it.rate,
+      rate: parseRate(b.rate, it.rate),
       status: ["holding", "listed", "sold", "returned"].includes(b.status) ? b.status : it.status,
       friend_id: b.friendId || it.friend_id,
       platform: ["ebay", "collx", "other"].includes(b.platform) ? b.platform : it.platform,
@@ -156,10 +157,10 @@ const ACTIONS = {
     const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NULL ORDER BY sold_at").bind(f.id).all()).results;
     const prev = (await DB.prepare(`SELECT COALESCE(SUM(amount), 0) AS p FROM cs_payouts WHERE friend_id = ?`).bind(f.id).first()).p;
     const covered = (await DB.prepare(`SELECT sale, fees, rate FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NOT NULL`).bind(f.id).all()).results
-      .reduce((a, i) => a + (i.sale - (i.fees || 0)) - Math.round((i.sale - (i.fees || 0)) * (i.rate ?? 20) / 100), 0);
+      .reduce((a, i) => a + split(i).payout, 0);
     let left = prev - covered + amount;                  // credit not yet matched to cards, plus this payment
     for (const it of items) {
-      const net = it.sale - (it.fees || 0), pay = net - Math.round(net * (it.rate ?? 20) / 100);
+      const pay = split(it).payout;
       if (pay > left) break;
       left -= pay;
       stmts.push(DB.prepare("UPDATE cs_items SET payout_id = ?, updated = ? WHERE id = ?").bind(id, Date.now(), it.id));

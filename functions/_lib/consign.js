@@ -1,5 +1,7 @@
 // Consignment tracker: friends' cards, eBay sync, payouts.
-// Money is kept in whole cents. A friend's payout on a sale = (sale - fees) - Nolan's cut (rate %, default 20).
+// Money is kept in whole cents. A friend's payout on a sale = (sale - fees) - Nolan's cut.
+// Nolan's cut is a % of the net (sale - fees). By default it follows the standard tiers below, picked by the
+// sale price; a friend or a card can instead have a flat %. In the database rate = -1 (TIERED) means "standard tiers".
 //
 // eBay sync needs a one-time eBay sign-in by the seller (user token), because sales and fees are private:
 //   EBAY_CLIENT_ID, EBAY_CLIENT_SECRET  (already set for Auction Watch)
@@ -40,16 +42,49 @@ export async function cdb(env) {
   // Added later: each friend's sign-in code. Friends from before get one the first time /consign loads.
   try { await env.DB.prepare("ALTER TABLE cs_friends ADD COLUMN login TEXT").run(); } catch {}
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS cs_friends_login ON cs_friends(login)").run();
+  // Once, when tiers arrived (Dec 2026): friends on the old 20% default, and their unsold cards, move to the tiers.
+  // Cards already sold keep the 20% they sold under.
+  if (!(await getDoc(env, TIERS_KEY))) {
+    await env.DB.batch([
+      env.DB.prepare("UPDATE cs_items SET rate = ? WHERE status != 'sold' AND (rate = 20 OR rate IS NULL) AND friend_id IN (SELECT id FROM cs_friends WHERE rate = 20)").bind(TIERED),
+      env.DB.prepare("UPDATE cs_friends SET rate = ? WHERE rate = 20").bind(TIERED),
+    ]);
+    await putDoc(env, TIERS_KEY, { at: Date.now() });
+  }
   ready = true;
   return env.DB;
 }
 
 // ---------- money ----------
+const TIERS_KEY = "consign/tiers-v1";
+export const TIERED = -1;
+// Standard tiers, picked by the sale price (cents). min: the least Nolan takes on a sale in that tier.
+export const TIERS = [
+  { under: 5000, pct: 25, min: 150 },   // under $50: 25%, at least $1.50
+  { under: 25000, pct: 20 },            // $50 to $249.99
+  { under: 100000, pct: 15 },           // $250 to $999.99
+  { under: null, pct: 10 },             // $1,000 and up
+];
+export const isTiered = (rate) => rate == null || +rate < 0;
+// A stored or submitted rate: "tiers" (or -1) means the standard tiers, a number is a flat %, blank keeps the fallback.
+export function parseRate(v, fallback) {
+  if (v === "tiers" || v === TIERED || v === String(TIERED)) return TIERED;
+  if (v === "" || v == null) return fallback;
+  return Math.min(100, Math.max(0, +v || 0));
+}
+// Nolan's cut on one sale. The tier minimum never takes more than the net.
+export function cutOf(sale, net, rate) {
+  if (!isTiered(rate)) return { cut: Math.round(net * rate / 100), pct: +rate, min: false };
+  const t = TIERS.find((x) => x.under == null || sale < x.under);
+  const byPct = Math.round(net * t.pct / 100);
+  const cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
+  return { cut, pct: t.pct, min: cut > byPct };
+}
 export function split(item) {
   if (item.sale == null) return null;
   const net = item.sale - (item.fees || 0);
-  const cut = Math.round(net * (item.rate ?? 20) / 100);
-  return { net, cut, payout: net - cut };
+  const { cut, pct, min } = cutOf(item.sale, net, item.rate);
+  return { net, cut, payout: net - cut, pct, min };
 }
 export const statusOf = (it) => (it.status === "sold" && it.payout_id ? "paid" : it.status);
 
@@ -284,8 +319,8 @@ export function itemOut(it, forFriend) {
   const sp = split(it) || {};
   const o = {
     id: it.id, title: it.title, image: it.image || "", url: it.url || "", platform: it.platform, status: statusOf(it),
-    listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: it.rate ?? 20, net: sp.net ?? null, cut: sp.cut ?? null,
-    payout: sp.payout ?? null, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null,
+    listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: isTiered(it.rate) ? TIERED : it.rate, net: sp.net ?? null, cut: sp.cut ?? null,
+    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null,
   };
   if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
   return o;
@@ -312,7 +347,7 @@ export async function friendView(env, { link, id }) {
   const payouts = (await DB.prepare("SELECT * FROM cs_payouts WHERE friend_id = ? ORDER BY paid_at DESC").bind(f.id).all()).results;
   const s = (await getDoc(env, SYNC_KEY)) || {};
   return {
-    name: f.name, rate: f.rate, updated: s.at || null,
+    name: f.name, rate: isTiered(f.rate) ? TIERED : f.rate, tiers: TIERS, updated: s.at || null,
     items: items.map((i) => itemOut(i, true)),
     payouts: payouts.map((p) => ({ amount: p.amount, paidAt: p.paid_at, method: p.method || "", note: p.note || "" })),
     totals: totals(items, payouts),

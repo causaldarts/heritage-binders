@@ -85,7 +85,8 @@ dialog::backdrop{background:rgba(22,43,71,.45)}
 .calc{margin-top:10px;font-size:.92rem;background:#f3ead4;border-radius:8px;padding:8px 10px;font-variant-numeric:tabular-nums}
 table.pay{width:100%;border-collapse:collapse;font-size:.92rem}
 table.pay td{padding:6px 4px;border-bottom:1px solid var(--line)}
-table.pay td.n{text-align:right;font-weight:600}
+table.pay td.n,table.pay th.n{text-align:right;font-weight:600}
+table.pay th{text-align:left;font:600 .8rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 4px;border-bottom:2px solid var(--line)}
 @media (max-width:620px){.row{grid-template-columns:auto 48px 1fr}.row.noch{grid-template-columns:48px 1fr}.row .r{grid-column:1/-1;flex-direction:row;justify-content:flex-end;align-items:center}.row .ph{width:48px;height:48px}.two{grid-template-columns:1fr}}
 </style>
 </head>
@@ -103,13 +104,27 @@ const TOKEN_KEY="heritage-owner-token";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $$=c=>c==null?"–":(c<0?"−":"")+"$"+(Math.abs(c)/100).toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+// Nolan's cut: rate -1 means the standard tiers (from the server, picked by sale price), otherwise a flat %.
+const tiered=r=>r==null||+r<0;
+const usd=c=>"$"+(c/100).toLocaleString("en-US",{maximumFractionDigits:2});
+function tierText(){let lo=0;return (D.tiers||[]).map(t=>{const s=(t.under==null?usd(lo)+" and up":lo?usd(lo)+"–"+usd(t.under-1):"under "+usd(t.under))+": "+t.pct+"%"+(t.min?" (at least "+$$(t.min)+")":"");lo=t.under;return s}).join(" · ")}
+function cutOf(sale,net,rate){
+  if(!tiered(rate))return {cut:Math.round(net*rate/100),pct:+rate,min:false};
+  const t=(D.tiers||[]).find(x=>x.under==null||sale<x.under)||{pct:20},by=Math.round(net*t.pct/100),cut=Math.max(0,Math.min(Math.max(by,t.min||0),net));
+  return {cut,pct:t.pct,min:cut>by};
+}
+const pctText=it=>it.pct+"%"+(it.min?" (min)":"");
+const rateText=r=>tiered(r)?"standard tiers":(+r)+"%";
+// The cut fields in a form: standard tiers, or a flat %.
+function rateFields(rate){return `<div class="two"><label class="fl">Your cut<select name="cutMode" onchange="this.form.rate.disabled=this.value==='tiers'"><option value="tiers"${tiered(rate)?" selected":""}>Standard tiers</option><option value="flat"${tiered(rate)?"":" selected"}>Flat %</option></select></label><label class="fl">Flat %<input name="rate" type="number" min="0" max="100" step="0.5" value="${tiered(rate)?20:+rate}"${tiered(rate)?" disabled":""}></label></div><p class="muted" style="margin:6px 0 0">Standard tiers, by sale price, taken from what's left after fees: ${tierText()}.</p>`}
+const withRate=fd=>{const {cutMode,...o}=fd;o.rate=cutMode==="flat"?o.rate:"tiers";return o};
 const dol=c=>c==null?"":(c/100).toFixed(2);
 const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric"}):"";
 const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":day(t)};
 const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
 let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
-let D=null,view="friends",fid=null,flash="",picked=new Set();
+let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear();
 
 async function api(path,opt={}){
   const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
@@ -153,8 +168,8 @@ function render(){
   const f=fid&&D.friends.find(x=>x.id===fid);if(!f)fid=null;
   const inboxN=D.inbox.length;
   let h=(flash?`<p class="${flash[0]==="!"?"err":"ok"}">${esc(flash.replace(/^!/,""))}</p>`:"")+syncBox();
-  h+=`<nav class="tabs"><button class="tab" data-v="friends" aria-pressed="${view==="friends"&&!fid}">Friends<span class="n">${D.friends.length}</span></button><button class="tab" data-v="inbox" aria-pressed="${view==="inbox"}">Not linked yet<span class="n">${inboxN}</span></button>${f?`<button class="tab" aria-pressed="true">${esc(f.name)}</button>`:""}</nav>`;
-  if(f)h+=friendHtml(f);else if(view==="inbox")h+=inboxHtml();else h+=friendsHtml();
+  h+=`<nav class="tabs"><button class="tab" data-v="friends" aria-pressed="${view==="friends"&&!fid}">Friends<span class="n">${D.friends.length}</span></button><button class="tab" data-v="inbox" aria-pressed="${view==="inbox"}">Not linked yet<span class="n">${inboxN}</span></button><button class="tab" data-v="tax" aria-pressed="${view==="tax"&&!fid}">Taxes</button>${f?`<button class="tab" aria-pressed="true">${esc(f.name)}</button>`:""}</nav>`;
+  if(f)h+=friendHtml(f);else if(view==="inbox")h+=inboxHtml();else if(view==="tax")h+=taxHtml();else h+=friendsHtml();
   $("main").innerHTML=h;flash="";wire();
 }
 function friendsHtml(){
@@ -174,10 +189,55 @@ function inboxHtml(){
   <div class="bar"><label><input type="checkbox" id="all"> All</label><span class="sp"></span><select id="who"><option value="">Pick a friend…</option>${opts}</select><button id="link">Link</button><button class="ghost" id="hide">Mine, hide</button></div>
   <div class="rows">${D.inbox.map(e=>`<label class="row"><input type="checkbox" data-pick="${esc(e.ebayId)}"${picked.has(e.ebayId)?" checked":""}>${ph(e.image)}<div><div class="tt">${esc(e.title)}</div><div class="sub"><span class="st ${e.state}">${e.state==="sold"?"Sold "+day(e.soldAt):"Listed"}</span>${e.sku?"Custom label "+esc(e.sku)+" · ":""}<a href="${esc(e.url)}" target="_blank" rel="noopener">eBay ${esc(e.ebayId)}</a></div></div><div class="r"><b>${$$(e.state==="sold"?e.sale:e.price)}</b></div></label>`).join("")}</div>`;
 }
+// ---------- yearly tax report ----------
+// Every consigned card sold in the year (by sale date), plus the Venmo payments sent in the year.
+const yearOf=t=>t?new Date(t).getFullYear():null;
+function taxData(y){
+  const pay=Object.fromEntries(D.payouts.map(p=>[p.id,p]));
+  const rows=D.items.filter(i=>i.sale!=null&&(i.status==="sold"||i.status==="paid")&&yearOf(i.soldAt)===y)
+    .sort((a,b)=>a.soldAt-b.soldAt)
+    .map(i=>({date:i.soldAt,card:i.title,friend:friendName(i.friendId),platform:PLAT[i.platform]||i.platform,sale:i.sale,fees:i.fees||0,
+      pct:i.pct,cut:i.cut,payout:i.payout,paidAt:i.payoutId&&pay[i.payoutId]?pay[i.payoutId].paidAt:null}));
+  const t={n:rows.length,sale:0,fees:0,cut:0,payout:0,unpaid:0};
+  for(const r of rows){t.sale+=r.sale;t.fees+=r.fees;t.cut+=r.cut;t.payout+=r.payout;if(!r.paidAt)t.unpaid+=r.payout}
+  const sent=D.payouts.filter(p=>yearOf(p.paidAt)===y);
+  t.sent=sent.reduce((a,p)=>a+p.amount,0);
+  return {rows,t,sent};
+}
+function taxHtml(){
+  const years=[...new Set([new Date().getFullYear(),...D.items.map(i=>yearOf(i.soldAt)).filter(Boolean),...D.payouts.map(p=>yearOf(p.paidAt))])].sort((a,b)=>b-a);
+  const {rows,t,sent}=taxData(taxYear);
+  const line=(l,v,b)=>`<tr><td>${b?"<b>"+l+"</b>":l}</td><td class="n">${b?"<b>"+$$(v)+"</b>":$$(v)}</td></tr>`;
+  return `<div class="bar"><label class="fl" style="margin:0">Year <select id="taxYear">${years.map(y=>`<option${y===taxYear?" selected":""}>${y}</option>`).join("")}</select></label><span class="sp"></span><button id="taxCsv"${rows.length||sent.length?"":" disabled"}>Download CSV</button></div>
+  <div class="box"><table class="pay">
+    ${line("Consigned sales ("+t.n+" cards)",t.sale)}
+    ${line("Platform fees",-t.fees)}
+    ${line("Friends' share of those sales",-t.payout)}
+    ${line("Your consignment income",t.cut,1)}
+    ${line("Payments you sent friends in "+taxYear,t.sent)}
+    ${t.unpaid?line("Friends' share not paid yet",t.unpaid):""}
+  </table>
+  <p class="muted" style="margin:10px 0 0">eBay's 1099-K counts the full sale price. Sales minus fees minus your friends' share is what you actually earned. Only consigned cards are here, not cards of your own. "Payments you sent" uses the payment date, so a December sale paid in January counts in January. Ask your tax preparer which figure they want.</p></div>
+  ${rows.length?`<h2>Sales in ${taxYear}</h2><div style="overflow-x:auto"><table class="pay"><tr><th>Date</th><th>Card</th><th>Friend</th><th>Where</th><th class="n">Sale</th><th class="n">Fees</th><th class="n">Your cut</th><th class="n">Friend's share</th><th>Paid</th></tr>
+  ${rows.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(r.card)}</td><td>${esc(r.friend)}</td><td>${esc(r.platform)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td><td>${r.paidAt?day(r.paidAt):"not yet"}</td></tr>`).join("")}</table></div>`:`<p class="empty">No consigned sales in ${taxYear}.</p>`}`;
+}
+function taxCsv(){
+  const {rows,t,sent}=taxData(taxYear);
+  const d=c=>(c/100).toFixed(2),ds=x=>x?new Date(x).toLocaleDateString("en-CA"):"";
+  const q=v=>{v=String(v??"");if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const L=[["Sale date","Card","Friend","Platform","Sale price","Platform fee","Net after fees","Your cut %","Your cut","Friend's share","Paid date"]];
+  for(const r of rows)L.push([ds(r.date),r.card,r.friend,r.platform,d(r.sale),d(r.fees),d(r.sale-r.fees),r.pct,d(r.cut),d(r.payout),ds(r.paidAt)]);
+  L.push([],["Totals "+taxYear],["Consigned sales (gross)",d(t.sale)],["Platform fees",d(t.fees)],["Friends' share (consignor payouts)",d(t.payout)],["Your consignment income",d(t.cut)],["Friends' share not paid yet",d(t.unpaid)]);
+  L.push([],["Payments sent in "+taxYear],["Date","Friend","How","Amount","Note"]);
+  for(const p of sent.slice().sort((a,b)=>a.paidAt-b.paidAt))L.push([ds(p.paidAt),friendName(p.friendId),p.method,d(p.amount),p.note]);
+  L.push(["Total sent","","",d(t.sent)]);
+  const blob=new Blob([L.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`gavel-and-glove-consignments-${taxYear}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
 function itemRow(it){
   const sub=[PLAT[it.platform]];
   if(it.status==="listed"&&it.listPrice!=null)sub.push("asking "+$$(it.listPrice));
-  if(it.sale!=null)sub.push("sold "+$$(it.sale)+" − fees "+$$(it.fees||0)+" − your "+(+it.rate)+"% "+$$(it.cut)+" "+day(it.soldAt));
+  if(it.sale!=null)sub.push("sold "+$$(it.sale)+" − fees "+$$(it.fees||0)+" − your "+pctText(it)+" "+$$(it.cut)+" "+day(it.soldAt));
   if(it.note)sub.push(esc(it.note));
   const right=it.payout!=null?`<b>${$$(it.payout)}</b>`:"";
   const btns=it.status==="holding"||it.status==="listed"?`<button class="gold sm" data-sold="${it.id}">Sold</button>`:"";
@@ -188,7 +248,7 @@ function friendHtml(f){
   const order={sold:0,listed:1,holding:2,paid:3,returned:4};
   items.sort((a,b)=>order[a.status]-order[b.status]);
   return `<div class="box"><div class="bar" style="margin:0"><div><h3 style="margin:0;font:700 1.6rem var(--cond);text-transform:uppercase;color:var(--navy)">${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
-    <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${+f.rate}%${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
+    <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${rateText(f.rate)}${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
     <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div></div><span class="sp"></span>
     ${t.owed>0?`<button class="gold" data-pay="${f.id}">Paid</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
   <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
@@ -206,9 +266,10 @@ function friendForm(f){
   dialog(`<h3>${f?"Settings":"Add a friend"}</h3>
   <div class="two"><label class="fl">Name<input name="name" required value="${esc(f?.name)}"></label><label class="fl">Code<input name="code" maxlength="12" placeholder="JAKE" value="${esc(f?.code)}" style="text-transform:uppercase"></label></div>
   <p class="muted" style="margin:6px 0 0">Put the code in eBay's Custom label (or start it with the code, like JAKE-01) and the listing links to them.</p>
-  <div class="two"><label class="fl">Your cut %<input name="rate" type="number" min="0" max="100" step="0.5" value="${f?f.rate:20}"></label><label class="fl">Venmo<input name="venmo" placeholder="@name" value="${esc(f?.venmo)}"></label></div>
+  <label class="fl">Venmo<input name="venmo" placeholder="@name" value="${esc(f?.venmo)}"></label>
+  ${rateFields(f?f.rate:-1)}
   ${f?`<div class="actions" style="justify-content:flex-start"><button type="button" class="ghost sm" id="reset">New private link</button><button type="button" class="ghost sm" id="resetLogin">New sign-in code</button><button type="button" class="danger sm" id="del">Delete friend</button></div>`:""}`,
-  fd=>act(f?{action:"updateFriend",id:f.id,...fd}:{action:"addFriend",...fd},f?"Saved.":"Added "+fd.name+". Copy their link from the card."));
+  fd=>act(f?{action:"updateFriend",id:f.id,...withRate(fd)}:{action:"addFriend",...withRate(fd)},f?"Saved.":"Added "+fd.name+". Copy their link from the card."));
   if(f)$("resetLogin").onclick=async()=>{if(await act({action:"resetLogin",id:f.id},"New sign-in code made. The old code no longer works and "+f.name+" is signed out."))$("dlg").close()};
   if(f){$("reset").onclick=async()=>{if(await act({action:"resetLink",id:f.id},"New link made. The old one no longer works."))$("dlg").close()};
         $("del").onclick=async()=>{if(await act({action:"deleteFriend",id:f.id},"Deleted."))$("dlg").close()}}
@@ -219,8 +280,8 @@ function soldForm(it){
   <label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label></div>
   <label class="fl">What you received after fees<input name="received" type="number" step="0.01" min="0" required></label>
   <div class="calc" id="calc"></div>${it.ebayId?`<p class="muted">End the eBay listing as usual. It won't be counted as an eBay sale.</p>`:""}`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
-  const upd=()=>{const g=+$("form").received.value||0,net=Math.round(g*100),cut=Math.round(net*it.rate/100);$("calc").innerHTML=`Your ${+it.rate}%: ${$$(cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-cut)}</b>`};
-  $("form").received.oninput=upd;upd();
+  const upd=()=>{const F=$("form"),net=Math.round((+F.received.value||0)*100),sale=F.sale.value!==""?Math.round(+F.sale.value*100):net,c=cutOf(sale,net,it.rate);$("calc").innerHTML=`Your ${pctText(c)}: ${$$(c.cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-c.cut)}</b>`};
+  $("form").received.oninput=upd;$("form").sale.oninput=upd;upd();
 }
 function friendName(id){return (D.friends.find(f=>f.id===id)||{}).name||""}
 function editForm(it){
@@ -230,11 +291,12 @@ function editForm(it){
   <div class="two"><label class="fl">Status<select name="status">${["holding","listed","sold","returned"].map(s=>`<option value="${s}"${(it.status==="paid"?"sold":it.status)===s?" selected":""}>${{holding:"With you",listed:"Listed",sold:"Sold",returned:"Returned to friend"}[s]}</option>`).join("")}</select></label>
   <label class="fl">Belongs to<select name="friendId">${D.friends.map(f=>`<option value="${f.id}"${f.id===it.friendId?" selected":""}>${esc(f.name)}</option>`).join("")}</select></label></div>
   <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" value="${dol(it.sale)}"${locked?" disabled":""}></label><label class="fl">Fees<input name="fees" type="number" step="0.01" value="${dol(it.fees)}"${locked?" disabled":""}></label></div>
-  <div class="two"><label class="fl">Asking price<input name="listPrice" type="number" step="0.01" value="${dol(it.listPrice)}"></label><label class="fl">Your cut %<input name="rate" type="number" step="0.5" min="0" max="100" value="${+it.rate}"></label></div>
+  <label class="fl">Asking price<input name="listPrice" type="number" step="0.01" value="${dol(it.listPrice)}"></label>
+  ${rateFields(it.rate)}
   <label class="fl">Note (your friend sees this)<input name="note" maxlength="300" value="${esc(it.note)}"></label>
   ${locked?`<p class="muted">Paid out, so the sale numbers are locked. Undo the payment to change them.</p>`:""}
   <div class="actions" style="justify-content:flex-start"><button type="button" class="danger sm" id="rm">Remove card</button></div>`,
-  fd=>act({action:"updateItem",id:it.id,...fd},"Saved."));
+  fd=>act({action:"updateItem",id:it.id,...withRate(fd)},"Saved."));
   $("rm").onclick=async()=>{if(await act({action:"removeItem",id:it.id},"Removed."))$("dlg").close()};
 }
 function addCardsForm(f){
@@ -280,6 +342,8 @@ function wire(){
   if($("link"))$("link").onclick=async()=>{const w=$("who").value;if(!w)return alertBox("Pick a friend first");if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"assign",friendId:w,ebayIds:[...picked]},`Linked ${n} to ${friendName(w)}.`))picked.clear(),render()};
   if($("hide"))$("hide").onclick=async()=>{if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"hide",ebayIds:[...picked]},`Hid ${n}.`))picked.clear(),render()};
   if($("connect"))$("connect").onclick=async()=>{try{location.href=(await api("/api/consign/ebay-connect")).url}catch(e){alertBox(e.message)}};
+  if($("taxYear"))$("taxYear").onchange=e=>{taxYear=+e.target.value;render()};
+  if($("taxCsv"))$("taxCsv").onclick=taxCsv;
   if($("syncNow"))$("syncNow").onclick=e=>{e.target.disabled=true;e.target.textContent="Checking…";load(true)};
 }
 $("addFriendBtn").onclick=()=>friendForm(null);
