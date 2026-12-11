@@ -1,6 +1,6 @@
 # Gavel & Glove website (heritage-binders)
 
-Nolan's Gavel & Glove site, on Cloudflare Pages at toppsheritage.pages.dev.
+Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheritage`; the old toppsheritage.pages.dev address forwards there).
 
 ## Pages
 - `/` (`site/index.html`): the Gavel & Glove homepage, linking to eBay, Instagram, CollX and the binders.
