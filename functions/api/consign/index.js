@@ -2,7 +2,7 @@
 // GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json } from "../../_lib/auth.js";
-import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS } from "../../_lib/consign.js";
+import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION } from "../../_lib/consign.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -15,18 +15,23 @@ async function state(env) {
   // Friends added before sign-in codes existed get one now.
   const noLogin = (await DB.prepare("SELECT id FROM cs_friends WHERE login IS NULL").all()).results;
   for (const f of noLogin) await DB.prepare("UPDATE cs_friends SET login = ? WHERE id = ?").bind(newLogin(), f.id).run();
-  const [friends, items, payouts, inbox] = await Promise.all([
+  const [friends, items, payouts, inbox, agreements] = await Promise.all([
     DB.prepare("SELECT * FROM cs_friends ORDER BY name COLLATE NOCASE").all(),
     DB.prepare("SELECT * FROM cs_items ORDER BY COALESCE(sold_at, added) DESC").all(),
     DB.prepare("SELECT * FROM cs_payouts ORDER BY paid_at DESC").all(),
     DB.prepare(`SELECT e.* FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
       WHERE i.id IS NULL AND e.hidden = 0 AND (e.state = 'active' OR (e.state = 'sold' AND e.sold_at > ?))
       ORDER BY e.first_seen DESC LIMIT 500`).bind(Date.now() - 60 * 864e5).all(),
+    DB.prepare("SELECT friend_id, version, name, accepted_at, terms FROM cs_agreements ORDER BY accepted_at DESC").all(),
   ]);
   const I = items.results, P = payouts.results;
+  const lastAgreement = new Map();
+  for (const a of agreements.results) if (!lastAgreement.has(a.friend_id)) lastAgreement.set(a.friend_id, a);
   return {
     friends: friends.results.map((f) => ({
       id: f.id, name: f.name, code: f.code, link: f.link, login: f.login, rate: f.rate, venmo: f.venmo || "",
+      agreement: lastAgreement.has(f.id) ? (({ version, name, accepted_at, terms }) => ({ version, name, at: accepted_at, terms,
+        current: version === AGREEMENT_VERSION }))(lastAgreement.get(f.id)) : null,
       totals: totals(I.filter((i) => i.friend_id === f.id), P.filter((p) => p.friend_id === f.id)),
     })),
     items: I.map((i) => itemOut(i, false)),

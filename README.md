@@ -1,6 +1,6 @@
 # Gavel & Glove website (heritage-binders)
 
-Nolan's Gavel & Glove site, on Cloudflare Pages at toppsheritage.pages.dev.
+Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheritage`; the old toppsheritage.pages.dev address forwards there).
 
 ## Pages
 - `/` (`site/index.html`): the Gavel & Glove homepage, linking to eBay, Instagram, CollX and the binders.
@@ -71,7 +71,7 @@ which need your eBay sign-in, not just the app keys.
 
 1. developer.ebay.com → *Application Keys* → your **Production** keyset → *User Tokens* →
    *Get a Token from eBay via Your Application* → *Add eBay Redirect URL*.
-2. Set *Your auth accepted URL* to `https://toppsheritage.pages.dev/api/consign/ebay-callback`
+2. Set *Your auth accepted URL* to `https://<your site address>/api/consign/ebay-callback` (the address you sign in on; update it if the domain changes)
    (and a privacy policy URL, e.g. the homepage). Save, and copy the **RuName** it shows.
 3. Cloudflare Pages → *Settings → Variables and Secrets*: add `EBAY_RUNAME` = that RuName. Redeploy.
 4. Open `/consign` → *Connect eBay* → sign in and agree. The sign-in renews itself for about 18 months.

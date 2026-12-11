@@ -54,6 +54,13 @@ h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.35)}
 .code{font:700 .78rem var(--cond);letter-spacing:.1em;background:#e6d6b4;color:var(--navy-2);border-radius:4px;padding:1px 6px}
 .fr .nums{display:flex;gap:14px;margin:8px 0;font-size:.85rem;color:var(--muted)}
 .fr .nums b{display:block;font:700 1.25rem var(--cond);color:var(--navy)}
+.topay h3{margin:0 0 6px;font:700 1.25rem var(--cond);text-transform:uppercase;color:var(--navy)}
+.topay h3 .muted{font:500 .9rem var(--body);text-transform:none}
+.tp{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
+.tp>span{flex:1}.tp .amt{font:700 1.2rem var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
+.paylist{margin:10px 0 2px}.paylist td{vertical-align:top}.paylist .muted{font-size:.8rem}
+.agree.ok{color:var(--green)}.agree.no{color:var(--red)}
+.terms{margin:10px 0 0;padding-left:20px;font-size:.92rem}.terms li{margin:4px 0}
 .fr .login{font-size:.85rem;color:var(--muted);margin:-2px 0 8px}
 .fr .login b,.login-code{font:700 .95rem var(--cond);letter-spacing:.12em;color:var(--navy-2)}
 .fr .acts{display:flex;gap:6px;flex-wrap:wrap}
@@ -175,11 +182,14 @@ function render(){
 function friendsHtml(){
   if(!D.friends.length)return `<div class="empty">No friends yet. Tap <b>+ Friend</b> to add the first one. Their code (like JAKE) is what you put in eBay's Custom label so listings link to them on their own.</div>`;
   const owed=D.friends.reduce((a,f)=>a+Math.max(0,f.totals.owed),0);
-  return `<p class="muted">You owe ${$$(owed)} in total across everyone.</p><div class="friends">${D.friends.map(f=>{const t=f.totals;return `<div class="fr${t.owed>0?" owes":""}">
+  const due=D.friends.filter(f=>f.totals.owed>0);
+  const toPay=due.length?`<div class="box topay"><h3>To pay <span class="muted">${$$(owed)} in total</span></h3>${due.map(f=>`<div class="tp"><span><b>${esc(f.name)}</b> <span class="muted">${unpaidOf(f).length} card${unpaidOf(f).length===1?"":"s"}${f.venmo?" · Venmo "+esc(f.venmo):""}</span></span><b class="amt">${$$(f.totals.owed)}</b><button class="gold sm" data-pay="${f.id}">Pay</button></div>`).join("")}</div>`:`<p class="muted">You're all paid up.</p>`;
+  return `${toPay}<div class="friends">${D.friends.map(f=>{const t=f.totals;return `<div class="fr${t.owed>0?" owes":""}">
     <h3>${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
     <div class="nums"><span><b>${t.holding}</b>with you</span><span><b>${t.listed}</b>listed</span><span><b>${t.sold}</b>sold</span><span><b>${$$(t.owed)}</b>owed</span></div>
     <div class="login">Sign-in code <b>${esc(fmtLogin(f.login))}</b></div>
-    <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Paid</button>`:""}<button class="ghost sm" data-invite="${f.id}">Copy sign-in</button><button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
+    <div class="login">${agreeText(f)}</div>
+    <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Pay</button>`:""}<button class="ghost sm" data-invite="${f.id}">Copy sign-in</button><button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
 }
 function inboxHtml(){
   if(!D.ebay.connected)return `<div class="empty">Connect eBay first. Your new listings will show up here so you can link them to a friend.</div>`;
@@ -219,7 +229,8 @@ function taxHtml(){
   </table>
   <p class="muted" style="margin:10px 0 0">eBay's 1099-K counts the full sale price. Sales minus fees minus your friends' share is what you actually earned. Only consigned cards are here, not cards of your own. "Payments you sent" uses the payment date, so a December sale paid in January counts in January. Ask your tax preparer which figure they want.</p></div>
   ${rows.length?`<h2>Sales in ${taxYear}</h2><div style="overflow-x:auto"><table class="pay"><tr><th>Date</th><th>Card</th><th>Friend</th><th>Where</th><th class="n">Sale</th><th class="n">Fees</th><th class="n">Your cut</th><th class="n">Friend's share</th><th>Paid</th></tr>
-  ${rows.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(r.card)}</td><td>${esc(r.friend)}</td><td>${esc(r.platform)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td><td>${r.paidAt?day(r.paidAt):"not yet"}</td></tr>`).join("")}</table></div>`:`<p class="empty">No consigned sales in ${taxYear}.</p>`}`;
+  ${rows.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(r.card)}</td><td>${esc(r.friend)}</td><td>${esc(r.platform)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td><td>${r.paidAt?day(r.paidAt):"not yet"}</td></tr>`).join("")}</table></div>`:`<p class="empty">No consigned sales in ${taxYear}.</p>`}
+  <h2>Consignment agreements</h2>${D.friends.length?`<table class="pay"><tr><th>Friend</th><th>Accepted</th><th>Name typed</th><th>Wording</th></tr>${D.friends.map(f=>{const a=f.agreement;return `<tr><td>${esc(f.name)}</td><td>${a?day(a.at)+", "+new Date(a.at).getFullYear():"not yet"}</td><td>${a?esc(a.name):""}</td><td>${a?esc(a.version)+(a.current?"":" (old)")+` · <a href="#" data-terms="${f.id}">read</a>`:""}</td></tr>`}).join("")}</table>`:""}`;
 }
 function taxCsv(){
   const {rows,t,sent}=taxData(taxYear);
@@ -231,6 +242,8 @@ function taxCsv(){
   L.push([],["Payments sent in "+taxYear],["Date","Friend","How","Amount","Note"]);
   for(const p of sent.slice().sort((a,b)=>a.paidAt-b.paidAt))L.push([ds(p.paidAt),friendName(p.friendId),p.method,d(p.amount),p.note]);
   L.push(["Total sent","","",d(t.sent)]);
+  L.push([],["Consignment agreements"],["Friend","Accepted","Name typed","Wording version"]);
+  for(const f of D.friends)L.push([f.name,f.agreement?new Date(f.agreement.at).toISOString():"not accepted",f.agreement?.name||"",f.agreement?.version||""]);
   const blob=new Blob([L.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`gavel-and-glove-consignments-${taxYear}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
@@ -249,8 +262,9 @@ function friendHtml(f){
   items.sort((a,b)=>order[a.status]-order[b.status]);
   return `<div class="box"><div class="bar" style="margin:0"><div><h3 style="margin:0;font:700 1.6rem var(--cond);text-transform:uppercase;color:var(--navy)">${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
     <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${rateText(f.rate)}${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
-    <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div></div><span class="sp"></span>
-    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Paid</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
+    <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div>
+    <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
+    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
   <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
   <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, link listings from <i>Not linked yet</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
@@ -305,12 +319,51 @@ function addCardsForm(f){
   <div class="two"><label class="fl">Where it'll sell<select name="platform"><option value="ebay">eBay</option><option value="collx">CollX</option><option value="other">Other</option></select></label><label class="fl">Asking price (optional)<input name="listPrice" type="number" step="0.01"></label></div>`,
   fd=>act({action:"addCards",friendId:f.id,...fd},"Cards added."));
 }
+// Payout helper: what's owed and for which cards, a Venmo link with the amount and memo filled in, then "Mark paid".
+const venmoUser=v=>String(v||"").trim().replace(/^@/,"").replace(/[^\w-]/g,"");
+function unpaidOf(f){return D.items.filter(i=>i.friendId===f.id&&i.status==="sold").sort((a,b)=>a.soldAt-b.soldAt)}
+function memoFor(f,cards){
+  const head=`Gavel & Glove consignment ${f.code}: `;
+  let titles=cards.map(c=>c.title).join("; ");
+  if(head.length+titles.length>200)titles=cards.length+" cards sold "+day(cards[0]?.soldAt)+" to "+day(cards[cards.length-1]?.soldAt);
+  return head+titles;
+}
 function payForm(f){
-  const owed=Math.max(0,f.totals.owed);
-  dialog(`<h3>Paid ${esc(f.name)}</h3><p class="muted" style="margin:0">Owed now: <b>${$$(owed)}</b>${f.venmo?" · Venmo "+esc(f.venmo):""}</p>
-  <div class="two"><label class="fl">Amount sent<input name="amount" type="number" step="0.01" min="0.01" required value="${dol(owed)}"></label><label class="fl">Date<input name="paidAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
-  <div class="two"><label class="fl">How<select name="method"><option>Venmo</option><option>Cash</option><option>PayPal</option><option>Other</option></select></label><label class="fl">Note<input name="note" maxlength="200"></label></div>`,
-  fd=>act({action:"markPaid",friendId:f.id,...fd,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},"Payment recorded."));
+  const owed=Math.max(0,f.totals.owed),cards=unpaidOf(f);
+  dialog(`<h3>Pay ${esc(f.name)}</h3><p class="muted" style="margin:0">Owed now: <b>${$$(owed)}</b></p>
+  ${cards.length?`<table class="pay paylist">${cards.map(c=>`<tr><td>${esc(c.title)}<div class="muted">${PLAT[c.platform]||""} · sold ${day(c.soldAt)} for ${$$(c.sale)}</div></td><td class="n">${$$(c.payout)}</td></tr>`).join("")}</table>`:""}
+  <div class="two"><label class="fl">Amount<input name="amount" type="number" step="0.01" min="0.01" required value="${dol(owed)}"></label><label class="fl">Their Venmo<input name="venmo" placeholder="@username" value="${esc(f.venmo)}"></label></div>
+  <label class="fl">Memo<input name="note" maxlength="250" value="${esc(memoFor(f,cards))}"></label>
+  <div class="two"><label class="fl">How<select name="method"><option>Venmo</option><option>Cash</option><option>PayPal</option><option>Other</option></select></label><label class="fl">Date<input name="paidAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
+  <p class="muted" id="payStep" style="margin:10px 0 0">Tap <b>Open Venmo</b> to send it with everything filled in. Once it goes through, come back and tap <b>Mark paid</b>.</p>
+  <div class="actions" style="justify-content:flex-start"><button type="button" class="gold" id="venmoGo">Open Venmo</button></div>`,
+  async fd=>{
+    const v=venmoUser(fd.venmo);
+    if(v!==venmoUser(f.venmo))await api("/api/consign",{method:"POST",body:JSON.stringify({action:"updateFriend",id:f.id,venmo:v?"@"+v:""})}).catch(()=>{});
+    return act({action:"markPaid",friendId:f.id,amount:fd.amount,method:fd.method,note:fd.note,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},`Recorded ${$$(Math.round(+fd.amount*100))} to ${f.name}.`);
+  });
+  $("dok").textContent="Mark paid";
+  const F=$("form").elements;
+  const syncV=()=>{$("venmoGo").hidden=F.method.value!=="Venmo"};F.method.onchange=syncV;syncV();
+  $("venmoGo").onclick=()=>{
+    const v=venmoUser(F.venmo.value),amt=(+F.amount.value||0).toFixed(2);
+    if(!v){const e=$("form").querySelector(".err");e.textContent="Add their Venmo username first.";e.hidden=false;F.venmo.focus();return}
+    window.open(`https://venmo.com/${encodeURIComponent(v)}?txn=pay&amount=${amt}&note=${encodeURIComponent(F.note.value)}`,"_blank","noopener");
+    $("payStep").innerHTML=`Sent ${$$(Math.round(amt*100))} in Venmo? Tap <b>Mark paid</b> to record it. If it didn't go through, tap Cancel.`;
+    $("dok").classList.add("gold");$("dok").focus();
+  };
+}
+// The consignment agreement: whether this friend has accepted the current wording.
+function agreeText(f){
+  const a=f.agreement;
+  if(!a)return `<span class="agree no">Agreement not accepted yet</span>`;
+  return a.current?`<span class="agree ok">Agreement accepted ${day(a.at)}</span>`:`<span class="agree no">Agreement accepted ${day(a.at)}, new wording not yet</span>`;
+}
+function termsDialog(f){
+  const a=f.agreement;
+  dialog(`<h3>Agreement: ${esc(f.name)}</h3><p class="muted" style="margin:0">Accepted ${new Date(a.at).toLocaleString()} by typing "${esc(a.name)}" (wording of ${esc(a.version)}).</p>
+  <ol class="terms">${a.terms.split("\n").map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`,async()=>true);
+  $("dok").textContent="Close";$("dx").hidden=true;
 }
 const fmtLogin=c=>c?c.slice(0,4)+"-"+c.slice(4):"";
 // A ready-to-send text: where to sign in and their code.
@@ -330,6 +383,7 @@ function wire(){
   q("[data-v]",b=>b.onclick=()=>{view=b.dataset.v;fid=null;render()});
   q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;render();scrollTo(0,0)});
   q("[data-pay]",b=>b.onclick=()=>payForm(F(b.dataset.pay)));
+  q("[data-terms]",b=>b.onclick=e=>{e.preventDefault();termsDialog(F(b.dataset.terms))});
   q("[data-copy]",b=>b.onclick=()=>copyLink(F(b.dataset.copy)));
   q("[data-invite]",b=>b.onclick=()=>copyInvite(F(b.dataset.invite)));
   q("[data-fset]",b=>b.onclick=()=>friendForm(F(b.dataset.fset)));
