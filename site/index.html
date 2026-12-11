@@ -51,6 +51,8 @@ h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.4)}
 .tile.ebay{border-left-color:var(--red)}
 .tile.insta{border-left-color:var(--mustard)}
 .tile.collx{border-left-color:var(--green)}
+.tile.shop{grid-column:1/-1;border-left-color:var(--navy);background:var(--grain),#fff8ea}
+.tile.shop .t{font-size:1.55rem}
 .ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff8ec}
 .tile.ebay .ic{background:var(--red)}.tile.insta .ic{background:var(--mustard);color:var(--navy-2)}.tile.collx .ic{background:var(--green)}
 .ic svg{width:24px;height:24px}
@@ -78,6 +80,10 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
   </header>
 
   <nav class="links" aria-label="Gavel &amp; Glove elsewhere">
+    <a class="tile shop" href="/shop">
+      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>
+      <span><span class="t">For Sale</span><span class="d">Every card listed right now, in one place</span><span class="stat" id="sStat"></span></span><span class="go" aria-hidden="true">›</span>
+    </a>
     <a class="tile ebay" href="https://www.ebay.com/str/mythicdugout" rel="noopener">
       <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>
       <span><span class="t">Shop on eBay</span><span class="d">Auctions and Buy It Now · Mythic Dugout</span></span><span class="go" aria-hidden="true">›</span>
@@ -110,6 +116,11 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
 try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.getItem("gg-friend-token")||"").split(".");
   if(+t.split(".")[0]>Date.now())document.getElementById("ownerLinks").hidden=false;
   else if(f[0]==="f"&&+f[2]>Date.now())document.getElementById("friendLinks").hidden=false}catch(e){}
+// How many cards are listed right now, for the For Sale tile.
+fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
+  const n=d&&d.items?d.items.length:0;
+  if(n)document.getElementById("sStat").textContent=n+" card"+(n==1?"":"s")+" listed";
+}).catch(()=>{});
 // Live card count for the Heritage binders, if the server answers.
 fetch("/api/summary").then(r=>r.ok?r.json():null).then(d=>{
   if(!d||!d.counts)return;
