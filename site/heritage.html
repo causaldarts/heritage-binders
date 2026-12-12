@@ -52,6 +52,22 @@ button{font:inherit;color:inherit}
 .quick-out ul{list-style:none;margin:6px 0 0;padding:0;max-height:180px;overflow:auto;font-size:.88rem;color:var(--muted)}
 .quick-out li{padding:2px 0}.quick-out li b{color:var(--ink);font-weight:600}
 .quick-foot{margin:12px 0 0}
+.quick-ver{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 6px}
+.quick-ver label{font:600 .85rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.quick-ver input{width:12em;min-width:0;border-radius:8px;padding:7px 10px;font:500 16px var(--body);background:#fffaf0;border:1px solid var(--line-2,#c9b98f);color:var(--ink)}
+.tile .pbadge{position:absolute;z-index:2;top:-6px;left:-6px;background:var(--navy,#1f3a5f);color:#fff8ec;font:700 12px/1 var(--cond);padding:4px 6px;border-radius:10px;box-shadow:0 2px 6px rgba(0,0,0,.3);pointer-events:none}
+.ex-list{list-style:none;margin:0;padding:0;columns:2 300px;column-gap:24px}
+.ex-list li{break-inside:avoid;display:flex;gap:8px;align-items:baseline;padding:5px 2px;border-bottom:1px dashed var(--line-2,#c9b98f)}
+.ex-list button{all:unset;cursor:pointer;display:flex;gap:8px;align-items:baseline;flex:1}
+.ex-list button:hover b{text-decoration:underline}
+.ex-list .n{font:700 .95rem var(--cond);min-width:3.2em;color:var(--navy,#1f3a5f)}
+.ex-list .v{margin-left:auto;font:600 .78rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--red,#b23a2e);white-space:nowrap}
+.tc-set{border:1px solid var(--line-2,#c9b98f);border-radius:10px;padding:10px 12px;margin:10px 0;background:rgba(255,250,238,.6)}
+.tc-set h3{margin:0 0 6px;font:700 1rem var(--cond);letter-spacing:.04em;text-transform:uppercase;color:var(--navy,#1f3a5f)}
+.tc-row{display:flex;gap:10px;align-items:flex-start;margin:6px 0}
+.tc-row span{flex:1;font-size:.9rem;word-break:break-word}.tc-row b{display:block;font:600 .78rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#tcdb{width:min(640px,calc(100% - 24px))}
+#tcdb ol{padding-left:20px;line-height:1.5;font-size:.93rem}
 .linkish{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit}
 #shelf h2{margin:0 0 4px;font:700 1.4rem/1.1 var(--display)}
 .shelf-sub{margin:0 0 14px;color:var(--muted);font-size:.92rem}
@@ -436,10 +452,17 @@ body.at-home>:not(#home):not(dialog):not(script){display:none!important}
 .v-pick{display:flex;gap:10px;align-items:center}
 .v-pick img{width:70px;aspect-ratio:5/7;object-fit:cover;border-radius:6px;background:#111}
 .v-big{display:block;max-width:100%;max-height:62vh;margin:0 auto 12px;border-radius:10px}
-.d-qty{display:flex;align-items:center;gap:10px;margin:10px 0}
-.d-qty .btn{padding:3px 12px;font-size:1.05rem}
-.d-qty b{font:700 1.2rem var(--display);min-width:1.4em;text-align:center}
-.d-qty i{color:var(--muted);font-size:.9rem}
+.d-vers{margin:12px 0;padding:10px 12px;border:1px solid var(--line,#333a36);border-radius:10px}
+.d-vers h3{margin:0 0 6px;font:700 .8rem var(--cond);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.d-vers ul{list-style:none;margin:0;padding:0}
+.d-vers li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;padding:6px 0;border-top:1px dashed var(--line-2,#c9b98f)}
+.d-vers li:first-child{border-top:0}
+.d-vers .vn b{font-weight:700}
+.d-vers li i{grid-column:1;color:var(--muted);font-size:.84rem;font-style:normal}
+.d-vers .vb{grid-column:2;grid-row:1/span 2;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px}.d-vers .vb .btn{padding:2px 10px}
+.v-add{display:flex;align-items:center;gap:8px;margin-top:8px}
+.v-add label{display:flex;flex:1;align-items:center;gap:8px;font-size:.88rem;color:var(--muted);white-space:nowrap}
+.v-add input{flex:1;min-width:0;width:100%;border-radius:8px;padding:6px 9px;font:500 15px var(--body);background:#fffaf0;border:1px solid var(--line-2,#c9b98f);color:var(--ink)}
 #printArea{display:none}
 @media (max-width:760px){.views{padding:0 16px 5px;gap:5px}.vtab{flex:1 1 0;padding:5px 2px;font-size:.78rem;letter-spacing:.03em;text-align:center;white-space:nowrap}.panel{padding:4px 14px 34px}.tiles{grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:12px 10px}.vxgrid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}.ring{width:96px}}
 @media (orientation:landscape) and (max-height:560px){.views{padding:0 14px 3px}.vtab{padding:3px 11px;font-size:.78rem}}
@@ -648,6 +671,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
   <button type="button" class="vtab" data-view="binder" aria-pressed="true">Binder</button>
   <button type="button" class="vtab" data-view="grid" aria-pressed="false">All cards</button>
   <button type="button" class="vtab" data-view="stats" aria-pressed="false">Dashboard</button>
+  <button type="button" class="vtab" data-view="extras" aria-pressed="false">Extras</button>
   <button type="button" class="vtab" data-view="vault" aria-pressed="false">Vault</button>
 </nav>
 
@@ -686,10 +710,18 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
   <p class="shelf-sub">Type the card numbers you picked up. Separate them with commas or spaces; ranges like 501-505 work too.</p>
   <form class="quick-form" id="quickForm" autocomplete="off">
     <input type="text" id="quickNums" placeholder="e.g. 412, 433, 501-505" aria-label="Card numbers to add" enterkeyhint="done">
-    <button class="btn gold" type="submit">Add to binder</button>
+    <button class="btn gold" type="submit">Add</button>
   </form>
+  <div class="quick-ver"><label for="quickVer">Version</label><input type="text" id="quickVer" list="verList" value="Base" autocomplete="off" aria-describedby="quickVerHelp"><button type="button" class="chip" data-qv="Base">Base</button><button type="button" class="chip" data-qv="Chrome">Chrome</button><button type="button" class="chip" data-qv="Black Border">Black Border</button></div>
+  <p class="shelf-sub" id="quickVerHelp">New cards go in the binder. A copy you already have goes to Duplicates. A parallel goes to Parallels and never counts as a duplicate of the base card.</p>
   <div class="quick-out" id="quickOut" role="status"></div>
   <p class="quick-foot"><button class="linkish" id="quickBrowse" type="button">Or browse the cards still needed</button></p>
+</dialog>
+<datalist id="verList"></datalist>
+<dialog id="tcdb" aria-labelledby="tcdbTitle">
+  <button class="d-close" id="tcdbClose" type="button" aria-label="Close">×</button>
+  <h2 id="tcdbTitle">Send to TCDB</h2>
+  <div id="tcdbBody"></div>
 </dialog>
 <dialog id="shelf" aria-labelledby="shelfTitle">
   <button class="d-close" id="shelfClose" type="button" aria-label="Close">×</button>
@@ -817,14 +849,50 @@ const HOSTED=!!(window.claude&&typeof window.claude.use==="function");   // insi
 /* stand-alone website with a shared online record (see cloud-config.js): everyone reads it, only the owner writes */
 const CLOUD=(!HOSTED&&window.HERITAGE_SITE)?window.HERITAGE_SITE:null;   // the hosted website: saved on the server, only the owner can change it
 let canEdit=!CLOUD, fbUser=null;
-let owned=new Set(), photos={}, rot={}, price={}, qty={}, fav={}, vx={};   // qty: copies owned (2+), fav: favourites, vx: vault showcase items   // price: the owner's own buy prices, which win over the set's estimates
+let owned=new Set(), photos={}, rot={}, price={}, qty={}, fav={}, vx={}, bv={}, ex={};   // fav: favourites, vx: vault showcase items, price: the owner's own buy prices, which win over the set's estimates
+/* versions: bv[n] is the version in the pocket when it differs from the checklist ("" = base);
+   ex[n] = {version: copies}, every copy kept outside the binder. qty (copies 2+) is the old way and is folded into ex. */
 function loadState(){
-  owned=new Set(BASELINE); photos={}; rot={}; price={}; qty={}; fav={}; vx={};
-  try{const c=JSON.parse(localStorage.getItem(lsKey(SET.year))||"null");if(c&&Array.isArray(c.owned)){owned=new Set(c.owned);photos=c.photos||{};rot=c.rot||{};price=c.price||{};qty=c.qty||{};fav=c.fav||{};vx=c.vx||{}}}catch(e){}
+  owned=new Set(BASELINE); photos={}; rot={}; price={}; qty={}; fav={}; vx={}; bv={}; ex={};
+  try{const c=JSON.parse(localStorage.getItem(lsKey(SET.year))||"null");if(c&&Array.isArray(c.owned)){owned=new Set(c.owned);photos=c.photos||{};rot=c.rot||{};price=c.price||{};qty=c.qty||{};fav=c.fav||{};vx=c.vx||{};bv=c.bv||{};ex=c.ex||{}}}catch(e){}
+  foldQty();
 }
-function saveLocal(){try{localStorage.setItem(lsKey(SET.year),JSON.stringify({owned:[...owned],photos,rot,price,qty,fav,vx}))}catch(e){}}
+function saveLocal(){try{localStorage.setItem(lsKey(SET.year),JSON.stringify({owned:[...owned],photos,rot,price,fav,vx,bv,ex}))}catch(e){}}
 const sortedJSON=o=>JSON.stringify(Object.keys(o).sort().map(k=>[k,o[k]]));
-function stateKey(){return [...owned].sort((a,b)=>a-b).join(",")+"|"+[photos,rot,price,qty,fav,vx].map(sortedJSON).join("")}
+function stateKey(){return [...owned].sort((a,b)=>a-b).join(",")+"|"+[photos,rot,price,fav,vx,bv,ex].map(sortedJSON).join("")}
+/* --- versions: base or a parallel --- */
+const COMMON_PARALLELS=["Chrome","Chrome Refractor","Chrome Black Refractor","Chrome Purple Refractor","Black Border","Flip Stock","Mini","Image Variation","Action Variation","Color Swap Variation","Error Variation"];
+const normVer=v=>{v=String(v||"").replace(/\s+/g," ").trim().replace(/\s+parallel$/i,"");if(/^(base|regular)$/i.test(v))return "";const k=knownVersions().find(x=>x.toLowerCase()===v.toLowerCase());return (k??v).slice(0,40)};
+const verLabel=v=>v||"Base";
+function knownVersions(){
+  const set=new Set(COMMON_PARALLELS);
+  for(const c of cards)if(c.par)set.add(c.par);
+  for(const k in bv)if(bv[k])set.add(bv[k]);
+  for(const k in ex)for(const v in ex[k])if(v)set.add(v);
+  return [...set].sort((a,b)=>a.localeCompare(b));
+}
+function versionOptions(){return `<option value="Base"></option>`+knownVersions().map(v=>`<option value="${esc(v)}"></option>`).join("")}
+const slotVer=n=>typeof bv[n]==="string"?bv[n]:((byN.get(n)||{}).par||"");
+/* every copy of card n, one row per version: total copies and whether one of them is in the pocket */
+function copiesOf(n){
+  const m={}, inB=owned.has(n)?slotVer(n):null;
+  if(inB!==null)m[inB]=1;
+  for(const v in ex[n]||{})m[v]=(m[v]||0)+ex[n][v];
+  return Object.keys(m).sort((a,b)=>(b===inB)-(a===inB)||a.localeCompare(b)).map(v=>({v,total:m[v],inBinder:v===inB}));
+}
+const dupesOf=n=>copiesOf(n).reduce((a,c)=>a+c.total-1,0);                 // same card, same version, beyond the first
+const parsOf=n=>copiesOf(n).filter(c=>!c.inBinder);                         // versions kept outside the binder (one each)
+function foldQty(){
+  const moved={};
+  for(const k in qty){const q=qty[k];if(!(Number.isInteger(q)&&q>=2))continue;if(!ex[k]||!Object.keys(ex[k]).length){ex[k]={[slotVer(+k)]:q-1};moved[k]=ex[k]}}
+  const old=Object.keys(qty); qty={};
+  return old.length?{ex:moved,qty:Object.fromEntries(old.map(k=>[k,null]))}:null;
+}
+function addExtra(n,v,d){
+  const m=Object.assign({},ex[n]||{}); m[v]=(m[v]||0)+d; if(m[v]<=0)delete m[v];
+  if(Object.keys(m).length)ex[n]=m; else delete ex[n];
+  return ex[n]||null;
+}
 
 let cur=0, busy=false, wantQ="", wantF="all", wantScroll=0;
 const mq=window.matchMedia("(orientation:portrait) and (max-width:760px), (max-aspect-ratio:1/1), (orientation:landscape) and (max-height:560px)");
@@ -848,7 +916,7 @@ function mono(c){
   return (w[0][0]+(w.length>1?w[w.length-1][0]:"")).toUpperCase();
 }
 const isLand=c=>typeof rot[c.n]==="boolean"?rot[c.n]:(c.team.startsWith("Multiple")||LANDSET.has(c.n));
-function tagsOf(c){return [c.sp?"SP":"",c.rc?"RC":"",c.par].filter(Boolean)}
+function tagsOf(c){return [c.sp?"SP":"",c.rc?"RC":"",owned.has(c.n)?slotVer(c.n):c.par].filter(Boolean)}
 /* buy prices: the owner's own price, else the set's figure (a recent sale or an estimate) */
 function priceOf(n){if(typeof price[n]==="number")return price[n];const p=SET.prices&&SET.prices[n];return typeof p==="number"?p:null}
 function priceKind(n){return typeof price[n]==="number"?(canEdit?"your price":"owner's price"):(SET.priceReal||[]).includes(n)?"recent sale":SET.prices&&SET.prices[n]!=null?"estimate":""}
@@ -857,7 +925,7 @@ function priceTotals(){let need=0,have=0,any=false;for(const c of cards){const p
 
 /* ===== drawing ===== */
 function cardHTML(c){
-  const col=COL[c.team]||["#3B3F46","#E2B33C"], ph=photos[c.n], fr=FRAME[c.par.toLowerCase()];
+  const col=COL[c.team]||["#3B3F46","#E2B33C"], ph=photos[c.n], fr=FRAME[(owned.has(c.n)?slotVer(c.n):c.par).toLowerCase()];
   const style=`--t1:${col[0]};--t2:${col[1]};${fr?`--frame:${fr};`:""}`;
   const tags=tagsOf(c).join(" · ");
   const label=`Card ${c.n}, ${c.name}${tags?", "+tags:""}`;
@@ -1010,7 +1078,7 @@ function setOwned(n,on,quiet){
   if(on===owned.has(n))return;
   on?owned.add(n):owned.delete(n);
   const patch={owned:{[n]:on}};
-  if(!on&&qty[n]){delete qty[n];patch.qty={[n]:null}}
+  if(on&&typeof bv[n]==="string"){delete bv[n];patch.bv={[n]:null}}
   persist(patch);
   if(!busy)render();
   const c=byN.get(n);
@@ -1041,11 +1109,36 @@ function openCard(n,side){
     if(canEdit)b+=`<button type="button" class="btn" data-act="fav">${fav[n]?"★ Favorite":"☆ Add to favorites"}</button>`;
     b+=`${bk?"":`<button type="button" class="btn" data-act="turn">${isLand(c)?"Turn upright":"Turn sideways"}</button>`}<button type="button" class="btn" data-act="goto">Go to sheet ${pg}</button><button type="button" class="btn danger" data-act="remove">Take out of binder</button>`;
   }else b+=`<button type="button" class="btn gold" data-act="add">Add to binder</button><button type="button" class="btn" data-act="goto">Go to sheet ${pg}</button>`;
-  $("dInfo").innerHTML=`<h2 id="dTitle">#${c.n} ${esc(c.name)}</h2><p>${esc(teamLabel(c.team))}</p><p>${[c.sp?"Short print":"Base",c.rc?"Rookie card":"",c.par?c.par+" parallel":""].filter(Boolean).map(esc).join(" · ")}</p><p>${have?"In the binder":"Not in the binder yet"} · sheet ${pg}, pocket ${pk}${bk?(SHOTB.has(n)?" · back":" · back (stand-in, no photo yet)"):""}</p>${(p=>p==null&&!canEdit?"":`<div class="d-price"><span>Buy price <b>${p==null?"not set":money(p)}</b>${p!=null?` <i>${priceKind(n)}</i>`:""}</span>${canEdit?`<form class="d-price-form" data-pricefor="${n}"><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="Your price" aria-label="Set your buy price for card ${n}" value="${typeof price[n]==="number"?price[n]:""}"><button class="btn" type="submit">Save</button>${typeof price[n]==="number"?'<button class="btn" type="button" data-act="noprice">Use estimate</button>':""}</form>`:""}</div>`)(priceOf(n))}${have?(q=>`<div class="d-qty"><span>Copies</span>${canEdit?`<button type="button" class="btn" data-act="qminus"${q<=1?" disabled":""} aria-label="One fewer copy">−</button><b>${q}</b><button type="button" class="btn" data-act="qplus" aria-label="One more copy">+</button>`:`<b>${q}</b>`}${q>1?`<i>${q-1} extra${q>2?"s":""} for trading</i>`:""}${!canEdit&&fav[n]?"<i>★ Favorite</i>":""}</div>`)(qty[n]||1):""}<div class="d-btns">${b}</div>${have&&!assets&&!SHOT.has(n)?'<p class="d-note">Photo uploads are available when you open this page signed in as its owner.</p>':""}<p class="d-note" id="dMsg" role="status"></p>`;
+  $("dInfo").innerHTML=`<h2 id="dTitle">#${c.n} ${esc(c.name)}</h2><p>${esc(teamLabel(c.team))}</p><p>${[c.sp?"Short print":"Base",c.rc?"Rookie card":"",(v=>v?v+" parallel":"")(have?slotVer(n):c.par)].filter(Boolean).map(esc).join(" · ")}</p><p>${have?"In the binder":"Not in the binder yet"} · sheet ${pg}, pocket ${pk}${bk?(SHOTB.has(n)?" · back":" · back (stand-in, no photo yet)"):""}</p>${(p=>p==null&&!canEdit?"":`<div class="d-price"><span>Buy price <b>${p==null?"not set":money(p)}</b>${p!=null?` <i>${priceKind(n)}</i>`:""}</span>${canEdit?`<form class="d-price-form" data-pricefor="${n}"><input type="number" min="0" step="0.01" inputmode="decimal" placeholder="Your price" aria-label="Set your buy price for card ${n}" value="${typeof price[n]==="number"?price[n]:""}"><button class="btn" type="submit">Save</button>${typeof price[n]==="number"?'<button class="btn" type="button" data-act="noprice">Use estimate</button>':""}</form>`:""}</div>`)(priceOf(n))}${versionsHTML(n)}${!canEdit&&have&&fav[n]?'<p class="d-note">★ Favorite</p>':""}<div class="d-btns">${b}</div>${have&&!assets&&!SHOT.has(n)?'<p class="d-note">Photo uploads are available when you open this page signed in as its owner.</p>':""}<p class="d-note" id="dMsg" role="status"></p>`;
+  if(canEdit)$("verList").innerHTML=versionOptions();
   const d=$("dlg"); if(!d.open)d.showModal();
+}
+/* copies of one card: what is in the pocket, plus duplicates and parallels kept outside the binder */
+function versionsHTML(n){
+  const have=owned.has(n), rows=copiesOf(n);
+  if(!canEdit&&!rows.length)return "";
+  const row=r=>{
+    const d=r.total-1, notes=[r.inBinder?"1 in the binder":r.v?"1 in Parallels":"1 outside the binder",d>0?`${d} in Duplicates`:""].filter(Boolean).join(" · ");
+    const out=r.total-(r.inBinder?1:0), vv=esc(r.v);
+    return `<li><span class="vn"><b>${esc(verLabel(r.v))}</b> ×${r.total}</span><i>${notes}</i>${canEdit?`<span class="vb"><button type="button" class="btn" data-act="exminus" data-v="${vv}"${out<1?" disabled":""} aria-label="One fewer ${vv||"base"} copy outside the binder">−</button><button type="button" class="btn" data-act="explus" data-v="${vv}" aria-label="One more ${vv||"base"} copy">+</button>${!r.inBinder?`<button type="button" class="btn" data-act="swapin" data-v="${vv}">Put in binder</button>`:""}</span>`:""}</li>`;
+  };
+  return `<div class="d-vers"><h3>Your copies</h3>${rows.length?`<ul>${rows.map(row).join("")}</ul>`:'<p class="d-note">None yet.</p>'}
+  ${canEdit?`<form class="v-add" data-exfor="${n}"><input type="text" list="verList" placeholder="Base, or a parallel like Chrome" aria-label="Version of the copy to add" autocomplete="off"><button class="btn" type="submit">Add a copy</button></form>
+  ${have?`<form class="v-add" data-bvfor="${n}"><label>In the pocket <input type="text" list="verList" value="${esc(verLabel(slotVer(n)))}" aria-label="Version in the binder pocket" autocomplete="off"></label><button class="btn" type="submit">Save</button></form>`:""}`:""}</div>`;
 }
 $("dClose").onclick=()=>$("dlg").close();
 $("dlg").addEventListener("submit",e=>{
+  const fx=e.target.closest("[data-exfor],[data-bvfor]");
+  if(fx){
+    e.preventDefault(); if(!canEdit)return;
+    const n=+(fx.dataset.exfor||fx.dataset.bvfor), v=normVer(fx.querySelector("input").value), c=byN.get(n);
+    if(fx.dataset.bvfor){bv[n]=v; const same=v===(c.par||""); if(same)delete bv[n]; persist({bv:{[n]:same?null:v}}); if(!busy)render(); openCard(n,dlgSide); $("dMsg").textContent=`The pocket holds the ${verLabel(v)}${v?" parallel":""}.`; return}
+    const was=copiesOf(n).find(r=>r.v===v);
+    if(!owned.has(n)&&v===(c.par||"")){setOwned(n,true,true);openCard(n);$("dMsg").textContent="Added to the binder.";return}
+    persist({ex:{[n]:addExtra(n,v,1)}}); if(!busy)render(); openCard(n,dlgSide);
+    $("dMsg").textContent=was?`Added to Duplicates (${verLabel(v)}).`:`Added to Parallels (${verLabel(v)}).`;
+    return;
+  }
   const f=e.target.closest("[data-pricefor]"); if(!f)return;
   e.preventDefault(); if(!canEdit)return;
   const n=+f.dataset.pricefor, v=parseFloat(f.querySelector("input").value);
@@ -1062,7 +1155,14 @@ $("dlg").addEventListener("click",e=>{
   else if(act==="remove"){$("dlg").close();setOwned(n,false)}
   else if(act==="goto"){$("dlg").close();goBinder(pageOf(n)+(dlgSide==="b"?1:0))}
   else if(act==="fav"&&canEdit){if(fav[n]){delete fav[n];persist({fav:{[n]:null}})}else{fav[n]=true;persist({fav:{[n]:true}})}render();openCard(n,dlgSide)}
-  else if((act==="qplus"||act==="qminus")&&canEdit){const q=Math.max(1,Math.min(999,(qty[n]||1)+(act==="qplus"?1:-1)));if(q>1)qty[n]=q;else delete qty[n];persist({qty:{[n]:q>1?q:null}});render();openCard(n,dlgSide)}
+  else if((act==="explus"||act==="exminus")&&canEdit){persist({ex:{[n]:addExtra(n,a.dataset.v,act==="explus"?1:-1)}});render();openCard(n,dlgSide)}
+  else if(act==="swapin"&&canEdit){
+    const v=a.dataset.v, c=byN.get(n), patch={};
+    if(owned.has(n))addExtra(n,slotVer(n),1); else{owned.add(n);patch.owned={[n]:true}}
+    patch.ex={[n]:addExtra(n,v,-1)};
+    if(v===(c.par||""))delete bv[n]; else bv[n]=v; patch.bv={[n]:bv[n]??null};
+    persist(patch); render(); openCard(n); $("dMsg").textContent=`The ${verLabel(v)} is in the binder now.`;
+  }
   else if(act==="noprice"&&canEdit){delete price[n];persist({price:{[n]:null}});if(!busy)render();openCard(n,dlgSide)}
   else if(act==="turn"&&canEdit){const v=!isLand(byN.get(n));rot[n]=v;persist({rot:{[n]:v}});if(!busy)render();openCard(n)}
   else if(act==="photo"){$("photoFile").value="";$("photoFile").click()}
@@ -1109,7 +1209,7 @@ async function shrink(file){
 }
 
 /* ===== views: binder, all cards, dashboard, vault ===== */
-const VIEWS=["binder","grid","stats","vault"];
+const VIEWS=["binder","grid","stats","extras","vault"];
 let view="binder", gF="all", gQ="", vF="all";
 try{const v=localStorage.getItem("heritage-view");if(VIEWS.includes(v))view=v}catch(e){}
 function setView(v){
@@ -1124,24 +1224,24 @@ function setView(v){
 function goBinder(page){if(view!=="binder")setView("binder");go(page)}
 $("views").addEventListener("click",e=>{const b=e.target.closest("[data-view]");if(b)setView(b.dataset.view)});
 
-const extra=n=>Math.max(0,(qty[n]||1)-1);
+const extra=dupesOf;
 function renderPanel(){
   const p=$("panel"), st=p.scrollTop;
-  p.innerHTML=view==="grid"?gridViewHTML():view==="stats"?statsHTML():vaultHTML();
+  p.innerHTML=view==="grid"?gridViewHTML():view==="stats"?statsHTML():view==="extras"?extrasHTML():vaultHTML();
   p.scrollTop=st;
 }
 function tileHTML(c){
-  const have=owned.has(c.n), x=have?extra(c.n):0;
-  return `<div class="tile">${pocketHTML(c,false)}${x?`<span class="badge" title="${x} extra">×${x+1}</span>`:""}${have&&fav[c.n]?'<span class="star" aria-label="Favorite">★</span>':""}</div>`;
+  const have=owned.has(c.n), x=extra(c.n), pp=parsOf(c.n).length;
+  return `<div class="tile">${pocketHTML(c,false)}${x?`<span class="badge" title="${x} in Duplicates">+${x}</span>`:""}${pp?`<span class="pbadge" title="${parsOf(c.n).map(r=>verLabel(r.v)).join(", ")} in Parallels">P${pp>1?pp:""}</span>`:""}${have&&fav[c.n]?'<span class="star" aria-label="Favorite">★</span>':""}</div>`;
 }
 
 /* --- all cards --- */
-const G_FILTERS=[["all","All"],["have","In binder"],["need","Missing"],["sp","SP"],["rc","RC"],["dupes","Extras"],["fav","Favorites"]];
+const G_FILTERS=[["all","All"],["have","In binder"],["need","Missing"],["sp","SP"],["rc","RC"],["dupes","Duplicates"],["pars","Parallels"],["fav","Favorites"]];
 function gridRows(){
   const q=gQ.trim().toLowerCase();
   return cards.filter(c=>{
     const h=owned.has(c.n);
-    if(gF==="have"&&!h||gF==="need"&&h||gF==="sp"&&!c.sp||gF==="rc"&&!c.rc||gF==="dupes"&&!(h&&extra(c.n))||gF==="fav"&&!(h&&fav[c.n]))return false;
+    if(gF==="have"&&!h||gF==="need"&&h||gF==="sp"&&!c.sp||gF==="rc"&&!c.rc||gF==="dupes"&&!extra(c.n)||gF==="pars"&&!parsOf(c.n).length||gF==="fav"&&!(h&&fav[c.n]))return false;
     return !q||(c.n+" "+c.name+" "+c.team).toLowerCase().includes(q);
   });
 }
@@ -1253,7 +1353,7 @@ function overallHTML(){
 }
 function statsHTML(){
   const tot=cards.length, have=owned.size, need=tot-have, pct=tot?100*have/tot:0;
-  let dupes=0, dupeCards=0; for(const n of owned){const x=extra(n);if(x){dupes+=x;dupeCards++}}
+  let dupes=0, dupeCards=0; for(const c of cards){const x=extra(c.n);if(x){dupes+=x;dupeCards++}}
   const sp=cards.filter(c=>c.sp), base=cards.filter(c=>!c.sp), rc=cards.filter(c=>c.rc);
   const h=a=>a.filter(c=>owned.has(c.n)).length;
   let fullSheets=0; for(let k=0;k<SHEETS;k++){const s=cards.slice(k*9,k*9+9);if(s.every(c=>owned.has(c.n)))fullSheets++}
@@ -1265,7 +1365,7 @@ function statsHTML(){
   <div class="dash">
     ${overallHTML()}
     <section class="dcard"><h3>Completion</h3><div class="ringbox"><div class="ring" style="--p:${pct.toFixed(1)}"><b>${pct<10&&pct>0?pct.toFixed(1):Math.floor(pct)}%</b></div>
-      <div class="stats"><div class="stat"><b>${have}</b><span>owned</span></div><div class="stat"><b>${need}</b><span>missing</span></div><div class="stat"><b>${dupes}</b><span title="${dupeCards} card${dupeCards===1?"":"s"} with more than one copy">extra cop${dupes===1?"y":"ies"}</span></div><div class="stat"><b>${fullSheets}/${SHEETS}</b><span>sheets full</span></div></div></div></section>
+      <div class="stats"><div class="stat"><b>${have}</b><span>owned</span></div><div class="stat"><b>${need}</b><span>missing</span></div><div class="stat"><b>${dupes}</b><span title="${dupeCards} card${dupeCards===1?"":"s"} with duplicates">in Duplicates</span></div><div class="stat"><b>${fullSheets}/${SHEETS}</b><span>sheets full</span></div></div></div></section>
     <section class="dcard"><h3>Milestones</h3><div class="miles">${M.map(x=>`<div class="mile${have>=x.at?" on":""}"><b>${x.m}%</b><span>${have>=x.at?"Reached":x.at+" cards"}</span></div>`).join("")}</div>
       <p class="d-next">${next?`<b>${next.at-have}</b> more card${next.at-have===1?"":"s"} to reach ${next.m}%.`:"Set complete. Every pocket is filled."}</p></section>
     <section class="dcard bars"><h3>Breakdown</h3>${bar("Base",base)}${bar("Short prints",sp)}${bar("Rookies",rc)}<div class="row"><span>Your photos</span><div class="tb"><i style="width:${have?100*shots/have:0}%"></i></div><span>${shots}/${have}</span></div>
@@ -1275,6 +1375,97 @@ function statsHTML(){
     ${(v=>v?`<section class="dcard sv"><h3>Set value</h3><div class="stats"><div class="stat"><b>${money(v.lo)}–${money(v.hi)}</b><span>complete set</span></div><div class="stat"><b>${usd(mid(v)*have/tot)}</b><span>your ${Math.floor(pct)}% share, about</span></div></div><p class="d-note">${esc(v.note)} · ${BASIS[v.basis]}.</p></section>`:"")(SETVAL[SET.year])}
   </div>`;
 }
+
+/* --- extras: the Duplicates and Parallels folders --- */
+function extraRows(){
+  const dup=[], par=[];
+  for(const c of cards)for(const r of copiesOf(c.n)){
+    if(r.total>1)dup.push({c,v:r.v,q:r.total-1});
+    if(!r.inBinder)par.push({c,v:r.v,q:1});
+  }
+  return {dup,par};
+}
+function extrasHTML(){
+  const {dup,par}=extraRows(), dq=dup.reduce((a,r)=>a+r.q,0);
+  const li=r=>`<li><button type="button" data-card="${r.c.n}"><span class="n">#${r.c.n}</span><b>${esc(r.c.name)}</b><span class="v">${esc(verLabel(r.v))}${r.q>1?" ×"+r.q:""}</span></button></li>`;
+  const sec=(title,count,body,empty)=>`<h3 class="pv-sec">${title}<small>${count}</small></h3>${body||`<p class="pv-empty">${empty}</p>`}`;
+  return `<div class="pv-head"><div><h2>${SET.year} extras</h2><p>Duplicates are spare copies of a card and version you already have. Parallels are other versions, kept apart so they never count as duplicates.</p></div>
+    <div class="acts"><button type="button" class="btn gold" data-tc="year">Send to TCDB</button>${dup.length?'<button type="button" class="btn" data-tc="copydup">Copy duplicates</button>':""}<button type="button" class="btn" data-tc="csv">CSV, this binder</button><button type="button" class="btn" data-tc="all">CSV, every binder</button></div></div>
+    ${sec("Duplicates",`${dq} card${dq===1?"":"s"}`,dup.length?`<ul class="ex-list">${dup.map(li).join("")}</ul>`:"",canEdit?"No duplicates yet. Add a card you already have and it lands here.":"No duplicates.")}
+    ${sec("Parallels",`${par.length} card${par.length===1?"":"s"}`,par.length?`<ul class="ex-list">${par.map(li).join("")}</ul>`:"",canEdit?"No parallels yet. Pick a version like Chrome when you add cards.":"No parallels.")}`;
+}
+
+/* --- TCDB (tcdb.com): it has no API and no file import, so this lists exactly what to tick there, set by set --- */
+function tcdbSetName(year,n,size,v){return `${year} Topps Heritage${size>=720&&n>500?" High Number":""}${v?" - "+v:""}`}
+/* st: {owned:Set, bv, ex, qty} for one binder; returns one group per TCDB set (base, high numbers, each parallel) */
+function tcdbGroups(def,st){
+  const groups=new Map(), size=def.cards.length;
+  for(const r of def.cards){
+    const n=r[0], inB=st.owned.has(n)?(typeof st.bv[n]==="string"?st.bv[n]:(r[5]||"")):null, m={};
+    if(inB!==null)m[inB]=1;
+    let e=st.ex[n]; if((!e||!Object.keys(e).length)&&st.qty&&st.qty[n]>=2&&inB!==null)e={[inB]:st.qty[n]-1};
+    for(const v in e||{})m[v]=(m[v]||0)+e[v];
+    for(const v in m){
+      const set=tcdbSetName(def.year,n,size,v);
+      let g=groups.get(set); if(!g)groups.set(set,g={set,year:def.year,v,have:[],trade:[]});
+      g.have.push({n,name:r[1],team:def.teams[r[2]],q:m[v],inBinder:v===inB});
+      if(m[v]>1)g.trade.push({n,q:m[v]-1});
+    }
+  }
+  return [...groups.values()].sort((a,b)=>(a.v?1:0)-(b.v?1:0)||a.set.localeCompare(b.set));
+}
+const curState=()=>({owned,bv,ex,qty:{}});
+async function yearState(y){
+  if(SET&&SET.year===y)return {def:SET,st:curState()};
+  if(!window.HERITAGE_SETS[y])await loadScript(READY[y]);
+  const def=window.HERITAGE_SETS[y]; let d=null;
+  if(CLOUD){const r=await api("collection?key="+encodeURIComponent(def.doc));if(!r.ok)throw new Error("read");d=(await r.json()).data}
+  else{try{const c=JSON.parse(localStorage.getItem(lsKey(y))||"null");if(c&&Array.isArray(c.owned))d={owned:Object.fromEntries(c.owned.map(n=>[n,true])),bv:c.bv,ex:c.ex,qty:c.qty}}catch(e){}}
+  const o=d?new Set(Object.keys(d.owned||{}).filter(k=>d.owned[k]===true).map(Number)):new Set(def.cards.filter(r=>r[6]).map(r=>r[0]));
+  return {def,st:{owned:o,bv:(d&&d.bv)||{},ex:(d&&d.ex)||{},qty:(d&&d.qty)||{}}};
+}
+const csvCell=v=>/[",\n]/.test(String(v))?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+function tcdbCSV(groups){
+  const rows=[["TCDB set","Card #","Player","Team","Version","Copies","In binder","For trade (duplicates)"]];
+  for(const g of groups)for(const h of g.have)rows.push([g.set,h.n,h.name,teamLabel(h.team),verLabel(g.v),h.q,h.inBinder?"Yes":"No",h.q-1]);
+  return rows.map(r=>r.map(csvCell).join(",")).join("\n");
+}
+function tcdbHTML(groups,year){
+  const rng=a=>ranges(a.map(x=>x.n).sort((p,q)=>p-q));
+  return `<p class="shelf-sub">TCDB has no import or API (its owner has turned down file imports), so nothing can be pushed straight in. This lists exactly what to tick there, one TCDB set at a time. Copy a list, then tick those numbers.</p>
+  <ol><li>On <a href="https://www.tcdb.com/" target="_blank" rel="noopener">tcdb.com</a>, sign in and search for the set name shown below.</li><li>Press <b>Update your collection…</b> and tick the <b>Collection</b> numbers. For runs, use <b>Add From Here…</b> then <b>To Here</b>. Where a card shows more than one copy, set that quantity.</li><li>Mark the <b>Trade list</b> numbers as For Sale / Trade. Those are your Duplicates.</li><li>Parallels are their own sets on TCDB, under the base set's <b>Inserts and Related Sets</b>. Their names there may be worded a little differently.</li></ol>
+  ${groups.length?groups.map((g,i)=>{const multi=g.have.filter(h=>h.q>1);return `<section class="tc-set"><h3>${esc(g.set)}</h3>
+    <div class="tc-row"><span><b>Collection · ${g.have.length} card${g.have.length===1?"":"s"}</b>${esc(rng(g.have))}</span><button type="button" class="chip" data-tcc="${i}:have">Copy</button></div>
+    ${multi.length?`<div class="tc-row"><span><b>Quantities</b>${multi.map(h=>`#${h.n} ×${h.q}`).join(", ")}</span></div>`:""}
+    ${g.trade.length?`<div class="tc-row"><span><b>Trade list · ${g.trade.reduce((a,t)=>a+t.q,0)} duplicate${g.trade.reduce((a,t)=>a+t.q,0)===1?"":"s"}</b>${esc(rng(g.trade))}</span><button type="button" class="chip" data-tcc="${i}:trade">Copy</button></div>`:""}</section>`}).join(""):`<p class="pv-empty">Nothing in the ${year} binder yet.</p>`}
+  <div class="acts"><button type="button" class="btn" data-tc="csv">Download CSV (${year})</button><button type="button" class="btn" data-tc="all">Download CSV, every binder</button></div>`;
+}
+let tcGroups=[];
+async function tcdbAction(kind){
+  if(kind==="year"){tcGroups=tcdbGroups(SET,curState());$("tcdbTitle").textContent=`Send ${SET.year} to TCDB`;$("tcdbBody").innerHTML=tcdbHTML(tcGroups,SET.year);$("tcdb").showModal();return}
+  if(kind==="copydup"){
+    const t=extraRows().dup.map(r=>`${SET.year} Heritage #${r.c.n} ${r.c.name}${r.v?` (${r.v})`:""}${r.q>1?` x${r.q}`:""}`).join("\n");
+    toast(await copyText(t)?"Copied your duplicates list.":"Your browser blocked copying.");return;
+  }
+  if(kind==="csv"){download(`${SET.year}-heritage-tcdb.csv`,tcdbCSV(tcdbGroups(SET,curState())),"text/csv");toast(`Downloaded the ${SET.year} TCDB list.`);return}
+  if(kind==="all"){
+    toast("Gathering every binder…");
+    const all=[]; let failed=0;
+    for(const y of YEARS){if(!READY[y])continue;try{const {def,st}=await yearState(y);if(st.owned.size||Object.keys(st.ex).length)all.push(...tcdbGroups(def,st))}catch(e){failed++}}
+    if(!all.length){toast(failed?"The binders could not be read. Try again in a moment.":"No cards in any binder yet.");return}
+    download("heritage-tcdb-all-binders.csv",tcdbCSV(all),"text/csv");
+    toast(`Downloaded ${all.length} TCDB set${all.length===1?"":"s"}${failed?` (${failed} binder${failed===1?"":"s"} could not be read)`:""}.`);
+  }
+}
+$("tcdbClose").onclick=()=>$("tcdb").close();
+$("tcdb").addEventListener("click",async e=>{
+  if(e.target===$("tcdb")){$("tcdb").close();return}
+  const b=e.target.closest("[data-tcc],[data-tc]"); if(!b)return;
+  if(b.dataset.tc){tcdbAction(b.dataset.tc);return}
+  const [i,k]=b.dataset.tcc.split(":"), g=tcGroups[+i]; if(!g)return;
+  const t=ranges(g[k].map(x=>x.n).sort((p,q)=>p-q));
+  if(await copyText(t)){b.textContent="Copied";setTimeout(()=>{b.textContent="Copy"},1600)}else toast("Your browser blocked copying.");
+});
 
 /* --- want list: copy, CSV, print --- */
 function missingCards(){return cards.filter(c=>!owned.has(c.n))}
@@ -1376,6 +1567,7 @@ $("panel").addEventListener("click",e=>{
   if((el=e.target.closest("[data-gf]"))){gF=el.dataset.gf;render()}
   else if((el=e.target.closest("[data-vf]"))){vF=el.dataset.vf;render()}
   else if((el=e.target.closest("[data-wa]")))wantAction(el.dataset.wa);
+  else if((el=e.target.closest("[data-tc]")))tcdbAction(el.dataset.tc);
   else if((el=e.target.closest("[data-oy]"))){const y=+el.dataset.oy;if(!SET||SET.year!==y)openSet(y).then(ok=>{if(ok)setView("stats")})}
   else if((el=e.target.closest("[data-go]"))){if(el.dataset.go==="teams")goBinder(TEAM_PAGE);else{gF="need";gQ="";setView("grid")}}
   else if(e.target.closest("[data-vadd]"))openVaultAdd();
@@ -1405,7 +1597,7 @@ $("prev").onclick=()=>step(-1); $("next").onclick=()=>step(1);
 
 $("scrub").addEventListener("change",e=>go(single?SEQ[+e.target.value]:e.target.value*2));
 $("jumps").addEventListener("click",e=>{const b=e.target.closest("[data-jump]");if(b)go(+b.dataset.jump)});
-$("toAdd").onclick=()=>{if(!canEdit){goBinder(WANT_PAGE);return}$("quickOut").innerHTML="";$("quick").showModal();setTimeout(()=>$("quickNums").focus(),40)};
+$("toAdd").onclick=()=>{if(!canEdit){goBinder(WANT_PAGE);return}$("quickOut").innerHTML="";$("verList").innerHTML=versionOptions();$("quickVer").value="Base";$("quick").showModal();setTimeout(()=>$("quickNums").focus(),40)};
 $("quickClose").onclick=()=>$("quick").close();
 $("quick").addEventListener("click",e=>{if(e.target===$("quick"))$("quick").close()});
 $("quickBrowse").onclick=()=>{$("quick").close();goBinder(WANT_PAGE)};
@@ -1421,32 +1613,47 @@ function parseNums(text){
   }
   return {nums:out,bad};
 }
+$("quick").addEventListener("click",e=>{const b=e.target.closest("[data-qv]");if(b){$("quickVer").value=b.dataset.qv;$("quickNums").focus()}});
+/* new card -> binder; a copy of a version you already have -> Duplicates; any other version -> Parallels */
 $("quickForm").addEventListener("submit",e=>{
   e.preventDefault();
   const o=$("quickOut");
   if(!canEdit){o.innerHTML='<p class="bad">Sign in as the owner to add cards.</p>';return}
-  const raw=$("quickNums").value.replace(/(\d)\s*[-–]\s*(\d)/g,"$1-$2"), {nums,bad}=parseNums(raw);
+  const raw=$("quickNums").value.replace(/(\d)\s*[-–]\s*(\d)/g,"$1-$2"), {nums,bad}=parseNums(raw), v=normVer($("quickVer").value);
   if(!nums.length&&!bad.length){o.innerHTML='<p class="meh">Type at least one card number.</p>';return}
-  const added=[], had=[], missing=[], patch={};
+  const added=[], dup=[], par=[], missing=[], patch={owned:{},ex:{},bv:{}}, prevEx={};
   for(const n of nums){
-    if(!byN.has(n))missing.push(n);
-    else if(owned.has(n))had.push(n);
-    else{owned.add(n);patch[n]=true;added.push(n)}
+    const c=byN.get(n);
+    if(!c){missing.push(n);continue}
+    if(!owned.has(n)&&v===(c.par||"")){owned.add(n);patch.owned[n]=true;if(typeof bv[n]==="string"){delete bv[n];patch.bv[n]=null}added.push(n);continue}
+    if(!(n in prevEx))prevEx[n]=ex[n]?{...ex[n]}:null;
+    const had=copiesOf(n).some(r=>r.v===v);
+    patch.ex[n]=addExtra(n,v,1);
+    (had?dup:par).push(n);
   }
-  if(added.length){persist({owned:patch});if(!busy)render()}
-  const list=a=>a.map(n=>"#"+n).join(", ");
+  for(const f of ["owned","ex","bv"])if(!Object.keys(patch[f]).length)delete patch[f];
+  if(Object.keys(patch).length){persist(patch);if(!busy)render()}
+  const list=a=>a.map(n=>"#"+n).join(", "), vl=verLabel(v);
+  const li=a=>`<ul>${a.map(n=>`<li><b>#${n}</b> ${esc(byN.get(n).name)}${v?` · ${esc(vl)}`:""}</li>`).join("")}</ul>`;
   let h="";
-  if(added.length)h+=`<p class="ok">Added ${added.length} card${added.length===1?"":"s"} to the ${SET.year} binder.</p><ul>${added.map(n=>`<li><b>#${n}</b> ${esc(byN.get(n).name)} · sheet ${sheetOf(n)+1}</li>`).join("")}</ul>`;
-  if(had.length)h+=`<p class="meh">Already in the binder: ${list(had)}</p>`;
+  if(added.length)h+=`<p class="ok">Added ${added.length} card${added.length===1?"":"s"} to the ${SET.year} binder.</p>${li(added)}`;
+  if(dup.length)h+=`<p class="ok">Sent ${dup.length} to Duplicates (you already have ${dup.length===1?"this one":"these"}${v?" in "+esc(vl):""}).</p>${li(dup)}`;
+  if(par.length)h+=`<p class="ok">Added ${par.length} to Parallels as ${esc(vl)}. ${par.length===1?"It doesn't":"They don't"} count as duplicates of the base card.</p>${li(par)}`;
   if(missing.length)h+=`<p class="bad">Not in the ${SET.year} set: ${list(missing)}</p>`;
   if(bad.length)h+=`<p class="bad">Couldn't read: ${bad.map(esc).join(", ")}</p>`;
   o.innerHTML=h;
-  if(added.length){
+  const moved=added.length+dup.length+par.length;
+  if(moved){
     $("quickNums").value="";
-    const undo=()=>{const p={};for(const n of added){owned.delete(n);p[n]=false}persist({owned:p});if(!busy)render();$("quickOut").innerHTML='<p class="meh">Undone. Those cards are out of the binder again.</p>'};
+    const undo=()=>{
+      const p={owned:{},ex:{}};
+      for(const n of added){owned.delete(n);p.owned[n]=false}
+      for(const n in prevEx){if(prevEx[n])ex[n]=prevEx[n];else delete ex[n];p.ex[n]=prevEx[n]}
+      persist(p);if(!busy)render();$("quickOut").innerHTML='<p class="meh">Undone. Those cards are back the way they were.</p>';
+    };
     o.insertAdjacentHTML("beforeend",'<p><button class="linkish" type="button" id="quickUndo">Undo</button></p>');
     $("quickUndo").onclick=undo;
-    toast(`Added ${added.length} card${added.length===1?"":"s"}.`,[["Undo",undo]]);
+    toast([added.length?`${added.length} to the binder`:"",dup.length?`${dup.length} to Duplicates`:"",par.length?`${par.length} to Parallels`:""].filter(Boolean).join(", ")+".",[["Undo",undo]]);
   }
 });
 document.addEventListener("keydown",e=>{
@@ -1465,7 +1672,7 @@ mq.addEventListener("change",()=>{const was=single;single=mq.matches;busy=false;
 /* ===== saving (kept with the page, one saved record per binder, so it follows you across devices) ===== */
 let db=null, assets=null, R=null, readOnly=false, chain=Promise.resolve(), pending=0, unsub=null, dbWait=null;
 function setSync(text,err){const s=$("sync");s.textContent=text;s.classList.toggle("err",!!err)}
-function fullDoc(){const o={};for(const n of owned)o[n]=true;return {owned:o,photos:{...photos},rot:{...rot},price:{...price},qty:{...qty},fav:{...fav},vx:{...vx}}}
+function fullDoc(){const o={};for(const n of owned)o[n]=true;return {owned:o,photos:{...photos},rot:{...rot},price:{...price},fav:{...fav},vx:{...vx},bv:{...bv},ex:JSON.parse(JSON.stringify(ex))}}
 function persist(patch){
   saveLocal();
   const r=R; if(!r||readOnly||!canEdit)return;
@@ -1495,7 +1702,11 @@ function applyRemote(d){
   const q={}; if(d&&d.qty)for(const k in d.qty){const v=d.qty[k];if(Number.isInteger(v)&&v>=2)q[k]=v}
   const fv={}; if(d&&d.fav)for(const k in d.fav)if(d.fav[k]===true)fv[k]=true;
   const x={}; if(d&&d.vx)for(const k in d.vx){const v=d.vx[k];if(v&&typeof v==="object"&&typeof v.p==="string")x[k]={p:v.p,t:String(v.t||""),k:String(v.k||"other")}}
-  owned=o; photos=p; rot=r; price=pr; qty=q; fav=fv; vx=x; saveLocal();
+  const b={}; if(d&&d.bv)for(const k in d.bv)if(typeof d.bv[k]==="string")b[k]=d.bv[k];
+  const e={}; if(d&&d.ex)for(const k in d.ex){const v=d.ex[k];if(v&&typeof v==="object"){const m={};for(const nm in v)if(Number.isInteger(v[nm])&&v[nm]>0)m[nm]=v[nm];if(Object.keys(m).length)e[k]=m}}
+  owned=o; photos=p; rot=r; price=pr; qty=q; fav=fv; vx=x; bv=b; ex=e;
+  const moved=foldQty(); saveLocal();
+  if(moved&&canEdit&&!readOnly)persist(moved);     // move old copy counts into the new extras record, once
   if(stateKey()!==before&&!busy)render();
 }
 function connect(){
