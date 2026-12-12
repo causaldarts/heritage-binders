@@ -10,6 +10,10 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/signin`: where friends sign in with their code.
+- `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
+- `/heritage/<year>`: share link for one binder. Link previews show that binder's progress; visitors go straight to `/heritage#y<year>`
+  (`functions/heritage/[year].js`).
+- `404.html`, `robots.txt` (keeps the private pages out of search) and `sitemap.xml`.
 
 Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `site/cards*/`.
 
@@ -25,10 +29,18 @@ Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
 - **Sign-in safety:** after 10 wrong passwords or codes from one address in 15 minutes, that address waits 15 minutes.
 
+## Recently added (`/api/recent`)
+Each time a card is added to a binder, `/api/collection` notes the year, number and time in doc `binder/added`
+(last 60; removing a card takes it off). The Heritage home shows the newest 12.
+
 ## Adding a year
 Add `site/sets/<year>.js` and its photo sheets, then add the year to `READY` in `site/heritage.html`.
 
 ## For Sale (`/shop`)
+
+Filters: sport (eBay's own Sport item specific, read in `sellerSports`, with the title as a fallback), New this week /
+Graded / Autos / Numbered / Rookies (read from the title and condition), price range, and Show more (48 at a time).
+*Recently sold* at the bottom lists the last 12 eBay sales the /consign sync has recorded (title, price, date).
 
 Public page for Instagram followers: everything live in the eBay account, as a cream-and-navy grid with
 search, Auctions / Buy It Now and sort. Each card opens the eBay listing. Linked first on the homepage.

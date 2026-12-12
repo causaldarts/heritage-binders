@@ -86,6 +86,19 @@ body.viewer .w-add,body.viewer .s-add,body.viewer [data-act="add"],body.viewer [
 .btn.danger{border-color:rgba(224,112,95,.6);color:#f3b1a6}
 .btn[disabled]{opacity:.5;cursor:default}
 .top-actions .btn{white-space:nowrap}
+.share-btn{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
+@media (max-width:640px){.share-btn{display:none}}
+.home-recent{margin-bottom:26px}
+.rlist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:0 18px}
+.rlist li{border-top:1px dashed var(--line)}
+.rlist button{all:unset;cursor:pointer;display:grid;grid-template-columns:56px 1fr auto;gap:8px;align-items:center;padding:7px 0;width:100%}
+.rlist button:focus-visible{outline:3px solid var(--mustard)}
+.rlist .yr{font:700 1rem var(--display);color:var(--red)}
+.rlist .who b{display:block;font-weight:600;font-size:.95rem;line-height:1.2}
+.rlist .who span{font-size:.8rem;color:var(--muted)}
+.rlist .when{font-size:.8rem;color:var(--muted);white-space:nowrap}
+.home-trade{margin:12px 0 0;font-size:.92rem;color:var(--muted)}
+.home-trade a{color:var(--navy);font-weight:600}
 @media (max-width:480px){body:not(.viewer) .top-actions .sync:empty,.top-actions .sync{display:none}.top-actions{flex-wrap:nowrap}}
 .sync{font:500 .8rem var(--cond);letter-spacing:.05em;color:var(--muted);white-space:nowrap}
 .sync.err{color:var(--bad)}
@@ -596,7 +609,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
     <header class="home-hero">
       <a href="/" title="Gavel &amp; Glove home"><img class="home-logo" src="/brand/logo-plate.svg" width="275" height="308" alt="Gavel &amp; Glove home"></a>
       <p class="home-kick">Topps Heritage · 2001 to 2026</p>
-      <h1 id="homeTitle">Nolan's Heritage Collection</h1>
+      <h1 id="homeTitle">The Heritage Binders</h1>
       <p class="home-sub">Every Topps Heritage set, one binder per year. Pick a binder to open it.</p>
       <div class="home-cta" id="homeCta"></div>
     </header>
@@ -605,6 +618,8 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
       <section class="dcard home-next" aria-labelledby="hnT"><h3 id="hnT">Closest to finished</h3><div id="homeNext"></div></section>
       <section class="dcard home-val" aria-labelledby="hvT"><h3 id="hvT">Most valuable sets</h3><div id="homeVal"></div></section>
     </div>
+    <section class="dcard home-recent" id="homeRecent" hidden aria-labelledby="hrT"><h3 id="hrT">Recently added</h3><div id="homeRecentList"></div>
+      <p class="home-trade">Have cards I need? <a href="/wants">See the want list</a> and message me on <a href="https://ig.me/m/gavel_and_glove" rel="noopener">Instagram</a> to trade.</p></section>
     <section aria-labelledby="hbT"><h2 class="home-h2" id="hbT">The binders</h2><div class="home-grid" id="homeGrid"></div></section>
     <p class="home-brand"><a class="home-brand-link" href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span></a><span class="home-brand-sub">Sports cards &amp; collectibles</span></p>
     <p class="d-note home-foot">Set values are what a complete set sells for on eBay (checked November 2026). Your share is that value times the part of the set you own. Years marked "estimate" had few full-set sales.</p>
@@ -624,6 +639,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
     <span class="sync" id="sync"></span>
     <button class="btn" id="signBtn" type="button" hidden>Sign in</button>
     <button class="btn" id="bulkBtn" type="button" hidden>Add photos</button>
+    <button class="btn ghost share-btn" id="shareBtn" type="button" title="Copy a link to this binder">Share</button>
     <button class="btn gold" id="toAdd" type="button">Add cards</button>
   </div>
 </header>
@@ -715,32 +731,32 @@ const SIZES={"2026": [400, 352], "2025": [725, 143], "2024": [725, 0], "2001": [
 /* What a complete set (everything this binder holds, short prints included) sells for, from eBay sales checked Nov 2026.
    basis: "sold" = recent completed sales, "listed" = asking prices only, "estimate" = few or no comps found. */
 const SETVAL={
- 2026:{lo:300,hi:400,basis:"sold",note:"#1-400 with all short prints"},
- 2025:{lo:375,hi:525,basis:"sold",note:"#1-500 sells for about $325-425; High Number #501-725 about $50-100"},
- 2024:{lo:310,hi:390,basis:"sold",note:"#1-500 sells for about $275-330; High Number #501-725 about $35-60"},
- 2023:{lo:200,hi:275,basis:"sold",note:"#1-725 with short prints"},
- 2022:{lo:250,hi:300,basis:"sold",note:"#1-725 with short prints"},
- 2021:{lo:200,hi:275,basis:"estimate",note:"High Number set sells for about $30; few full-set sales found"},
- 2020:{lo:175,hi:275,basis:"estimate",note:"High Number set sells for about $30; few full-set sales found"},
- 2019:{lo:275,hi:375,basis:"estimate",note:"High Number set with short prints sold for $85"},
- 2018:{lo:400,hi:600,basis:"listed",note:"Ohtani rookie year; High Number sets are listed at $250+"},
- 2017:{lo:250,hi:400,basis:"estimate",note:"Judge rookie year; few full-set sales found"},
- 2016:{lo:250,hi:400,basis:"estimate",note:"Few full-set sales found"},
- 2015:{lo:250,hi:400,basis:"estimate",note:"Kris Bryant short print in High Number; few full-set sales found"},
- 2014:{lo:400,hi:600,basis:"listed",note:"#1-500 listed at $320-400; High Number factory set with autograph adds more"},
- 2013:{lo:425,hi:550,basis:"listed",note:"#1-500 listed at about $275-300; High Number was an online-only factory set"},
- 2012:{lo:500,hi:700,basis:"sold",note:"#1-500 sold for $264; the High Numbers include the Bryce Harper rookie"},
- 2011:{lo:200,hi:300,basis:"listed",note:"#1-500 with short prints"},
- 2010:{lo:200,hi:350,basis:"estimate",note:"Few full-set sales found"},
- 2009:{lo:800,hi:1100,basis:"sold",note:"#1-500 sold for $890; #426-720 sold for $925 (McCutchen rookie)"},
- 2008:{lo:400,hi:700,basis:"estimate",note:"Kershaw rookie in High Number; few full-set sales found"},
- 2007:{lo:250,hi:450,basis:"listed",note:"Listed at $480 with 33 variations"},
- 2006:{lo:200,hi:350,basis:"estimate",note:"Few full-set sales found"},
- 2005:{lo:250,hi:400,basis:"estimate",note:"Few full-set sales found"},
- 2004:{lo:250,hi:400,basis:"estimate",note:"Few full-set sales found"},
- 2003:{lo:250,hi:375,basis:"listed",note:"Set with most inserts listed at $360"},
- 2002:{lo:150,hi:350,basis:"listed",note:"One sold for $125; dealers ask up to $395"},
- 2001:{lo:250,hi:400,basis:"estimate",note:"Few full-set sales found"}
+ 2026:{lo:300,hi:400,basis:"sold",note:"Base set #1-400, short prints included"},
+ 2025:{lo:375,hi:525,basis:"sold",note:"Base #1-500 plus the High Number cards #501-725"},
+ 2024:{lo:310,hi:390,basis:"sold",note:"Base #1-500 plus the High Number cards #501-725"},
+ 2023:{lo:200,hi:275,basis:"sold",note:"All 725 cards, short prints included"},
+ 2022:{lo:250,hi:300,basis:"sold",note:"All 725 cards, short prints included"},
+ 2021:{lo:200,hi:275,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2020:{lo:175,hi:275,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2019:{lo:275,hi:375,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2018:{lo:400,hi:600,basis:"listed",note:"Shohei Ohtani rookie year"},
+ 2017:{lo:250,hi:400,basis:"estimate",note:"Aaron Judge rookie year"},
+ 2016:{lo:250,hi:400,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2015:{lo:250,hi:400,basis:"estimate",note:"Kris Bryant short print in the High Numbers"},
+ 2014:{lo:400,hi:600,basis:"listed",note:"Based on asking prices for the full set"},
+ 2013:{lo:425,hi:550,basis:"listed",note:"High Numbers came only as an online factory set"},
+ 2012:{lo:500,hi:700,basis:"sold",note:"Bryce Harper rookie in the High Numbers"},
+ 2011:{lo:200,hi:300,basis:"listed",note:"Base #1-500, short prints included"},
+ 2010:{lo:200,hi:350,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2009:{lo:800,hi:1100,basis:"sold",note:"Andrew McCutchen rookie; the priciest Heritage set"},
+ 2008:{lo:400,hi:700,basis:"estimate",note:"Clayton Kershaw rookie in the High Numbers"},
+ 2007:{lo:250,hi:450,basis:"listed",note:"Asking prices; sets with the 33 variations cost more"},
+ 2006:{lo:200,hi:350,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2005:{lo:250,hi:400,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2004:{lo:250,hi:400,basis:"estimate",note:"Rough estimate: few complete sets have sold"},
+ 2003:{lo:250,hi:375,basis:"listed",note:"Asking prices for sets with most inserts"},
+ 2002:{lo:150,hi:350,basis:"listed",note:"Thin market: one sold for $125, dealers ask up to $395"},
+ 2001:{lo:250,hi:400,basis:"estimate",note:"Rough estimate: few complete sets have sold"}
 };
 const BASIS={sold:"based on recent eBay sales",listed:"based on current asking prices",estimate:"rough estimate, few sales found"};
 const mid=v=>Math.round((v.lo+v.hi)/2), usd=v=>"$"+Math.round(v).toLocaleString();          // year -> [cards in the set, cards owned on the built-in checklist]           // year -> data file
@@ -1158,10 +1174,24 @@ async function refreshAll(){
 let atHome=false;
 function showHome(){
   atHome=true; document.body.classList.add("at-home"); $("home").hidden=false;
-  document.title="Gavel & Glove · Nolan's Heritage Collection"; drawHome(); refreshAll();
+  document.title="Heritage Binders · Gavel & Glove"; drawHome(); refreshAll();
 }
 function hideHome(){atHome=false; document.body.classList.remove("at-home"); $("home").hidden=true}
+let RECENT=null;
+async function drawRecent(){
+  try{
+    if(!RECENT){const r=await fetch("/api/recent");if(!r.ok)return;RECENT=(await r.json()).list||[]}
+    const list=RECENT.filter(e=>READY[e.y]).slice(0,12); if(!list.length)return;
+    for(const y of new Set(list.map(e=>e.y)))if(!window.HERITAGE_SETS[y])await loadScript(READY[y]).catch(()=>{});
+    const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<60?(m<2?"just now":m+" min ago"):m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)===1?"yesterday":Math.floor(m/1440)<30?Math.floor(m/1440)+" days ago":new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
+    $("homeRecentList").innerHTML=`<ul class="rlist">${list.map(e=>{
+      const S=window.HERITAGE_SETS[e.y], c=S&&S.cards.find(x=>x[0]===e.n);
+      return `<li><button type="button" data-hy="${e.y}"><span class="yr">${e.y}</span><span class="who"><b>#${e.n} ${esc(c?c[1]:"")}</b><span>${esc(c&&S.teams[c[2]]||"")}</span></span><span class="when">${ago(e.at)}</span></button></li>`}).join("")}</ul>`;
+    $("homeRecent").hidden=false;
+  }catch(e){}
+}
 function drawHome(){
+  drawRecent();
   const c=allCounts(), known=!!ALL;
   const ys=YEARS.filter(y=>SIZES[y]&&c[y]>0), have=ys.reduce((a,y)=>a+c[y],0), tot=ys.reduce((a,y)=>a+SIZES[y][0],0);
   const done=ys.filter(y=>c[y]>=SIZES[y][0]);
@@ -1196,6 +1226,12 @@ $("home").addEventListener("click",e=>{
   if(!READY[y])return; location.hash="y"+y;
 });
 $("homeTab").onclick=()=>{location.hash="home"};
+$("shareBtn").onclick=async()=>{
+  if(!SET)return;
+  const url=location.origin+"/heritage/"+SET.year, title=`${SET.year} Topps Heritage binder · Gavel & Glove`;
+  try{if(navigator.share&&matchMedia("(pointer:coarse)").matches){await navigator.share({title,url});return}}catch(e){return}
+  try{await navigator.clipboard.writeText(url);toast("Link copied: "+url.replace(/^https?:\/\//,""))}catch(e){toast(url)}
+};
 function route(){
   const m=/^#y(\d{4})$/.exec(location.hash);
   if(m&&READY[+m[1]]){hideHome(); if(!SET||SET.year!==+m[1])openSet(+m[1]); else{document.title=`${SET.year} Heritage Binder · Gavel & Glove`; render()} return}

@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /consign
+Disallow: /auctions
+Disallow: /signin
+Disallow: /friend
+Disallow: /c/
+Disallow: /api/
+
+Sitemap: https://gavelandglove.com/sitemap.xml
