@@ -132,7 +132,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60
 const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
 let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
-let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear();
+let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false;
 
 async function api(path,opt={}){
   const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
@@ -174,7 +174,7 @@ function render(){
   const p=new URLSearchParams(location.search);
   if(p.get("ebay")){const s=p.get("ebay");flash=s==="connected"?"eBay connected. Your listings and sales are loading.":"!eBay sign-in "+(s==="declined"?"was cancelled.":s==="expired"?"took too long. Try again.":"failed: "+(p.get("why")||""));history.replaceState(null,"","/consign")}
   const f=fid&&D.friends.find(x=>x.id===fid);if(!f)fid=null;
-  const inboxN=D.inbox.length;
+  const inboxN=D.inbox.filter(e=>e.state!=="sold").length;
   let h=(flash?`<p class="${flash[0]==="!"?"err":"ok"}">${esc(flash.replace(/^!/,""))}</p>`:"")+syncBox();
   h+=`<nav class="tabs"><button class="tab" data-v="friends" aria-pressed="${view==="friends"&&!fid}">Friends<span class="n">${D.friends.length}</span></button><button class="tab" data-v="inbox" aria-pressed="${view==="inbox"}">Nolan's cards<span class="n">${inboxN}</span></button><button class="tab" data-v="tax" aria-pressed="${view==="tax"&&!fid}">Taxes</button>${f?`<button class="tab" aria-pressed="true">${esc(f.name)}</button>`:""}</nav>`;
   if(f)h+=friendHtml(f);else if(view==="inbox")h+=inboxHtml();else if(view==="tax")h+=taxHtml();else h+=friendsHtml();
@@ -184,7 +184,7 @@ function friendsHtml(){
   if(!D.friends.length)return `<div class="empty">No friends yet. Tap <b>+ Friend</b> to add the first one. Their code (like JAKE) is what you put in eBay's Custom label so listings link to them on their own.</div>`;
   const owed=D.friends.reduce((a,f)=>a+Math.max(0,f.totals.owed),0);
   const due=D.friends.filter(f=>f.totals.owed>0);
-  const toPay=due.length?`<div class="box topay"><h3>To pay <span class="muted">${$$(owed)} in total</span></h3>${due.map(f=>`<div class="tp"><span><b>${esc(f.name)}</b> <span class="muted">${unpaidOf(f).length} card${unpaidOf(f).length===1?"":"s"}${f.venmo?" · Venmo "+esc(f.venmo):""}</span></span><b class="amt">${$$(f.totals.owed)}</b><button class="gold sm" data-pay="${f.id}">Pay</button></div>`).join("")}</div>`:`<p class="muted">You're all paid up.</p>`;
+  const toPay=due.length?`<div class="box topay"><h3>To pay <span class="muted">${$$(owed)} in total</span></h3>${due.map(f=>`<div class="tp"><span><b>${esc(f.name)}</b> <span class="muted">${unpaidOf(f).length} card${unpaidOf(f).length===1?"":"s"}${f.venmo?" · Venmo "+esc(f.venmo):""}</span></span><b class="amt">${$$(f.totals.owed)}</b>${beforeBtn(f)}<button class="gold sm" data-pay="${f.id}">Pay</button></div>`).join("")}</div>`:`<p class="muted">You're all paid up.</p>`;
   return `${toPay}<div class="friends">${D.friends.map(f=>{const t=f.totals;return `<div class="fr${t.owed>0?" owes":""}">
     <h3>${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
     <div class="nums"><span><b>${t.holding}</b>with you</span><span><b>${t.listed}</b>listed</span><span><b>${t.sold}</b>sold</span><span><b>${$$(t.owed)}</b>owed</span></div>
@@ -198,13 +198,14 @@ function inboxHtml(){
   const rules=`<div class="box"><h3 style="margin:0 0 4px;font:700 1.2rem var(--cond);text-transform:uppercase;color:var(--navy)">Auto-assign by sport</h3>
     <p class="muted" style="margin:0 0 8px">New eBay listings go to the friend for their sport (eBay's Sport item specific, or the title). Everything else stays here as yours. A friend code in the Custom label, or a card you move by hand, always wins.</p>
     <div class="rules">${(D.ruleSports||[]).map(s=>`<label class="fl">${esc(s.label)}<select data-rule="${s.key}"><option value="">Nolan (keep)</option>${D.friends.map(f=>`<option value="${f.id}"${D.rules?.[s.key]===f.id?" selected":""}>${esc(f.name)}</option>`).join("")}</select></label>`).join("")}<button id="saveRules" class="sm">Save</button></div></div>`;
-  const checking=D.inbox.filter(e=>e.bucket==="checking"),mine=D.inbox.filter(e=>e.bucket!=="checking");
+  const checking=D.inbox.filter(e=>e.bucket==="checking"&&e.state!=="sold"),mine=D.inbox.filter(e=>e.bucket!=="checking"&&e.state!=="sold"),sold=D.inbox.filter(e=>e.state==="sold");
   const row=e=>`<label class="row"><input type="checkbox" data-pick="${esc(e.ebayId)}"${picked.has(e.ebayId)?" checked":""}>${ph(e.image)}<div><div class="tt">${esc(e.title)}</div><div class="sub"><span class="st ${e.state}">${e.state==="sold"?"Sold "+day(e.soldAt):"Listed"}</span>${e.sku?"Custom label "+esc(e.sku)+" · ":""}<a href="${esc(e.url)}" target="_blank" rel="noopener">eBay ${esc(e.ebayId)}</a></div></div><div class="r"><b>${$$(e.state==="sold"?e.sale:e.price)}</b></div></label>`;
   return `${rules}<p class="muted">Your own listings. To move some to a friend, tick them, pick the friend and tap Move.</p>
   <div class="bar"><label><input type="checkbox" id="all"> All</label><span class="sp"></span><select id="who"><option value="">Pick a friend…</option>${opts}</select><button id="link">Move to friend</button>${checking.length?`<button class="ghost" id="hide">Keep as mine</button>`:""}</div>
   ${checking.length?`<h2>Checking sport <span class="muted" style="font:500 .9rem var(--body);text-transform:none">${checking.length} new, sorted within 30 minutes</span></h2><div class="rows">${checking.map(row).join("")}</div>`:""}
   <h2>Nolan's cards <span class="muted" style="font:500 .9rem var(--body);text-transform:none">${mine.length}</span></h2>
-  ${mine.length?`<div class="rows">${mine.map(row).join("")}</div>`:`<div class="empty">None right now.</div>`}`;
+  ${mine.length?`<div class="rows">${mine.map(row).join("")}</div>`:`<div class="empty">None right now.</div>`}
+  ${sold.length?`<details class="soldmine"${openSold?" open":""}><summary><h2 style="display:inline-flex;margin:18px 0 8px">Your sales <span class="muted" style="font:500 .9rem var(--body);text-transform:none">${sold.length}, this year and the last 60 days</span></h2></summary><p class="muted" style="margin:0 0 8px">Sales that stayed yours. If one was really a friend's card, tick it and move it.</p><div class="rows">${sold.map(row).join("")}</div></details>`:""}`;
 }
 // ---------- yearly tax report ----------
 // Every consigned card sold in the year (by sale date), plus the Venmo payments sent in the year.
@@ -225,7 +226,7 @@ function taxHtml(){
   const years=[...new Set([new Date().getFullYear(),...D.items.map(i=>yearOf(i.soldAt)).filter(Boolean),...D.payouts.map(p=>yearOf(p.paidAt))])].sort((a,b)=>b-a);
   const {rows,t,sent}=taxData(taxYear);
   const line=(l,v,b)=>`<tr><td>${b?"<b>"+l+"</b>":l}</td><td class="n">${b?"<b>"+$$(v)+"</b>":$$(v)}</td></tr>`;
-  return `<div class="bar"><label class="fl" style="margin:0">Year <select id="taxYear">${years.map(y=>`<option${y===taxYear?" selected":""}>${y}</option>`).join("")}</select></label><span class="sp"></span><button id="taxCsv"${rows.length||sent.length?"":" disabled"}>Download CSV</button></div>
+  return `${importBox()}${collxBox()}<div class="bar"><label class="fl" style="margin:0">Year <select id="taxYear">${years.map(y=>`<option${y===taxYear?" selected":""}>${y}</option>`).join("")}</select></label><span class="sp"></span><button id="taxCsv"${rows.length||sent.length?"":" disabled"}>Download CSV</button></div>
   <div class="box"><table class="pay">
     ${line("Consigned sales ("+t.n+" cards)",t.sale)}
     ${line("Platform fees",-t.fees)}
@@ -238,6 +239,79 @@ function taxHtml(){
   ${rows.length?`<h2>Sales in ${taxYear}</h2><div style="overflow-x:auto"><table class="pay"><tr><th>Date</th><th>Card</th><th>Friend</th><th>Where</th><th class="n">Sale</th><th class="n">Fees</th><th class="n">Your cut</th><th class="n">Friend's share</th><th>Paid</th></tr>
   ${rows.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(r.card)}</td><td>${esc(r.friend)}</td><td>${esc(r.platform)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td><td>${r.paidAt?day(r.paidAt):"not yet"}</td></tr>`).join("")}</table></div>`:`<p class="empty">No consigned sales in ${taxYear}.</p>`}
   <h2>Consignment agreements</h2>${D.friends.length?`<table class="pay"><tr><th>Friend</th><th>Accepted</th><th>Name typed</th><th>Wording</th></tr>${D.friends.map(f=>{const a=f.agreement;return `<tr><td>${esc(f.name)}</td><td>${a?day(a.at)+", "+new Date(a.at).getFullYear():"not yet"}</td><td>${a?esc(a.name):""}</td><td>${a?esc(a.version)+(a.current?"":" (old)")+` · <a href="#" data-terms="${f.id}">read</a>`:""}</td></tr>`}).join("")}</table>`:""}`;
+}
+// Pull every eBay sale of the year and give each to a friend by the sport rules (a slice per call, so it loops).
+function importBox(){
+  if(!D.ebay.connected)return "";
+  const s=D.imported,y=new Date().getFullYear();
+  const last=s&&s.ordersAt?`Last pulled ${day(s.ordersAt)}: ${s.orders} eBay sale${s.orders===1?"":"s"}${s.doneAt?"":" (not finished)"}.`:"Not pulled yet.";
+  return `<div class="box"><h3 style="margin:0 0 4px;font:700 1.2rem var(--cond);text-transform:uppercase;color:var(--navy)">All ${y} eBay sales</h3>
+  <p class="muted" style="margin:0 0 8px">Brings in every eBay sale this year and gives each to a friend the same way as new listings: a friend code in the Custom label, else the sport (football to Nick, basketball to Ryan, NASCAR to Connor). Everything else stays yours. Cards you already moved by hand stay put. CollX sales: add them on each friend's page with <b>+ Add a sale</b>. ${last}</p>
+  <div class="bar" style="margin:0"><button class="gold" id="importGo">${s&&s.ordersAt?"Pull again":"Pull "+y+" sales"}</button><span class="muted" id="importMsg"></span></div></div>`;
+}
+async function runImport(btn){
+  btn.disabled=true;const msg=$("importMsg");let r,first=true,guard=0;
+  try{
+    do{
+      msg.textContent=first?"Getting this year's orders from eBay…":`Checking sports… ${r.remaining} left`;
+      r=await api("/api/consign",{method:"POST",body:JSON.stringify({action:"importYear",year:new Date().getFullYear(),restart:first})});
+      first=false;
+    }while(!r.done&&++guard<200);
+    const who=Object.entries(r.friends||{}).map(([n,c])=>`${n} ${c}`).join(", ");
+    flash=`Pulled ${r.orders} eBay sales from ${r.year}. On friends' lists now: ${who||"none"}. Yours: ${r.nolan}.${r.more?" eBay had more orders than one pull takes; tap Pull again to get the rest.":""} Sales from before the tracker started show as owed: if you already paid them, tap "Paid before" next to that friend.`;
+    view="tax";await load();
+  }catch(e){if(e.message!=="sign in"){msg.textContent="";alertBox(e.message);btn.disabled=false}}
+}
+// CollX's sales export (CSV) has orders and money but no card names, so Nolan sorts each order here:
+// whose it was and what the card was. An order with cards for two people can be split into rows.
+const CX_KEY="gg-collx-rows";
+let cx=null;try{cx=JSON.parse(localStorage.getItem(CX_KEY)||"null")}catch(e){}
+const saveCx=()=>{try{cx&&cx.length?localStorage.setItem(CX_KEY,JSON.stringify(cx)):localStorage.removeItem(CX_KEY)}catch(e){}};
+function parseCsv(t){
+  const rows=[];let row=[],v="",q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c==='"'){if(t[i+1]==='"'){v+='"';i++}else q=false}else v+=c}
+    else if(c==='"')q=true;else if(c===","){row.push(v);v=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&t[i+1]==="\n")i++;row.push(v);rows.push(row);row=[];v=""}else v+=c}
+  if(v||row.length){row.push(v);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+const money=v=>{const n=parseFloat(String(v||"").replace(/[$,\s]/g,""));return isFinite(n)?n.toFixed(2):""};
+function readCollx(text){
+  const [head,...body]=parseCsv(text.replace(/^\uFEFF/,""));
+  const k=n=>head.findIndex(h=>h.trim().toLowerCase()===n);
+  const ix={order:k("order_number"),date:k("order_date"),items:k("total_items"),value:k("merchandise_value"),net:k("net_proceeds"),status:k("status")};
+  if(ix.order<0||ix.net<0)throw new Error("That doesn't look like CollX's sales export (no order_number or net_proceeds column).");
+  const done=new Set(D.collxDone||[]);let skipped=0,already=0;const out=[];
+  for(const r of body){
+    const st=(r[ix.status]||"").trim().toLowerCase();
+    if(st&&st!=="completed"){skipped++;continue}
+    const order=r[ix.order].trim();if(done.has(order)){already++;continue}
+    const d=new Date(r[ix.date]);
+    out.push({order,soldAt:isNaN(d)?"":d.toLocaleDateString("en-CA"),items:+r[ix.items]||1,sale:money(r[ix.value]),received:money(r[ix.net]),friendId:"",title:""});
+  }
+  out.sort((a,b)=>a.soldAt<b.soldAt?-1:1);
+  return {rows:out,skipped,already};
+}
+function collxBox(){
+  const done=new Set(D.collxDone||[]);
+  if(cx)cx=cx.filter(r=>!done.has(r.order));
+  const opts=v=>`<option value="">Who?</option>${D.friends.map(f=>`<option value="${f.id}"${v===f.id?" selected":""}>${esc(f.name)}</option>`).join("")}<option value="nolan"${v==="nolan"?" selected":""}>Nolan (mine)</option>`;
+  const table=cx&&cx.length?`<div style="overflow-x:auto"><table class="pay cx"><tr><th>Sold</th><th>Order</th><th>Whose</th><th>Card(s)</th><th class="n">Sold for</th><th class="n">You got</th><th></th></tr>
+    ${cx.map((r,i)=>`<tr><td>${esc(r.soldAt)}</td><td class="muted">${esc(r.order)}${r.items>1?`<br>${r.items} cards`:""}</td><td><select data-cx="${i}" data-k="friendId">${opts(r.friendId)}</select></td><td><input data-cx="${i}" data-k="title" value="${esc(r.title)}" placeholder="${r.friendId==="nolan"?"optional":"Card name"}" maxlength="200"></td><td class="n"><input data-cx="${i}" data-k="sale" type="number" step="0.01" value="${esc(r.sale)}" style="width:80px"></td><td class="n"><input data-cx="${i}" data-k="received" type="number" step="0.01" value="${esc(r.received)}" style="width:80px"></td><td><button class="ghost sm" data-cxsplit="${i}" title="Cards in this order belong to different people: add a row, then share the amounts">Split</button></td></tr>`).join("")}</table></div>
+    <div class="bar" style="margin:8px 0 0"><span class="muted">${cx.filter(r=>r.friendId).length} of ${cx.length} sorted. Save as you go; the rest wait here.</span><span class="sp"></span><button class="ghost sm" id="cxClear">Clear list</button><button class="gold" id="cxSave">Save sorted</button></div>`:"";
+  return `<div class="box"><h3 style="margin:0 0 4px;font:700 1.2rem var(--cond);text-transform:uppercase;color:var(--navy)">CollX sales</h3>
+  <p class="muted" style="margin:0 0 8px">Load CollX's sales export (CSV). It has no card names, so pick whose each order was and name the card. Refunded orders are left out, and orders you've already sorted don't come back. Sold for = merchandise value, You got = net proceeds.</p>
+  <div class="bar" style="margin:0"><label class="ghost sm" style="cursor:pointer;border:1px solid var(--line-2);border-radius:6px;padding:5px 10px">Load CollX CSV<input type="file" id="cxFile" accept=".csv,text/csv" hidden></label><span class="muted" id="cxMsg"></span></div>${table}</div>`;
+}
+// Unpaid sales from before the tracker started (Dec 10): Nolan paid those outside it.
+function beforeOf(f){return unpaidOf(f).filter(i=>i.soldAt<D.trackerFrom)}
+function beforeBtn(f){const b=beforeOf(f);return b.length?`<button class="ghost sm" data-before="${f.id}" title="Record that you already paid these ${b.length} older sales">Paid before (${b.length})</button>`:""}
+function addSaleForm(f){
+  dialog(`<h3>Add a sale for ${esc(f.name)}</h3><p class="muted" style="margin:0">For a card that sold off eBay (CollX, in person) and isn't on their list. eBay sales come in on their own.</p>
+  <label class="fl">Card<input name="title" required maxlength="200" placeholder="2024 Topps Chrome Jane Doe RC"></label>
+  <div class="two"><label class="fl">Where<select name="platform"><option value="collx">CollX</option><option value="other">Other / in person</option><option value="ebay">eBay</option></select></label><label class="fl">Date sold<input name="soldAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
+  <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label><label class="fl">Received after fees<input name="received" type="number" step="0.01" min="0" required></label></div>`,
+  fd=>act({action:"addSale",friendId:f.id,...fd},"Sale added."));
 }
 function taxCsv(){
   const {rows,t,sent}=taxData(taxYear);
@@ -272,7 +346,7 @@ function friendHtml(f){
     <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div>
     <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
     ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
-  <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
+  <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2>${beforeBtn(f)}<button class="ghost sm" data-addsale="${f.id}">+ Add a sale</button><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
   <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, move listings from <i>Nolan's cards</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
 }
@@ -299,7 +373,7 @@ function soldForm(it){
   dialog(`<h3>Sold</h3><p class="muted" style="margin:0">${esc(it.title)}</p>
   <div class="two"><label class="fl">Where<select name="platform"><option value="collx">CollX</option><option value="other"${it.platform==="other"?" selected":""}>Other / in person</option></select></label>
   <label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label></div>
-  <label class="fl">What you received after fees<input name="received" type="number" step="0.01" min="0" required></label>
+  <div class="two"><label class="fl">What you received after fees<input name="received" type="number" step="0.01" min="0" required></label><label class="fl">Date sold<input name="soldAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
   <div class="calc" id="calc"></div>${it.ebayId?`<p class="muted">End the eBay listing as usual. It won't be counted as an eBay sale.</p>`:""}`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
   const upd=()=>{const F=$("form"),net=Math.round((+F.received.value||0)*100),sale=F.sale.value!==""?Math.round(+F.sale.value*100):net,c=cutOf(sale,net,it.rate);$("calc").innerHTML=`Your ${pctText(c)}: ${$$(c.cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-c.cut)}</b>`};
   $("form").received.oninput=upd;$("form").sale.oninput=upd;upd();
@@ -395,6 +469,22 @@ function wire(){
   q("[data-invite]",b=>b.onclick=()=>copyInvite(F(b.dataset.invite)));
   q("[data-fset]",b=>b.onclick=()=>friendForm(F(b.dataset.fset)));
   q("[data-addcards]",b=>b.onclick=()=>addCardsForm(F(b.dataset.addcards)));
+  q("[data-addsale]",b=>b.onclick=()=>addSaleForm(F(b.dataset.addsale)));
+  q("[data-before]",b=>b.onclick=()=>{const f=F(b.dataset.before),c=beforeOf(f),amt=c.reduce((a,i)=>a+i.payout,0);
+    dialog(`<h3>Already paid ${esc(f.name)}?</h3><p class="muted" style="margin:0">These ${c.length} sales are from before the tracker started. Record that you already paid ${esc(f.name)} ${$$(amt)} for them. You can undo it under Payments.</p><table class="pay paylist">${c.map(i=>`<tr><td>${esc(i.title)}<div class="muted">sold ${new Date(i.soldAt).toLocaleDateString()} for ${$$(i.sale)}</div></td><td class="n">${$$(i.payout)}</td></tr>`).join("")}</table>`,
+      ()=>act({action:"paidBefore",friendId:f.id},`Recorded ${c.length} older sales as paid to ${f.name}.`));$("dok").textContent="Yes, already paid"});
+  q("details.soldmine",d=>d.ontoggle=()=>{openSold=d.open});
+  if($("importGo"))$("importGo").onclick=e=>runImport(e.target);
+  if($("cxFile"))$("cxFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;
+    try{const r=readCollx(await file.text());cx=r.rows;saveCx();flash=`Loaded ${r.rows.length} CollX order${r.rows.length===1?"":"s"} to sort${r.skipped?`, left out ${r.skipped} refunded or cancelled`:""}${r.already?`, ${r.already} already sorted`:""}.`;render()}
+    catch(err){alertBox(err.message)}};
+  q("[data-cx]",el=>el.onchange=()=>{cx[+el.dataset.cx][el.dataset.k]=el.value;saveCx();if(el.dataset.k==="friendId")render()});
+  q("[data-cxsplit]",b=>b.onclick=()=>{const i=+b.dataset.cxsplit;cx.splice(i+1,0,{...cx[i],friendId:"",title:"",sale:"",received:""});saveCx();render()});
+  if($("cxClear"))$("cxClear").onclick=()=>{cx=null;saveCx();render()};
+  if($("cxSave"))$("cxSave").onclick=async()=>{const ready=cx.filter(r=>cx.every(x=>x.order!==r.order||x.friendId));if(!ready.length)return alertBox("Pick whose at least one order was (every row of a split order)");
+    const miss=ready.find(r=>r.friendId!=="nolan"&&!r.title.trim());if(miss)return alertBox("Name the card for order "+miss.order);
+    const orders=new Set(ready.map(r=>r.order));
+    if(await act({action:"addCollxSales",sales:ready.map(r=>({order:r.order,friendId:r.friendId,title:r.title,sale:r.sale,received:r.received,soldAt:r.soldAt}))},`Saved ${ready.length} CollX row${ready.length===1?"":"s"}.`)){cx=cx.filter(r=>!orders.has(r.order));saveCx();render()}};
   q("[data-sold]",b=>b.onclick=()=>soldForm(I(b.dataset.sold)));
   q("[data-edit]",b=>b.onclick=()=>editForm(I(b.dataset.edit)));
   q("[data-undo]",b=>b.onclick=()=>act({action:"undoPayout",id:b.dataset.undo},"Payment removed."));

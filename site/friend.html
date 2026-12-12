@@ -77,6 +77,22 @@ details summary{cursor:pointer;color:var(--navy);font-weight:600}
 .nav a.main{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
 footer{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:36px;padding-top:16px;border-top:3px double rgba(31,58,95,.45);font:700 1.05rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
 footer b{color:var(--mustard)}
+.yr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.yr select,.yr button{font:600 .95rem var(--cond);letter-spacing:.04em;text-transform:uppercase;padding:6px 12px;border-radius:6px;border:1px solid var(--line-2);background:var(--surface);color:var(--navy);cursor:pointer}
+.yr .sp{flex:1}
+.taxsum td.n{min-width:110px}
+.taxsum tr.big td{font-size:1.05rem}
+.tax-head{display:none}
+@media print{
+  html,body{background:#fff}
+  .wrap{max-width:none;padding:0}
+  header .nav,.agree,.done-agree,.no-print,footer{display:none!important}
+  main>*:not(#tax){display:none!important}
+  #tax{display:block!important}
+  .tax-head{display:block;margin:0 0 10px}
+  .pay{border:1px solid #999}
+  h2::after{border-color:#999}
+}
 @media (max-width:620px){header{flex-wrap:wrap}.nav{margin-left:0;flex-basis:100%}.tot{grid-template-columns:1fr 1fr}.c{grid-template-columns:60px 1fr}.c .ph{width:60px;height:60px}.c .num{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline}}
 </style>
 </head>
@@ -95,7 +111,7 @@ function tierText(){let lo=0;return (data.tiers||[]).map(t=>{const s=(t.under==n
 const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"";
 const LABEL={holding:"With Nolan",listed:"Listed",sold:"Sold",paid:"Paid",returned:"Returned to you"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"in person"};
-let data=null,show="all";
+let data=null,show="all",taxYear=new Date().getFullYear();
 const link=(location.pathname.match(/^\/c\/([\w-]+)/)||[])[1]||new URLSearchParams(location.search).get("l")||"";
 // Without a private link, this page shows the cards of the friend signed in with their code (see /signin).
 const FRIEND_KEY="gg-friend-token";
@@ -130,6 +146,49 @@ function card(it){
     <span><b>Your share</b></span><span class="r"><b>${$$(it.payout)}</b></span></div></details>`:"";
   return `<div class="c"><div class="ph">${ph}</div><div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${title}</div><div class="sub">${sub}</div>${math}</div><div class="num">${num}</div></div>`;
 }
+// ---------- year-end summary ----------
+// Every card of theirs sold in the year (by sale date), and what Nolan paid them in the year (by payment date).
+const yearOf=t=>t?new Date(t).getFullYear():null;
+function taxData(y){
+  const rows=data.items.filter(i=>i.sale!=null&&(i.status==="sold"||i.status==="paid")&&yearOf(i.soldAt)===y).sort((a,b)=>a.soldAt-b.soldAt);
+  const t={n:rows.length,sale:0,fees:0,cut:0,payout:0};
+  for(const r of rows){t.sale+=r.sale;t.fees+=r.fees||0;t.cut+=r.cut;t.payout+=r.payout}
+  const paid=data.payouts.filter(p=>yearOf(p.paidAt)===y);
+  t.paid=paid.reduce((a,p)=>a+p.amount,0);
+  return {rows,t,paid};
+}
+function taxHtml(){
+  const years=[...new Set([new Date().getFullYear(),...data.items.map(i=>yearOf(i.soldAt)).filter(Boolean),...data.payouts.map(p=>yearOf(p.paidAt))])].sort((a,b)=>b-a);
+  if(!years.includes(taxYear))taxYear=years[0];
+  const {rows,t}=taxData(taxYear);
+  const line=(l,v,b)=>`<tr${b?' class="big"':""}><td>${b?"<b>"+l+"</b>":l}</td><td class="n">${$$(v)}</td></tr>`;
+  return `<section id="tax"><h2>${taxYear} summary <small>for your taxes</small></h2>
+  <div class="tax-head"><b>Gavel &amp; Glove consignment summary, ${taxYear}</b><br>Consignor: ${esc(data.name)} · Printed ${new Date().toLocaleDateString()}</div>
+  <div class="yr no-print"><select id="taxYear" aria-label="Year">${years.map(y=>`<option${y===taxYear?" selected":""}>${y}</option>`).join("")}</select><span class="sp"></span><button type="button" id="taxPrint">Print or save PDF</button><button type="button" id="taxCsv"${rows.length||t.paid?"":" disabled"}>Download CSV</button></div>
+  <table class="pay taxsum">
+    ${line("Your cards sold ("+t.n+")",t.sale)}
+    ${line("Platform fees (eBay, CollX)",-t.fees)}
+    ${line("Nolan's share",-t.cut)}
+    ${line("Your share of "+taxYear+" sales",t.payout,1)}
+    ${line("Paid to you in "+taxYear,t.paid)}
+  </table>
+  <p class="muted">"Your share" counts cards by the day they sold. "Paid to you" counts payments by the day Nolan sent them, so a late-December sale paid in January lands in the next year. Keep this for your records and ask a tax preparer how to report it. It isn't an IRS form.</p>
+  ${rows.length?`<div style="overflow-x:auto"><table class="pay"><tr><th>Sold</th><th>Card</th><th>Where</th><th style="text-align:right">Sold for</th><th style="text-align:right">Fees</th><th style="text-align:right">Nolan</th><th style="text-align:right">You</th></tr>
+  ${rows.map(r=>`<tr><td>${new Date(r.soldAt).toLocaleDateString([], {month:"short",day:"numeric"})}</td><td>${esc(r.title)}</td><td>${PLAT[r.platform]||""}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees||0)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td></tr>`).join("")}</table></div>`:`<p class="empty">No sales in ${taxYear}.</p>`}</section>`;
+}
+function taxCsv(){
+  const {rows,t,paid}=taxData(taxYear);
+  const d=c=>((c||0)/100).toFixed(2),ds=x=>x?new Date(x).toLocaleDateString("en-CA"):"";
+  const q=v=>{v=String(v??"");if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+  const L=[["Gavel & Glove consignment summary "+taxYear],["Consignor",data.name],[],["Sale date","Card","Platform","Sale price","Platform fee","Nolan's share","Your share"]];
+  for(const r of rows)L.push([ds(r.soldAt),r.title,PLAT[r.platform]||"",d(r.sale),d(r.fees),d(r.cut),d(r.payout)]);
+  L.push([],["Totals "+taxYear],["Sales",d(t.sale)],["Platform fees",d(t.fees)],["Nolan's share",d(t.cut)],["Your share",d(t.payout)]);
+  L.push([],["Payments to you in "+taxYear],["Date","How","Amount","Note"]);
+  for(const p of paid.slice().sort((a,b)=>a.paidAt-b.paidAt))L.push([ds(p.paidAt),p.method,d(p.amount),p.note]);
+  L.push(["Total paid","",d(t.paid)]);
+  const blob=new Blob([L.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`gavel-and-glove-${data.name.split(/\s+/)[0].toLowerCase()}-${taxYear}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
 function render(){
   const t=data.totals;
   document.title="Gavel & Glove · "+data.name+"'s cards";
@@ -155,9 +214,13 @@ function render(){
   <div class="list">${items.length?items.map(card).join(""):`<p class="empty">Nothing here yet.</p>`}</div>
   <h2>Payments <small>${data.payouts.length?"":"none yet"}</small></h2>
   ${data.payouts.length?`<table class="pay"><tr><th>Date</th><th>How</th><th style="text-align:right">Amount</th></tr>${data.payouts.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?` · ${esc(p.note)}`:""}</td><td class="n">${$$(p.amount)}</td></tr>`).join("")}</table>`:""}
-  <h2>How it works</h2>
-  <p class="how">When a card sells, the platform's fee comes off first. ${data.rate<0?`Nolan keeps a share of what's left, smaller as the price goes up (${tierText()}), and sends you the rest by Venmo.`:`Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo.`} Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share your link or sign-in code.</p>`;
+  ${taxHtml()}
+  <h2 class="no-print">How it works</h2>
+  <p class="how no-print">When a card sells, the platform's fee comes off first. ${data.rate<0?`Nolan keeps a share of what's left, smaller as the price goes up (${tierText()}), and sends you the rest by Venmo.`:`Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo.`} Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share your link or sign-in code.</p>`;
   document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{show=b.dataset.k;render()});
+  if($("taxYear"))$("taxYear").onchange=e=>{taxYear=+e.target.value;render();$("tax").scrollIntoView()};
+  if($("taxPrint"))$("taxPrint").onclick=()=>print();
+  if($("taxCsv"))$("taxCsv").onclick=taxCsv;
   if(acc&&acc.current)$("main").insertAdjacentHTML("beforeend",`<details class="done-agree"><summary>You accepted the consignment agreement on ${day(acc.at)}</summary>${terms}</details>`);
   if($("agreeF"))$("agreeF").onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector("button");btn.disabled=true;

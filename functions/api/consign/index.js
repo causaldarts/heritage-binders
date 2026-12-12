@@ -1,8 +1,8 @@
 // Owner-only consignment tracker.
 // GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
-import { isOwner, json } from "../../_lib/auth.js";
-import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS } from "../../_lib/consign.js";
+import { isOwner, json, getDoc, putDoc } from "../../_lib/auth.js";
+import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS, importYear, importStatus, TRACKER_FROM, TIERS_FROM } from "../../_lib/consign.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -21,7 +21,7 @@ async function state(env) {
     DB.prepare("SELECT * FROM cs_payouts ORDER BY paid_at DESC").all(),
     DB.prepare(`SELECT e.* FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
       WHERE i.id IS NULL AND (e.state = 'active' OR (e.state = 'sold' AND e.sold_at > ?))
-      ORDER BY e.first_seen DESC LIMIT 500`).bind(Date.now() - 60 * 864e5).all(),
+      ORDER BY e.state = 'active' DESC, COALESCE(e.sold_at, e.first_seen) DESC LIMIT 1500`).bind(Math.min(Date.now() - 60 * 864e5, Date.UTC(new Date().getUTCFullYear(), 0, 1, 6))).all(),
     DB.prepare("SELECT friend_id, version, name, accepted_at, terms FROM cs_agreements ORDER BY accepted_at DESC").all(),
   ]);
   const I = items.results, P = payouts.results;
@@ -41,6 +41,10 @@ async function state(env) {
       sport: e.sport, bucket: e.hidden ? "nolan" : "checking" })),
     rules: await sportRules(env, DB), ruleSports: RULE_SPORTS.map(({ key, label }) => ({ key, label })),
     ebay: await ebayStatus(env),
+    imported: await importStatus(env, new Date(Date.now() - 6 * 36e5).getUTCFullYear()),
+    collxDone: [...new Set([...I.filter((i) => /^collx:/.test(i.order_id || "")).map((i) => i.order_id.slice(6).split("#")[0]),
+      ...(((await getDoc(env, COLLX_MINE)) || {}).orders || [])])],
+    trackerFrom: TRACKER_FROM,
     tiers: TIERS,
   };
 }
@@ -55,6 +59,10 @@ export async function onRequestGet({ request, env }) {
 }
 
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
+// CollX orders from its sales export that Nolan sorted as his own (friends' ones live on as cards, order_id "collx:<order>").
+const COLLX_MINE = "consign/collx-mine";
+// A date from a form ("2026-05-14") as noon Central time that day; blank or bad means now.
+const dateOf = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || "")); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], 18) : Date.now(); };
 const CODE = /^[A-Z0-9]{2,12}$/;
 
 const ACTIONS = {
@@ -98,7 +106,7 @@ const ACTIONS = {
       const sold = e.state === "sold";
       stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, list_price, sale, fees, rate, sold_at, order_id, added, updated)
         VALUES (?, ?, ?, ?, ?, 'ebay', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, e.title, e.image, e.url || "https://www.ebay.com/itm/" + e.item_id,
-        e.item_id, sold ? "sold" : "listed", e.price, sold ? e.sale : null, sold ? e.fees : null, f.rate, sold ? e.sold_at : null, sold ? e.order_id : null, now, now));
+        e.item_id, sold ? "sold" : "listed", e.price, sold ? e.sale : null, sold ? e.fees : null, sold && e.sold_at < TIERS_FROM && f.rate < 0 ? 20 : f.rate, sold ? e.sold_at : null, sold ? e.order_id : null, now, now));
     }
     if (stmts.length) await DB.batch(stmts);
   },
@@ -153,7 +161,56 @@ const ACTIONS = {
     const got = cents(b.received), sale = cents(b.sale) ?? got;
     if (got == null) throw new Error("Enter what you received after fees");
     await DB.prepare("UPDATE cs_items SET status = 'sold', platform = ?, sale = ?, fees = ?, sold_at = ?, note = NULL, updated = ? WHERE id = ?")
-      .bind(["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx", sale, Math.max(0, sale - got), Date.now(), Date.now(), it.id).run();
+      .bind(["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx", sale, Math.max(0, sale - got), dateOf(b.soldAt), Date.now(), it.id).run();
+  },
+  // A sale that never had a card on the list, like a CollX sale from earlier in the year.
+  async addSale(DB, b) {
+    const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(b.friendId).first();
+    if (!f) throw new Error("Pick a friend");
+    const title = str(b.title, 200), got = cents(b.received), sale = cents(b.sale) ?? got;
+    if (!title) throw new Error("Name the card");
+    if (got == null) throw new Error("Enter what you received after fees");
+    const when = dateOf(b.soldAt), now = Date.now();
+    await DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, status, sale, fees, rate, sold_at, added, updated)
+      VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, title, ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx",
+      sale, Math.max(0, sale - got), when < TIERS_FROM && f.rate < 0 ? 20 : f.rate, when, now, now).run();
+  },
+  // Sorted rows from CollX's sales export: each goes to a friend as a sold card, or is marked as Nolan's own.
+  // An order can be split into several rows (cards for different friends); each row has its own amounts.
+  async addCollxSales(DB, b, env) {
+    const rows = (Array.isArray(b.sales) ? b.sales : []).slice(0, 300);
+    if (!rows.length) throw new Error("Nothing to save");
+    const friends = new Map((await DB.prepare("SELECT * FROM cs_friends").all()).results.map((f) => [f.id, f]));
+    const mine = (await getDoc(env, COLLX_MINE)) || { orders: [] };
+    const now = Date.now(), stmts = [], seen = {};
+    for (const r of rows) {
+      const order = str(r.order, 40).replace(/[^\w-]/g, "");
+      if (!order) continue;
+      if (r.friendId === "nolan") { if (!mine.orders.includes(order)) mine.orders.push(order); continue; }
+      const f = friends.get(r.friendId);
+      if (!f) throw new Error("Pick who each CollX order belongs to");
+      const got = cents(r.received), sale = cents(r.sale) ?? got;
+      if (got == null) throw new Error("Each row needs what you received");
+      const n = (seen[order] = (seen[order] || 0) + 1), when = dateOf(r.soldAt);
+      stmts.push(DB.prepare("DELETE FROM cs_items WHERE order_id = ? AND payout_id IS NULL").bind("collx:" + order + "#" + n));
+      stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, status, sale, fees, rate, sold_at, order_id, added, updated)
+        VALUES (?, ?, ?, 'collx', 'sold', ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, str(r.title, 200) || "CollX order " + order,
+        sale, Math.max(0, sale - got), when < TIERS_FROM && f.rate < 0 ? 20 : f.rate, when, "collx:" + order + "#" + n, now, now));
+    }
+    if (stmts.length) await DB.batch(stmts);
+    await putDoc(env, COLLX_MINE, mine);
+  },
+  // Sales from before the tracker that Nolan already paid outside it: one payment record that covers exactly those cards.
+  async paidBefore(DB, b) {
+    const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(b.friendId).first();
+    if (!f) throw new Error("Friend not found");
+    const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NULL AND sold_at < ?")
+      .bind(f.id, TRACKER_FROM).all()).results;
+    if (!items.length) throw new Error("No unpaid sales from before the tracker");
+    const id = newId(), amount = items.reduce((a, i) => a + split(i).payout, 0), last = Math.max(...items.map((i) => i.sold_at));
+    await DB.batch([DB.prepare("INSERT INTO cs_payouts (id, friend_id, amount, paid_at, method, note) VALUES (?, ?, ?, ?, ?, ?)")
+      .bind(id, f.id, amount, last, "Other", `Paid before the tracker (${items.length} card${items.length === 1 ? "" : "s"})`),
+      ...items.map((i) => DB.prepare("UPDATE cs_items SET payout_id = ?, updated = ? WHERE id = ?").bind(id, Date.now(), i.id))]);
   },
   async removeItem(DB, b) {
     const it = await DB.prepare("SELECT * FROM cs_items WHERE id = ?").bind(b.id).first();
@@ -171,7 +228,7 @@ const ACTIONS = {
       .bind(id, f.id, amount, paid_at, str(b.method || "Venmo", 30), str(b.note, 200))];
     const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NULL ORDER BY sold_at").bind(f.id).all()).results;
     const prev = (await DB.prepare(`SELECT COALESCE(SUM(amount), 0) AS p FROM cs_payouts WHERE friend_id = ?`).bind(f.id).first()).p;
-    const covered = (await DB.prepare(`SELECT sale, fees, rate FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NOT NULL`).bind(f.id).all()).results
+    const covered = (await DB.prepare(`SELECT * FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NOT NULL`).bind(f.id).all()).results
       .reduce((a, i) => a + split(i).payout, 0);
     let left = prev - covered + amount;                  // credit not yet matched to cards, plus this payment
     for (const it of items) {
@@ -191,6 +248,12 @@ export async function onRequestPost({ request, env }) {
   const bad = await guard(request, env); if (bad) return bad;
   let b = {}; try { b = await request.json(); } catch {}
   if (b.action === "disconnectEbay") { await disconnect(env); return json(await state(env)); }
+  // One slice of the whole-year eBay import; the page calls again until done, then reloads.
+  if (b.action === "importYear") {
+    const y = +b.year || new Date(Date.now() - 6 * 36e5).getUTCFullYear();
+    try { return json(await importYear(env, y, { restart: !!b.restart })); }
+    catch (e) { return json({ error: e.message }, 400); }
+  }
   const fn = ACTIONS[b.action];
   if (!fn) return json({ error: "unknown action" }, 400);
   try { await fn(await cdb(env), b, env); }
