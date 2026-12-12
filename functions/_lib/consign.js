@@ -47,6 +47,8 @@ export async function cdb(env) {
   try { await env.DB.prepare("ALTER TABLE cs_friends ADD COLUMN login TEXT").run(); } catch {}
   // Added later: the sport of each eBay listing ('' = not one of the sport rules, NULL = not checked yet).
   try { await env.DB.prepare("ALTER TABLE cs_ebay ADD COLUMN sport TEXT").run(); } catch {}
+  // Added later: 1 = a sale brought in by the whole-year eBay import.
+  try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN imported INTEGER").run(); } catch {}
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS cs_friends_login ON cs_friends(login)").run();
   // Once, when tiers arrived (Dec 2026): friends on the old 20% default, and their unsold cards, move to the tiers.
   // Cards already sold keep the 20% they sold under.
@@ -229,11 +231,11 @@ async function activeListings(env, token) {
 }
 
 // Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price.
-async function orders(env, token, since) {
+async function orders(env, token, since, until, maxPages = 10) {
   const out = [];
   let url = "https://api.ebay.com/sell/fulfillment/v1/order?limit=200&filter=" +
-    encodeURIComponent("creationdate:[" + new Date(since).toISOString() + "..]");
-  for (let i = 0; url && i < 10; i++) {
+    encodeURIComponent("creationdate:[" + new Date(since).toISOString() + ".." + (until ? new Date(until).toISOString() : "") + "]");
+  for (let i = 0; url && i < maxPages; i++) {
     const r = await fetch(url, { headers: { authorization: "Bearer " + token } });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error("eBay orders: " + (j.errors?.[0]?.message || "HTTP " + r.status));
@@ -250,7 +252,7 @@ async function orders(env, token, since) {
     }
     url = j.next || null;
   }
-  return out;
+  return { list: out, more: !!url };
 }
 
 // ---------- sport rules ----------
@@ -285,7 +287,14 @@ export async function saveSportRules(env, DB, body) {
   await putDoc(env, RULES_KEY, out);
   return out;
 }
-export const titleSport = (title) => (RULE_SPORTS.find((s) => s.title.test(title || "")) || {}).key || "";
+// Team names that only belong to one sport (Giants, Cardinals, Jets, Panthers, Kings, Heat, Magic, Jazz, Thunder... are left out,
+// since baseball, hockey or card parallels share them). Used only when the title doesn't name the sport.
+const TEAM_SPORTS = [
+  ["football", /\b(chiefs|bills|dolphins|patriots|ravens|bengals|browns|steelers|texans|colts|jaguars|titans|broncos|raiders|chargers|cowboys|eagles|commanders|packers|vikings|lions|bears|buccaneers|bucs|saints|falcons|49ers|niners|seahawks|rams)\b/i],
+  ["basketball", /\b(celtics|knicks|76ers|sixers|raptors|bulls|cavaliers|cavs|pistons|pacers|bucks|hornets|wizards|nuggets|timberwolves|t-?wolves|trail ?blazers|lakers|clippers|warriors|mavericks|mavs|rockets|grizzlies|pelicans|spurs|suns)\b/i],
+];
+export const titleSport = (title) => (RULE_SPORTS.find((s) => s.title.test(title || "")) || {}).key
+  || (TEAM_SPORTS.find(([, re]) => re.test(title || "")) || [])[0] || "";
 // eBay's own "Sport" item specific for the seller's live listings: { itemId: sportKey or "" }.
 // "" = eBay's search knows the listing and it isn't in a rule sport. Missing = eBay's search hasn't indexed it yet.
 // Uses the public Browse API (app keys), a handful of calls, only when there are listings not checked yet.
@@ -323,7 +332,7 @@ export async function sync(env) {
     if (!token) return { skipped: "eBay not connected" };
     const now = Date.now();
     const since = Math.min(status.ordersFrom || now - 90 * 864e5, now - 3 * 864e5);
-    const [live, sold] = await Promise.all([activeListings(env, token), orders(env, token, since)]);
+    const [live, sold] = await Promise.all([activeListings(env, token), orders(env, token, since).then((o) => o.list)]);
     const friends = (await DB.prepare("SELECT id, code, rate FROM cs_friends").all()).results;
     const byCode = new Map(friends.map((f) => [f.code, f]));
     const items = (await DB.prepare("SELECT * FROM cs_items WHERE ebay_id IS NOT NULL OR (status = 'holding' AND platform = 'ebay')").all()).results;
@@ -440,13 +449,113 @@ export async function syncIfStale(env, minutes) {
   return sync(env);
 }
 
+// ---------- a whole year of eBay sales ----------
+// The regular sync only looks back a few days. This pulls every eBay sale of the year, works out each card's sport
+// (eBay's Sport item specific via GetItem, else the title), and gives it to a friend by the same rules as new listings:
+// a friend code in the Custom label, else the sport rule. Everything else stays Nolan's. A card Nolan already moved by
+// hand, or that's already on a friend's list, is left alone. Run it again any time: it only adds what's missing.
+// Each call does a slice of the work (Cloudflare caps outside calls per request), so the owner page calls it until done.
+const IMPORT_KEY = (y) => "consign/import-" + y;
+export const TIERS_FROM = Date.UTC(2026, 11, 11, 6, 0);    // before the tiers, Nolan took a flat 20%
+export const TRACKER_FROM = Date.UTC(2026, 11, 10, 6, 0);  // sales before the tracker existed were paid outside it
+const yearRange = (y) => [Date.UTC(y, 0, 1, 6), Date.UTC(y + 1, 0, 1, 6)];   // Jan 1 to Jan 1, Nolan's time (Central)
+async function itemDetails(env, token, itemId) {
+  const body = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+<ItemID>${String(itemId).replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics></GetItemRequest>`;
+  const r = await fetch("https://api.ebay.com/ws/api.dll", {
+    method: "POST", body,
+    headers: { "content-type": "text/xml", "X-EBAY-API-SITEID": "0", "X-EBAY-API-COMPATIBILITY-LEVEL": "1349",
+      "X-EBAY-API-CALL-NAME": "GetItem", "X-EBAY-API-IAF-TOKEN": token },
+  });
+  const xml = await r.text();
+  if (!r.ok || /<Ack>Failure<\/Ack>/.test(xml)) return null;          // eBay drops ended listings after a while
+  let sport = null;
+  for (const m of tag(xml, "ItemSpecifics").matchAll(/<NameValueList>([\s\S]*?)<\/NameValueList>/g)) {
+    if (unxml(tag(m[1], "Name")).toLowerCase() !== "sport") continue;
+    const v = unxml(tag(m[1], "Value"));
+    sport = (RULE_SPORTS.find((s) => s.aspect.test(v)) || {}).key || "";
+  }
+  return { sport, image: bigImage(unxml(tag(tag(xml, "PictureDetails"), "GalleryURL")) || unxml(tag(tag(xml, "PictureDetails"), "PictureURL"))) };
+}
+
+export async function importYear(env, year, { restart } = {}) {
+  const DB = await cdb(env);
+  const token = await userToken(env);
+  if (!token) throw new Error("Connect eBay first");
+  const [from, to] = yearRange(year);
+  const st = (!restart && (await getDoc(env, IMPORT_KEY(year)))) || {};
+  const now = Date.now();
+  let calls = 0;
+  // 1. The year's orders, once per run (up to 40 pages of 200).
+  if (!st.ordersAt) {
+    const o = await orders(env, token, from, Math.min(to, now), 40);
+    calls += Math.ceil(o.list.length / 200) || 1;
+    const stmts = [];
+    for (const s of o.list) {
+      if (!s.item_id || s.dead) continue;
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, url, state, sale, fees, sold_at, order_id, first_seen, last_seen)
+        VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
+        sold_at = excluded.sold_at, order_id = excluded.order_id, title = COALESCE(cs_ebay.title, excluded.title), sku = COALESCE(NULLIF(cs_ebay.sku, ''), excluded.sku)`)
+        .bind(s.item_id, s.title, s.sku, "https://www.ebay.com/itm/" + s.item_id, s.sale, s.fees, s.sold_at, s.order_id, now, now));
+    }
+    for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+    Object.assign(st, { ordersAt: now, orders: o.list.filter((s) => !s.dead).length, more: o.more });
+  }
+  const friends = (await DB.prepare("SELECT id, name, code, rate FROM cs_friends").all()).results;
+  const byCode = new Map(friends.map((f) => [f.code, f])), byId = new Map(friends.map((f) => [f.id, f]));
+  const rules = await sportRules(env, DB);
+  const open = (await DB.prepare(`SELECT e.* FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
+    WHERE i.id IS NULL AND e.state = 'sold' AND e.sold_at >= ? AND e.sold_at < ? AND COALESCE(e.hidden, 0) != 1 ORDER BY e.sold_at`)
+    .bind(from, to).all()).results;
+  // 2. Sport for sales not checked yet: eBay's item specifics first (a few per call), else the title.
+  const need = open.filter((e) => e.sport == null && !byCode.has(codeOf(e.sku)));
+  const batch = need.slice(0, Math.max(0, 30 - calls));
+  const found = new Map();
+  for (let i = 0; i < batch.length; i += 6) {
+    const got = await Promise.all(batch.slice(i, i + 6).map((e) => itemDetails(env, token, e.item_id).catch(() => null)));
+    batch.slice(i, i + 6).forEach((e, k) => found.set(e.item_id, got[k]));
+  }
+  const stmts = [];
+  for (const e of batch) {
+    const d = found.get(e.item_id);
+    e.sport = d?.sport || titleSport(e.title);
+    if (d?.image && !e.image) e.image = d.image;
+    stmts.push(DB.prepare("UPDATE cs_ebay SET sport = ?, image = COALESCE(image, ?) WHERE item_id = ?").bind(e.sport, d?.image || null, e.item_id));
+  }
+  // 3. Give each sorted sale to its friend; the rest are Nolan's.
+  for (const e of open) {
+    const coded = byCode.get(codeOf(e.sku));
+    if (!coded && e.sport == null) continue;                 // not checked yet: next call
+    const f = coded || byId.get(rules[e.sport]);
+    if (!f) {
+      if (!e.hidden) stmts.push(DB.prepare("UPDATE cs_ebay SET hidden = 2 WHERE item_id = ?").bind(e.item_id));
+      continue;
+    }
+    const rate = e.sold_at < TIERS_FROM && isTiered(f.rate) ? 20 : f.rate;
+    stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, imported, added, updated)
+      VALUES (?, ?, ?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, 1, ?, ?)`).bind(newId(), f.id, e.title || "eBay item " + e.item_id, e.image || null,
+      e.url || "https://www.ebay.com/itm/" + e.item_id, e.item_id, e.sale, e.fees || 0, rate, e.sold_at, e.order_id, now, now));
+  }
+  for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+  const remaining = need.length - batch.length;
+  if (!remaining) st.doneAt = now;
+  await putDoc(env, IMPORT_KEY(year), st);
+  const added = (await DB.prepare(`SELECT f.name, COUNT(*) AS n FROM cs_items i JOIN cs_friends f ON f.id = i.friend_id
+    WHERE i.platform = 'ebay' AND i.sold_at >= ? AND i.sold_at < ? GROUP BY f.name ORDER BY f.name`).bind(from, to).all()).results;
+  const nolan = (await DB.prepare(`SELECT COUNT(*) AS n FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
+    WHERE i.id IS NULL AND e.state = 'sold' AND e.sold_at >= ? AND e.sold_at < ?`).bind(from, to).first()).n;
+  return { year, orders: st.orders, more: !!st.more, remaining, checked: batch.length,
+    friends: Object.fromEntries(added.map((r) => [r.name, r.n])), nolan, done: !remaining };
+}
+export async function importStatus(env, year) { return (await getDoc(env, IMPORT_KEY(year))) || null; }
+
 // ---------- views ----------
 export function itemOut(it, forFriend) {
   const sp = split(it) || {};
   const o = {
     id: it.id, title: it.title, image: it.image || "", url: it.url || "", platform: it.platform, status: statusOf(it),
     listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: isTiered(it.rate) ? TIERED : it.rate, net: sp.net ?? null, cut: sp.cut ?? null,
-    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null,
+    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null, imported: !!it.imported,
   };
   if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
   return o;
