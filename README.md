@@ -29,6 +29,19 @@ Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
 - **Sign-in safety:** after 10 wrong passwords or codes from one address in 15 minutes, that address waits 15 minutes.
 
+## Duplicates, parallels and TCDB (`/heritage`, Extras tab)
+- **Versions.** Every copy is Base or a named parallel (Chrome, Black Border, Flip Stock…). Each binder record keeps
+  `bv` (the version in the pocket, only when it differs from the checklist's own `parallel` column) and `ex`
+  (`{card: {version: copies}}`, every copy kept outside the binder; `""` is base). The old `qty` copy count is folded
+  into `ex` the first time the owner opens that binder.
+- **Adding cards.** Quick add has a Version box (Base by default). A card not in the binder goes in the pocket; another
+  copy of a version you already have goes to **Duplicates**; any other version goes to **Parallels** and never counts as
+  a duplicate of the base card. A card's dialog shows every copy with −/+, *Put in binder* (swap versions) and *In the pocket*.
+- **Extras tab.** Lists Duplicates and Parallels for the open binder, with Copy duplicates and CSV downloads.
+- **TCDB.** tcdb.com has no API and no file import (its owner has refused CSV import), so *Send to TCDB* lists, per TCDB
+  set (base, High Number for 720/725-card years, and each parallel as `<set> - <version>`), the numbers to tick in
+  *Update your collection…*, quantities, and the Trade list (duplicates). *CSV, every binder* gathers all binders.
+
 ## Recently added (`/api/recent`)
 Each time a card is added to a binder, `/api/collection` notes the year, number and time in doc `binder/added`
 (last 60; removing a card takes it off). The Heritage home shows the newest 12.

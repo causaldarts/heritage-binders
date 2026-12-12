@@ -1,10 +1,15 @@
 // One saved record per binder: { owned: {n: true}, photos: {n: id}, rot: {n: bool}, price: {n: dollars},
-//   qty: {n: copies 2+}, fav: {n: true}, vx: {id: {p: photo id, t: title, k: kind}} (vault showcase items) }.
+//   qty: {n: copies 2+} (old, read only: the page moves it into ex), fav: {n: true},
+//   vx: {id: {p: photo id, t: title, k: kind}} (vault showcase items),
+//   bv: {n: version in the binder pocket, "" = base} (only when it differs from the checklist),
+//   ex: {n: {version: copies kept outside the binder}} ("" = base; duplicates and parallels) }.
 // Anyone can read it; only the signed-in owner can change it.
 import { isOwner, json, getDoc, putDoc, setupProblem } from "../_lib/auth.js";
 
 const KEY = /^binder\/collection(-\d{4})?$/;
-const FIELDS = ["owned", "photos", "rot", "price", "qty", "fav", "vx"];
+const FIELDS = ["owned", "photos", "rot", "price", "qty", "fav", "vx", "bv", "ex"];
+const VERSION = /^[\w &/'.#()+-]{0,40}$/;   // a parallel's name, like "Chrome Refractor" or "Black Border"; "" is base
+export const cleanVersion = (v) => String(v || "").replace(/\s+/g, " ").trim();
 const KINDS = ["auto", "relic", "graded", "insert", "other"];
 
 export function clean(d) {
@@ -18,6 +23,18 @@ export function clean(d) {
       const v = src[k];
       if (f === "price") { if (v === null || (typeof v === "number" && isFinite(v) && v >= 0 && v <= 100000)) out[f][k] = v; continue; }
       if (f === "qty") { if (v === null || (Number.isInteger(v) && v >= 2 && v <= 999)) out[f][k] = v; continue; }
+      if (f === "bv") { if (v === null || (typeof v === "string" && VERSION.test(cleanVersion(v)))) out[f][k] = v === null ? null : cleanVersion(v); continue; }
+      if (f === "ex") {
+        if (v === null) { out[f][k] = null; continue; }
+        if (!v || typeof v !== "object" || Array.isArray(v)) continue;
+        const m = {};
+        for (const name of Object.keys(v).slice(0, 30)) {
+          const nm = cleanVersion(name), c = v[name];
+          if (VERSION.test(nm) && Number.isInteger(c) && c >= 1 && c <= 999) m[nm] = (m[nm] || 0) + c;
+        }
+        out[f][k] = Object.keys(m).length ? m : null;
+        continue;
+      }
       if (f === "fav") { if (v === null || v === true) out[f][k] = v; continue; }
       if (f === "vx") {
         if (v === null) { out[f][k] = null; continue; }
