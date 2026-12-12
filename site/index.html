@@ -111,6 +111,11 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
     </a>
   </nav>
 
+  <section id="featH" hidden aria-labelledby="fhT">
+    <h2 id="fhT">Featured</h2>
+    <div class="fresh" id="featRow"></div>
+  </section>
+
   <section id="fresh" hidden aria-labelledby="fT">
     <h2 id="fT">Just listed</h2>
     <div class="fresh" id="freshRow"></div>
@@ -160,10 +165,15 @@ fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;
   if(n)document.getElementById("sStat").textContent=n+" card"+(n==1?"":"s")+" listed";
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const money=v=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v||0);
+  const tile=i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="p">${money(i.price)}<span class="n">${esc(i.title)}</span></span></a>`;
+  // Featured: the cards picked on /shop, in that order.
+  const byId=new Map((d&&d.items||[]).map(i=>[String(i.id).split("|")[1]||String(i.id),i]));
+  const feat=(d&&d.featured||[]).map(id=>byId.get(id)).filter(i=>i&&i.image).slice(0,6);
+  if(feat.length){document.getElementById("featRow").innerHTML=feat.map(tile).join("");document.getElementById("featH").hidden=false}
   const newest=(d&&d.items||[]).filter(i=>i.image).sort((a,b)=>(Date.parse(b.listedAt)||0)-(Date.parse(a.listedAt)||0)).slice(0,6);
   if(newest.length>=3){
-    const money=v=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v||0);
-    document.getElementById("freshRow").innerHTML=newest.map(i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="p">${money(i.price)}<span class="n">${esc(i.title)}</span></span></a>`).join("");
+    document.getElementById("freshRow").innerHTML=newest.map(tile).join("");
     document.getElementById("fresh").hidden=false;
   }
 }).catch(()=>{});

@@ -60,6 +60,11 @@ search, Auctions / Buy It Now and sort. Each card opens the eBay listing. Linked
 `/api/shop` reads eBay's Browse API (Sports Mem, Cards & Fan Shop, one seller) and keeps the list for
 10 minutes, so visitors never hit eBay directly; if eBay is down it shows the last good list.
 
+**Featured cards.** Signed in as the owner (same sign-in as `/consign`), open `/shop` and tap *Edit featured*,
+then tap cards in the list to add or remove them (up to 12) and use the arrows to reorder. *Save* shows them at
+once in a Featured row at the top of `/shop` and above *Just listed* on the homepage. Cards that sell or end drop
+out by themselves. Stored in D1 (`shop/featured`).
+
 Whose listings: set `EBAY_SELLER` (the eBay user name, not the store name) in Cloudflare, or leave it out
 and the site looks up the account connected on `/consign` once and remembers it.
 

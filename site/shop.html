@@ -82,6 +82,28 @@ h1{margin:0;font:700 clamp(2.2rem,6vw,3.2rem)/1 var(--cond);text-transform:upper
 @keyframes sh{to{background-position:-200% 0}}
 footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;margin-top:36px;padding-top:16px;border-top:3px double rgba(31,58,95,.45);font:600 .95rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 footer a{color:var(--navy);text-decoration:none}
+/* featured */
+.feat{margin:0 0 22px}
+.feat-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}
+.feat-head h2{margin:0;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy);display:flex;align-items:center;gap:8px}
+.feat-head h2::before{content:"★";color:var(--mustard)}
+.feat-head .sp{flex:1}
+.feat .grid .card{border-top-color:var(--mustard)}
+.edit-bar{display:none;align-items:center;gap:10px;flex-wrap:wrap;background:#fff4d6;border:1px solid var(--mustard);border-radius:8px;padding:8px 12px;margin:0 0 12px;font-size:14px}
+.editing .edit-bar{display:flex}
+.edit-bar .sp{flex:1}
+.fslot{position:relative}
+[hidden]{display:none!important}
+.fctl{display:none;position:absolute;right:12px;top:40px;gap:4px;z-index:2}
+.editing .fctl{display:flex}
+.fctl button{width:32px;height:32px;box-shadow:0 2px 6px rgba(22,43,71,.25);border-radius:6px;border:1px solid var(--line-2);background:#fffdf6;color:var(--navy);font:700 15px var(--body);cursor:pointer}
+.fctl button.x{color:var(--red)}
+.editing .feat .card{pointer-events:none}
+.star{display:none;position:absolute;right:8px;bottom:8px;width:34px;height:34px;border-radius:50%;background:#fffdf6;border:2px solid var(--line-2);color:var(--line-2);font-size:20px;line-height:30px;text-align:center}
+.editing #grid .star{display:block}
+.editing #grid .card.on .star{background:var(--mustard);border-color:var(--mustard);color:var(--navy-2)}
+.editing #grid .card.on{outline:3px solid var(--mustard)}
+.feat-empty{padding:18px;text-align:center;color:var(--muted);border:1px dashed var(--mustard);border-radius:10px}
 /* filters */
 .chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
 .chips:empty{display:none}
@@ -126,6 +148,12 @@ footer a{color:var(--navy);text-decoration:none}
     <span class="count" id="count" aria-live="polite"></span>
   </div>
 
+  <section class="feat" id="feat" hidden aria-labelledby="featT">
+    <div class="feat-head"><h2 id="featT">Featured</h2><span class="sp"></span><button type="button" class="btn ghost" id="editFeat" hidden>Edit featured</button></div>
+    <div class="edit-bar" role="status"><span>Tap cards in the list below to feature them (up to 12). Use the arrows to change the order.</span><span class="sp"></span><button type="button" class="btn ghost" id="cancelFeat">Cancel</button><button type="button" class="btn" id="saveFeat">Save</button></div>
+    <div class="grid" id="featGrid"></div>
+  </section>
+
   <div class="tools" role="search">
     <input id="q" type="search" placeholder="Search player, team, set…" aria-label="Search the cards for sale" autocomplete="off">
     <div class="seg" role="group" aria-label="Listing type">
@@ -158,6 +186,10 @@ const $=s=>document.querySelector(s), grid=$("#grid");
 const STORE="https://www.ebay.com/str/mythicdugout";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=(v,c)=>v==null?"":new Intl.NumberFormat("en-US",{style:"currency",currency:c||"USD"}).format(v);
+// Featured: anyone sees the cards Nolan picked; signed in as owner (same sign-in as /consign) he edits them here.
+const OWNER=(()=>{try{const t=localStorage.getItem("heritage-owner-token")||"";return +t.split(".")[0]>Date.now()?t:""}catch(e){return ""}})();
+const MAX_FEAT=12, lid=id=>String(id||"").split("|")[1]||String(id||"");
+let featured=[], picks=null;   // picks: the list being edited, or null when not editing
 let all=[], type="all", sport="all", kinds=new Set(), shown=48;
 const PAGE=48, NEW_DAYS=7;
 const SPORTS=[["all","All sports"],["baseball","Baseball"],["basketball","Basketball"],["football","Football"],["hockey","Hockey"],["soccer","Soccer"],["racing","Racing"],["other","Other"]];
@@ -185,8 +217,8 @@ function card(it){
   const l=it.auction&&it.endsAt?left(it.endsAt):null;
   const ship=it.shipping===0||it.shipType==="FREE"?`<span class="free">Free shipping</span>`:it.shipping!=null?"+"+money(it.shipping,it.currency)+" ship":"";
   const sub=it.auction?(it.bids?it.bids+" bid"+(it.bids==1?"":"s"):"No bids yet")+(it.binPrice?" · BIN "+money(it.binPrice,it.currency):""):(it.condition||"");
-  return `<a class="card${it.auction?" auc":""}" href="${esc(it.url)}" rel="noopener" target="_blank" aria-label="${esc(it.title)}, ${money(it.price,it.currency)}, view on eBay">
-    <div class="ph">${img}<span class="tag${it.auction?" auc":""}">${it.auction?"Auction":"Buy It Now"}</span>${it.bestOffer?`<span class="tag offer">Offers</span>`:""}${isNew(it)?`<span class="tag new">New</span>`:""}</div>
+  return `<a class="card${it.auction?" auc":""}${picks&&picks.includes(lid(it.id))?" on":""}" data-id="${esc(lid(it.id))}" href="${esc(it.url)}" rel="noopener" target="_blank" aria-label="${esc(it.title)}, ${money(it.price,it.currency)}, view on eBay">
+    <div class="ph">${img}<span class="tag${it.auction?" auc":""}">${it.auction?"Auction":"Buy It Now"}</span>${it.bestOffer?`<span class="tag offer">Offers</span>`:""}${isNew(it)?`<span class="tag new">New</span>`:""}<span class="star" aria-hidden="true">★</span></div>
     <div class="body">
       <div class="title">${esc(it.title)}</div>
       ${l?`<span class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</span>`:""}
@@ -218,10 +250,10 @@ function trouble(){
 }
 
 grid.innerHTML=Array.from({length:8},()=>`<div class="skel"></div>`).join("");
-fetch("/api/shop").then(r=>r.json()).then(d=>{
+fetch("/api/shop",OWNER?{cache:"no-store"}:{}).then(r=>r.json()).then(d=>{
   grid.setAttribute("aria-busy","false");
   if(d.error&&!(d.items||[]).length)return trouble();
-  all=d.items||[]; chips(); draw(); soldList(d.sold||[]);
+  all=d.items||[]; featured=d.featured||[]; chips(); draw(); soldList(d.sold||[]); drawFeat();
 }).catch(()=>{grid.setAttribute("aria-busy","false");trouble()});
 
 function chips(){
@@ -246,6 +278,43 @@ $("#kinds").addEventListener("click",e=>{const b=e.target.closest("[data-kind]")
 document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
   type=b.dataset.type; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b)); reset();
 }));
+
+// ---------- Featured ----------
+function drawFeat(){
+  const ids=picks||featured, byId=new Map(all.map(it=>[lid(it.id),it]));
+  const list=ids.map(id=>byId.get(id)).filter(Boolean);
+  $("#feat").hidden=!(list.length||picks||(OWNER&&all.length));
+  $("#editFeat").hidden=!OWNER||!!picks;
+  document.body.classList.toggle("editing",!!picks);
+  $("#featGrid").innerHTML=list.length?list.map((it,i)=>`<div class="fslot">${card(it)}<span class="fctl"><button type="button" data-mv="${i}" data-d="-1" aria-label="Move earlier">‹</button><button type="button" data-mv="${i}" data-d="1" aria-label="Move later">›</button><button type="button" class="x" data-rm="${i}" aria-label="Remove from featured">✕</button></span></div>`).join("")
+    :`<div class="feat-empty" style="grid-column:1/-1">${picks?"Nothing featured yet. Tap cards below to add them.":"No featured cards yet. Tap Edit featured to pick some."}</div>`;
+}
+$("#editFeat").addEventListener("click",()=>{picks=featured.slice();drawFeat();draw();$("#feat").scrollIntoView({behavior:"smooth"})});
+$("#cancelFeat").addEventListener("click",()=>{picks=null;drawFeat();draw()});
+$("#saveFeat").addEventListener("click",async()=>{
+  const b=$("#saveFeat");b.disabled=true;b.textContent="Saving…";
+  try{
+    const r=await fetch("/api/shop",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+OWNER},body:JSON.stringify({featured:picks})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error||"save failed");
+    featured=j.featured;picks=null;drawFeat();draw();
+  }catch(e){alertBar("Couldn't save: "+e.message+(String(e.message).includes("sign in")?". Sign in again at /signin.":""))}
+  b.disabled=false;b.textContent="Save";
+});
+function alertBar(t){const s=document.querySelector(".edit-bar span");s.textContent=t;s.style.color="var(--red)"}
+$("#featGrid").addEventListener("click",e=>{
+  if(!picks)return;
+  const mv=e.target.closest("[data-mv]"),rm=e.target.closest("[data-rm]");
+  const ids=picks.filter(id=>all.some(it=>lid(it.id)===id));picks=ids;
+  if(mv){const i=+mv.dataset.mv,j=i+ +mv.dataset.d;if(j<0||j>=picks.length)return;[picks[i],picks[j]]=[picks[j],picks[i]]}
+  else if(rm)picks.splice(+rm.dataset.rm,1); else return;
+  drawFeat();draw();
+});
+grid.addEventListener("click",e=>{
+  if(!picks)return;const c=e.target.closest(".card");if(!c)return;e.preventDefault();
+  const id=c.dataset.id,i=picks.indexOf(id);
+  if(i>=0)picks.splice(i,1);else if(picks.length<MAX_FEAT)picks.push(id);else return alertBar("That's 12 already. Remove one first.");
+  drawFeat();draw();
+});
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
 </script>
 </body>

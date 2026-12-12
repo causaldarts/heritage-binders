@@ -1,9 +1,10 @@
 // Public "For sale" page: everything Nolan has live on eBay, for anyone (no sign-in).
-// GET /api/shop -> { items: [...], total, at, seller }
+// GET /api/shop -> { items: [...], total, at, seller, sold, featured: [eBay item numbers] }
+// POST /api/shop { featured: [...] } (owner) sets the Featured cards shown above the rest.
 // Whose listings: the EBAY_SELLER setting (an eBay user name) if set; otherwise the eBay account
 // connected on /consign (looked up once and remembered). Results are kept for 10 minutes so
 // visitors never hit eBay directly.
-import { json, getDoc, putDoc } from "../_lib/auth.js";
+import { json, getDoc, putDoc, isOwner } from "../_lib/auth.js";
 import { ebayProblem, sellerListings, sellerSports, sportFromTitle } from "../_lib/ebay.js";
 import { ebayUserId } from "../_lib/consign.js";
 
@@ -40,10 +41,34 @@ async function recentSold(env) {
   } catch { return []; }
 }
 
+// Featured cards: Nolan picks them on /shop when signed in. Kept apart from the 10-minute eBay list so a
+// change shows at once. Stored as eBay item numbers, in his order; ones that sell or end just drop out.
+const FEATURED_KEY = "shop/featured";
+const MAX_FEATURED = 12;
+const featuredIds = async (env) => ((await getDoc(env, FEATURED_KEY)) || {}).ids || [];
+
 const reply = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "public, max-age=120" } });
 
-export async function onRequestGet({ env }) {
+// POST /api/shop { featured: ["<eBay item number>", ...] }  (owner only) -> { featured }
+export async function onRequestPost({ request, env }) {
+  if (!(await isOwner(request, env))) return json({ error: "sign in first" }, 401);
+  let body = {}; try { body = await request.json(); } catch {}
+  const ids = [...new Set((Array.isArray(body.featured) ? body.featured : []).map((x) => legacyId(x)).filter((x) => /^\d{6,20}$/.test(x)))].slice(0, MAX_FEATURED);
+  await putDoc(env, FEATURED_KEY, { ids, at: Date.now() });
+  return json({ featured: ids });
+}
+
+export async function onRequestGet(ctx) {
+  const res = await listings(ctx);
+  if (res.status !== 200) return res;
+  const doc = await res.json();
+  const live = new Set((doc.items || []).map((it) => legacyId(it.id)));
+  doc.featured = (await featuredIds(ctx.env)).filter((id) => live.has(id));
+  return new Response(JSON.stringify(doc), { status: 200, headers: res.headers });
+}
+
+async function listings({ env }) {
   const problem = ebayProblem(env);
   if (problem) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
   const cached = await getDoc(env, CACHE_KEY);
