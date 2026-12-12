@@ -39,7 +39,7 @@ export async function ebayGet(env, path) {
   return r.json();
 }
 
-async function browse(env, params) {
+export async function browse(env, params) {
   const r = await fetch("https://api.ebay.com/buy/browse/v1/item_summary/search?" + new URLSearchParams(params), {
     headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
   });
