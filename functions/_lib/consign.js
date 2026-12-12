@@ -8,6 +8,7 @@
 //   EBAY_RUNAME                         (the "RuName" from developer.ebay.com > User Tokens; not a secret)
 // The refresh token eBay hands back is kept in the private D1 database, never in this repo.
 import { getDoc, putDoc } from "./auth.js";
+import { browse, SPORTS_CARD_SINGLES } from "./ebay.js";
 
 const enc = new TextEncoder();
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -44,6 +45,8 @@ export async function cdb(env) {
   ]);
   // Added later: each friend's sign-in code. Friends from before get one the first time /consign loads.
   try { await env.DB.prepare("ALTER TABLE cs_friends ADD COLUMN login TEXT").run(); } catch {}
+  // Added later: the sport of each eBay listing ('' = not one of the sport rules, NULL = not checked yet).
+  try { await env.DB.prepare("ALTER TABLE cs_ebay ADD COLUMN sport TEXT").run(); } catch {}
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS cs_friends_login ON cs_friends(login)").run();
   // Once, when tiers arrived (Dec 2026): friends on the old 20% default, and their unsold cards, move to the tiers.
   // Cards already sold keep the 20% they sold under.
@@ -227,6 +230,65 @@ async function orders(env, token, since) {
   return out;
 }
 
+// ---------- sport rules ----------
+// Card Dealer Pro owns the eBay Custom label, so most listings carry no friend code. Instead, a listing's sport
+// can decide whose it is (Nolan, Dec 2026: basketball -> Ryan, football -> Nick, NASCAR -> Connor).
+// Order of say: Nolan's own choice on /consign (moving a card) > a friend code in the Custom label > sport rule.
+// Everything else is Nolan's own ("Nolan" bucket). cs_ebay.hidden: 0 = not decided yet, 1 = Nolan put it in his bucket
+// by hand (rules never take it), 2 = in Nolan's bucket because no rule matched (a later rule or code can still take it).
+export const RULE_SPORTS = [
+  { key: "basketball", label: "Basketball", aspect: /basketball/i, title: /\b(basketball|nba|wnba|ncaa ?b|march madness)\b/i, code: "RYANW" },
+  { key: "football", label: "Football", aspect: /^(american )?football$/i, title: /\b(football|nfl)\b/i, code: "NICKW" },
+  { key: "racing", label: "NASCAR / racing", aspect: /racing|nascar|motor/i, title: /\b(nascar|racing|daytona)\b/i, code: "CFLYNN" },
+];
+const RULES_KEY = "consign/sport-rules";
+// { basketball: friendId|null, ... }. Until Nolan saves his own, each sport goes to the friend with the matching code, if any.
+export async function sportRules(env, DB) {
+  const saved = await getDoc(env, RULES_KEY);
+  if (saved) return saved;
+  const out = {};
+  for (const s of RULE_SPORTS) {
+    const f = await DB.prepare("SELECT id FROM cs_friends WHERE code = ?").bind(s.code).first();
+    out[s.key] = f ? f.id : null;
+  }
+  return out;
+}
+export async function saveSportRules(env, DB, body) {
+  const out = {};
+  for (const s of RULE_SPORTS) {
+    const id = body?.[s.key] || null;
+    out[s.key] = id && (await DB.prepare("SELECT 1 FROM cs_friends WHERE id = ?").bind(id).first()) ? id : null;
+  }
+  await putDoc(env, RULES_KEY, out);
+  return out;
+}
+export const titleSport = (title) => (RULE_SPORTS.find((s) => s.title.test(title || "")) || {}).key || "";
+// eBay's own "Sport" item specific for the seller's live listings: { itemId: sportKey or "" }.
+// "" = eBay's search knows the listing and it isn't in a rule sport. Missing = eBay's search hasn't indexed it yet.
+// Uses the public Browse API (app keys), a handful of calls, only when there are listings not checked yet.
+async function sportsFromEbay(env, seller) {
+  const out = {};
+  const page = async (params) => {
+    for (let offset = 0; offset < 1000; offset += 200) {
+      const j = await browse(env, { ...params, limit: "200", offset: String(offset) });
+      for (const it of j.itemSummaries || []) yield_(it);
+      if (!j.next) break;
+    }
+  };
+  let yield_ = (it) => { out[it.legacyItemId || String(it.itemId).split("|")[1]] = ""; };
+  const base = { category_ids: SPORTS_CARD_SINGLES, filter: "sellers:{" + seller + "}" };
+  await page(base);                                   // every listing eBay's search knows
+  const ref = await browse(env, { ...base, limit: "1", fieldgroups: "ASPECT_REFINEMENTS" });
+  const sportAspect = (ref.refinement?.aspectDistributions || []).find((a) => a.localizedAspectName === "Sport");
+  for (const v of sportAspect?.aspectValueDistributions || []) {
+    const rule = RULE_SPORTS.find((s) => s.aspect.test(v.localizedAspectValue));
+    if (!rule) continue;
+    yield_ = (it) => { out[it.legacyItemId || String(it.itemId).split("|")[1]] = rule.key; };
+    await page({ ...base, aspect_filter: "categoryId:" + SPORTS_CARD_SINGLES + ",Sport:{" + v.localizedAspectValue + "}" });
+  }
+  return out;
+}
+
 // ---------- sync ----------
 const codeOf = (sku) => String(sku || "").trim().split(/[-_ /.#]/)[0].toUpperCase();
 
@@ -244,6 +306,23 @@ export async function sync(env) {
     const items = (await DB.prepare("SELECT * FROM cs_items WHERE ebay_id IS NOT NULL OR (status = 'holding' AND platform = 'ebay')").all()).results;
     const byEbay = new Map(items.filter((i) => i.ebay_id).map((i) => [i.ebay_id, i]));
     const known = new Map((await DB.prepare("SELECT item_id FROM cs_ebay WHERE state = 'active'").all()).results.map((r) => [r.item_id, r]));
+    const seen = new Map((await DB.prepare("SELECT item_id, hidden, sport, first_seen FROM cs_ebay").all()).results.map((r) => [r.item_id, r]));
+    const rules = await sportRules(env, DB);
+    const friendById = new Map(friends.map((f) => [f.id, f]));
+    // Sport of each live listing not checked yet: eBay's Sport item specific, else words in the title.
+    // A listing eBay's search hasn't picked up yet (first 30 minutes) is tried again next time unless its title already says.
+    const sportOf = new Map();
+    const unchecked = live.filter((l) => seen.get(l.item_id)?.sport == null);
+    let fromEbay = {};
+    if (unchecked.length) {
+      try { const seller = await ebayUserId(env); if (seller) fromEbay = await sportsFromEbay(env, seller); } catch {}
+    }
+    for (const l of live) {
+      const prev = seen.get(l.item_id);
+      if (prev?.sport != null) { sportOf.set(l.item_id, prev.sport); continue; }
+      const s = fromEbay[l.item_id] || titleSport(l.title);
+      if (s || l.item_id in fromEbay || now - (prev?.first_seen || now) > 30 * 60e3) sportOf.set(l.item_id, s);
+    }
     const stmts = [];
 
     // 1. Live listings: remember them, keep linked cards "listed", and link by custom label when it names a friend.
@@ -254,14 +333,21 @@ export async function sync(env) {
         VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?) ON CONFLICT(item_id) DO UPDATE SET title = excluded.title, image = excluded.image,
         url = excluded.url, price = excluded.price, sku = excluded.sku, state = 'active', last_seen = excluded.last_seen`)
         .bind(l.item_id, l.title, l.image, l.url, l.price, l.sku, now, now));
+      if (sportOf.has(l.item_id) && seen.get(l.item_id)?.sport == null)
+        stmts.push(DB.prepare("UPDATE cs_ebay SET sport = ? WHERE item_id = ?").bind(sportOf.get(l.item_id), l.item_id));
       const it = byEbay.get(l.item_id);
       if (it) {
         if (it.status !== "sold") stmts.push(DB.prepare("UPDATE cs_items SET status = 'listed', title = ?, image = ?, url = ?, list_price = ?, updated = ? WHERE id = ?")
           .bind(l.title, l.image, l.url, l.price, now, it.id));
         continue;
       }
-      const f = byCode.get(codeOf(l.sku));
-      if (!f) continue;
+      if (seen.get(l.item_id)?.hidden === 1) continue;     // Nolan put it in his own bucket by hand
+      const f = byCode.get(codeOf(l.sku)) || friendById.get(rules[sportOf.get(l.item_id)]);
+      if (!f) {
+        // No friend: Nolan's card, once its sport is known (until then it shows as "checking").
+        if (sportOf.has(l.item_id) && !seen.get(l.item_id)?.hidden) stmts.push(DB.prepare("UPDATE cs_ebay SET hidden = 2 WHERE item_id = ?").bind(l.item_id));
+        continue;
+      }
       // A relisted card: same friend, same title, waiting "with Nolan" after its last listing ended.
       const again = items.find((i) => i.friend_id === f.id && i.status === "holding" && i.title === l.title);
       if (again) {
@@ -296,7 +382,8 @@ export async function sync(env) {
           "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
           .bind(s.sale, s.fees, s.sold_at, s.order_id, now, it.id));
       } else if (!it) {
-        const f = byCode.get(codeOf(s.sku));
+        const prev = seen.get(s.item_id);
+        const f = prev?.hidden === 1 ? null : byCode.get(codeOf(s.sku)) || friendById.get(rules[prev?.sport ?? titleSport(s.title)]);
         if (f) {
           stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, url, added, updated)
             VALUES (?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, s.title, s.item_id, s.sale, s.fees, f.rate, s.sold_at,

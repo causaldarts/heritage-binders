@@ -2,7 +2,7 @@
 // GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json } from "../../_lib/auth.js";
-import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION } from "../../_lib/consign.js";
+import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS } from "../../_lib/consign.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -20,7 +20,7 @@ async function state(env) {
     DB.prepare("SELECT * FROM cs_items ORDER BY COALESCE(sold_at, added) DESC").all(),
     DB.prepare("SELECT * FROM cs_payouts ORDER BY paid_at DESC").all(),
     DB.prepare(`SELECT e.* FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
-      WHERE i.id IS NULL AND e.hidden = 0 AND (e.state = 'active' OR (e.state = 'sold' AND e.sold_at > ?))
+      WHERE i.id IS NULL AND (e.state = 'active' OR (e.state = 'sold' AND e.sold_at > ?))
       ORDER BY e.first_seen DESC LIMIT 500`).bind(Date.now() - 60 * 864e5).all(),
     DB.prepare("SELECT friend_id, version, name, accepted_at, terms FROM cs_agreements ORDER BY accepted_at DESC").all(),
   ]);
@@ -37,7 +37,9 @@ async function state(env) {
     items: I.map((i) => itemOut(i, false)),
     payouts: P.map((p) => ({ id: p.id, friendId: p.friend_id, amount: p.amount, paidAt: p.paid_at, method: p.method || "", note: p.note || "" })),
     inbox: inbox.results.map((e) => ({ ebayId: e.item_id, title: e.title, image: e.image || "", url: e.url || "https://www.ebay.com/itm/" + e.item_id,
-      price: e.price, sku: e.sku || "", state: e.state, sale: e.sale, fees: e.fees, soldAt: e.sold_at })),
+      price: e.price, sku: e.sku || "", state: e.state, sale: e.sale, fees: e.fees, soldAt: e.sold_at,
+      sport: e.sport, bucket: e.hidden ? "nolan" : "checking" })),
+    rules: await sportRules(env, DB), ruleSports: RULE_SPORTS.map(({ key, label }) => ({ key, label })),
     ebay: await ebayStatus(env),
     tiers: TIERS,
   };
@@ -100,6 +102,7 @@ const ACTIONS = {
     }
     if (stmts.length) await DB.batch(stmts);
   },
+  async setRules(DB, b, env) { await saveSportRules(env, DB, b.rules || {}); },
   async hide(DB, b) {
     const ids = (b.ebayIds || []).slice(0, 500).map(String);
     if (ids.length) await DB.batch(ids.map((id) => DB.prepare("UPDATE cs_ebay SET hidden = 1 WHERE item_id = ?").bind(id)));
@@ -118,6 +121,13 @@ const ACTIONS = {
   async updateItem(DB, b) {
     const it = await DB.prepare("SELECT * FROM cs_items WHERE id = ?").bind(b.id).first();
     if (!it) throw new Error("Card not found");
+    if (b.friendId === "nolan") {                    // Move it to Nolan's own cards: rules won't take it back.
+      if (it.payout_id) throw new Error("This card is part of a payout. Undo the payout first.");
+      const stmts = [DB.prepare("DELETE FROM cs_items WHERE id = ?").bind(it.id)];
+      if (it.ebay_id) stmts.push(DB.prepare("UPDATE cs_ebay SET hidden = 1 WHERE item_id = ?").bind(it.ebay_id));
+      await DB.batch(stmts);
+      return;
+    }
     if (it.payout_id && (b.sale !== undefined || b.fees !== undefined)) throw new Error("This card is already paid out. Undo that payout first to change its numbers.");
     const v = {
       title: b.title !== undefined ? str(b.title, 200) || it.title : it.title,
@@ -183,7 +193,7 @@ export async function onRequestPost({ request, env }) {
   if (b.action === "disconnectEbay") { await disconnect(env); return json(await state(env)); }
   const fn = ACTIONS[b.action];
   if (!fn) return json({ error: "unknown action" }, 400);
-  try { await fn(await cdb(env), b); }
+  try { await fn(await cdb(env), b, env); }
   catch (e) { return json({ error: e.message }, 400); }
   return json(await state(env));
 }

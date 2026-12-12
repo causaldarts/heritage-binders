@@ -59,6 +59,7 @@ h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.35)}
 .tp{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--line)}
 .tp>span{flex:1}.tp .amt{font:700 1.2rem var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
 .paylist{margin:10px 0 2px}.paylist td{vertical-align:top}.paylist .muted{font-size:.8rem}
+.rules{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.rules .fl{margin:0;min-width:170px;flex:1}
 .agree.ok{color:var(--green)}.agree.no{color:var(--red)}
 .terms{margin:10px 0 0;padding-left:20px;font-size:.92rem}.terms li{margin:4px 0}
 .fr .login{font-size:.85rem;color:var(--muted);margin:-2px 0 8px}
@@ -175,7 +176,7 @@ function render(){
   const f=fid&&D.friends.find(x=>x.id===fid);if(!f)fid=null;
   const inboxN=D.inbox.length;
   let h=(flash?`<p class="${flash[0]==="!"?"err":"ok"}">${esc(flash.replace(/^!/,""))}</p>`:"")+syncBox();
-  h+=`<nav class="tabs"><button class="tab" data-v="friends" aria-pressed="${view==="friends"&&!fid}">Friends<span class="n">${D.friends.length}</span></button><button class="tab" data-v="inbox" aria-pressed="${view==="inbox"}">Not linked yet<span class="n">${inboxN}</span></button><button class="tab" data-v="tax" aria-pressed="${view==="tax"&&!fid}">Taxes</button>${f?`<button class="tab" aria-pressed="true">${esc(f.name)}</button>`:""}</nav>`;
+  h+=`<nav class="tabs"><button class="tab" data-v="friends" aria-pressed="${view==="friends"&&!fid}">Friends<span class="n">${D.friends.length}</span></button><button class="tab" data-v="inbox" aria-pressed="${view==="inbox"}">Nolan's cards<span class="n">${inboxN}</span></button><button class="tab" data-v="tax" aria-pressed="${view==="tax"&&!fid}">Taxes</button>${f?`<button class="tab" aria-pressed="true">${esc(f.name)}</button>`:""}</nav>`;
   if(f)h+=friendHtml(f);else if(view==="inbox")h+=inboxHtml();else if(view==="tax")h+=taxHtml();else h+=friendsHtml();
   $("main").innerHTML=h;flash="";wire();
 }
@@ -192,12 +193,18 @@ function friendsHtml(){
     <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Pay</button>`:""}<button class="ghost sm" data-invite="${f.id}">Copy sign-in</button><button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
 }
 function inboxHtml(){
-  if(!D.ebay.connected)return `<div class="empty">Connect eBay first. Your new listings will show up here so you can link them to a friend.</div>`;
-  if(!D.inbox.length)return `<div class="empty">Every recent listing is linked or hidden. Listings whose Custom label starts with a friend's code link on their own.</div>`;
+  if(!D.ebay.connected)return `<div class="empty">Connect eBay first. Your listings will show up here, and the ones for Ryan, Nick and Connor move to them on their own.</div>`;
   const opts=D.friends.map(f=>`<option value="${f.id}">${esc(f.name)} (${esc(f.code)})</option>`).join("");
-  return `<p class="muted">Your eBay listings that aren't linked to a friend. Tick a batch, pick who they belong to, and link them. Hide your own cards so they stay out of the way.</p>
-  <div class="bar"><label><input type="checkbox" id="all"> All</label><span class="sp"></span><select id="who"><option value="">Pick a friend…</option>${opts}</select><button id="link">Link</button><button class="ghost" id="hide">Mine, hide</button></div>
-  <div class="rows">${D.inbox.map(e=>`<label class="row"><input type="checkbox" data-pick="${esc(e.ebayId)}"${picked.has(e.ebayId)?" checked":""}>${ph(e.image)}<div><div class="tt">${esc(e.title)}</div><div class="sub"><span class="st ${e.state}">${e.state==="sold"?"Sold "+day(e.soldAt):"Listed"}</span>${e.sku?"Custom label "+esc(e.sku)+" · ":""}<a href="${esc(e.url)}" target="_blank" rel="noopener">eBay ${esc(e.ebayId)}</a></div></div><div class="r"><b>${$$(e.state==="sold"?e.sale:e.price)}</b></div></label>`).join("")}</div>`;
+  const rules=`<div class="box"><h3 style="margin:0 0 4px;font:700 1.2rem var(--cond);text-transform:uppercase;color:var(--navy)">Auto-assign by sport</h3>
+    <p class="muted" style="margin:0 0 8px">New eBay listings go to the friend for their sport (eBay's Sport item specific, or the title). Everything else stays here as yours. A friend code in the Custom label, or a card you move by hand, always wins.</p>
+    <div class="rules">${(D.ruleSports||[]).map(s=>`<label class="fl">${esc(s.label)}<select data-rule="${s.key}"><option value="">Nolan (keep)</option>${D.friends.map(f=>`<option value="${f.id}"${D.rules?.[s.key]===f.id?" selected":""}>${esc(f.name)}</option>`).join("")}</select></label>`).join("")}<button id="saveRules" class="sm">Save</button></div></div>`;
+  const checking=D.inbox.filter(e=>e.bucket==="checking"),mine=D.inbox.filter(e=>e.bucket!=="checking");
+  const row=e=>`<label class="row"><input type="checkbox" data-pick="${esc(e.ebayId)}"${picked.has(e.ebayId)?" checked":""}>${ph(e.image)}<div><div class="tt">${esc(e.title)}</div><div class="sub"><span class="st ${e.state}">${e.state==="sold"?"Sold "+day(e.soldAt):"Listed"}</span>${e.sku?"Custom label "+esc(e.sku)+" · ":""}<a href="${esc(e.url)}" target="_blank" rel="noopener">eBay ${esc(e.ebayId)}</a></div></div><div class="r"><b>${$$(e.state==="sold"?e.sale:e.price)}</b></div></label>`;
+  return `${rules}<p class="muted">Your own listings. To move some to a friend, tick them, pick the friend and tap Move.</p>
+  <div class="bar"><label><input type="checkbox" id="all"> All</label><span class="sp"></span><select id="who"><option value="">Pick a friend…</option>${opts}</select><button id="link">Move to friend</button>${checking.length?`<button class="ghost" id="hide">Keep as mine</button>`:""}</div>
+  ${checking.length?`<h2>Checking sport <span class="muted" style="font:500 .9rem var(--body);text-transform:none">${checking.length} new, sorted within 30 minutes</span></h2><div class="rows">${checking.map(row).join("")}</div>`:""}
+  <h2>Nolan's cards <span class="muted" style="font:500 .9rem var(--body);text-transform:none">${mine.length}</span></h2>
+  ${mine.length?`<div class="rows">${mine.map(row).join("")}</div>`:`<div class="empty">None right now.</div>`}`;
 }
 // ---------- yearly tax report ----------
 // Every consigned card sold in the year (by sale date), plus the Venmo payments sent in the year.
@@ -266,7 +273,7 @@ function friendHtml(f){
     <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
     ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
   <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
-  <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, link listings from <i>Not linked yet</i>, or add cards here.</div>`}</div>
+  <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, move listings from <i>Nolan's cards</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
 }
 
@@ -303,7 +310,7 @@ function editForm(it){
   dialog(`<h3>Edit card</h3>
   <label class="fl">Title<input name="title" value="${esc(it.title)}"></label>
   <div class="two"><label class="fl">Status<select name="status">${["holding","listed","sold","returned"].map(s=>`<option value="${s}"${(it.status==="paid"?"sold":it.status)===s?" selected":""}>${{holding:"With you",listed:"Listed",sold:"Sold",returned:"Returned to friend"}[s]}</option>`).join("")}</select></label>
-  <label class="fl">Belongs to<select name="friendId">${D.friends.map(f=>`<option value="${f.id}"${f.id===it.friendId?" selected":""}>${esc(f.name)}</option>`).join("")}</select></label></div>
+  <label class="fl">Belongs to<select name="friendId">${D.friends.map(f=>`<option value="${f.id}"${f.id===it.friendId?" selected":""}>${esc(f.name)}</option>`).join("")}<option value="nolan">Nolan (my own card)</option></select></label></div>
   <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" value="${dol(it.sale)}"${locked?" disabled":""}></label><label class="fl">Fees<input name="fees" type="number" step="0.01" value="${dol(it.fees)}"${locked?" disabled":""}></label></div>
   <label class="fl">Asking price<input name="listPrice" type="number" step="0.01" value="${dol(it.listPrice)}"></label>
   ${rateFields(it.rate)}
@@ -393,8 +400,9 @@ function wire(){
   q("[data-undo]",b=>b.onclick=()=>act({action:"undoPayout",id:b.dataset.undo},"Payment removed."));
   q("[data-pick]",c=>c.onchange=()=>{c.checked?picked.add(c.dataset.pick):picked.delete(c.dataset.pick)});
   if($("all"))$("all").onchange=e=>{q("[data-pick]",c=>{c.checked=e.target.checked;c.onchange()})};
-  if($("link"))$("link").onclick=async()=>{const w=$("who").value;if(!w)return alertBox("Pick a friend first");if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"assign",friendId:w,ebayIds:[...picked]},`Linked ${n} to ${friendName(w)}.`))picked.clear(),render()};
-  if($("hide"))$("hide").onclick=async()=>{if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"hide",ebayIds:[...picked]},`Hid ${n}.`))picked.clear(),render()};
+  if($("link"))$("link").onclick=async()=>{const w=$("who").value;if(!w)return alertBox("Pick a friend first");if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"assign",friendId:w,ebayIds:[...picked]},`Moved ${n} to ${friendName(w)}.`))picked.clear(),render()};
+  if($("saveRules"))$("saveRules").onclick=()=>{const rules={};q("[data-rule]",s=>rules[s.dataset.rule]=s.value||null);act({action:"setRules",rules},"Sport rules saved. They apply to new listings and to your cards here on the next eBay check.")};
+  if($("hide"))$("hide").onclick=async()=>{if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"hide",ebayIds:[...picked]},`Kept ${n} as yours.`))picked.clear(),render()};
   if($("connect"))$("connect").onclick=async()=>{try{location.href=(await api("/api/consign/ebay-connect")).url}catch(e){alertBox(e.message)}};
   if($("taxYear"))$("taxYear").onchange=e=>{taxYear=+e.target.value;render()};
   if($("taxCsv"))$("taxCsv").onclick=taxCsv;
