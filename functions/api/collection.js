@@ -54,10 +54,29 @@ export async function onRequest({ request, env }) {
   let body;
   try { body = clean(await request.json()); } catch { return json({ error: "bad data" }, 400); }
   let doc = body;
+  let before = null;
   if (url.searchParams.get("merge")) {
     doc = (await getDoc(env, key)) || {};
+    before = { ...(doc.owned || {}) };
     for (const f of FIELDS) if (body[f]) doc[f] = Object.assign(doc[f] || {}, body[f]);
   }
   await putDoc(env, key, tidy(doc));
+  if (before && body.owned) await logAdds(env, key, before, body.owned).catch(() => {});
   return json({ ok: true });
+}
+
+// "Recently added" on /heritage: the last cards added, newest first. { list: [{ y, n, at }] } in doc binder/added.
+// Kept from here (not by the page) so every way of adding a card counts. Removing a card takes it back off.
+export const ADDED_KEY = "binder/added";
+const MAX_ADDED = 60;
+async function logAdds(env, key, before, owned) {
+  const y = key === "binder/collection" ? 2026 : +key.slice(-4);
+  const now = Date.now();
+  const added = Object.keys(owned).filter((n) => owned[n] === true && before[n] !== true).map((n) => +n);
+  const removed = new Set(Object.keys(owned).filter((n) => owned[n] !== true).map((n) => +n));
+  if (!added.length && !removed.size) return;
+  const log = (await getDoc(env, ADDED_KEY)) || { list: [] };
+  let list = log.list.filter((e) => !(e.y === y && (removed.has(e.n) || added.includes(e.n))));
+  list = added.map((n) => ({ y, n, at: now })).concat(list).slice(0, MAX_ADDED);
+  await putDoc(env, ADDED_KEY, { list });
 }

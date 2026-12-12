@@ -82,6 +82,24 @@ h1{margin:0;font:700 clamp(2.2rem,6vw,3.2rem)/1 var(--cond);text-transform:upper
 @keyframes sh{to{background-position:-200% 0}}
 footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 12px;margin-top:36px;padding-top:16px;border-top:3px double rgba(31,58,95,.45);font:600 .95rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 footer a{color:var(--navy);text-decoration:none}
+/* filters */
+.chips{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%}
+.chips:empty{display:none}
+.chip{font:600 .86rem var(--cond);letter-spacing:.06em;text-transform:uppercase;background:#fffdf6;color:var(--navy);border:1px solid var(--line-2);border-radius:999px;padding:5px 11px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
+.chip small{font:inherit;opacity:.7;margin-left:4px}
+.price-rng{display:flex;align-items:center;gap:6px;font:600 .86rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.tools .price-rng input{width:78px;flex:none}
+.tag.new{top:auto;bottom:8px;background:var(--green)}
+.more{display:flex;justify-content:center;margin-top:18px}
+.sold{margin-top:34px}
+.sold h2{margin:0 0 10px;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+.sold-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.sold-row a{display:flex;gap:8px;align-items:center;text-decoration:none;color:inherit;background:var(--surface);border:1px solid var(--line);border-left:5px solid var(--green);border-radius:8px;padding:8px}
+.sold-row img{width:44px;height:44px;object-fit:contain;flex:none;background:#efe3c6;border-radius:4px}
+.sold-row .t{font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sold-row b{display:block;font:700 1.05rem var(--cond);color:var(--green)}
+.sold-row span.d{font-size:11.5px;color:var(--muted)}
 @media (max-width:560px){
   .home b{font-size:1.2rem} header nav .btn span{display:none}
   .grid{grid-template-columns:repeat(2,1fr);gap:10px}
@@ -97,6 +115,7 @@ footer a{color:var(--navy);text-decoration:none}
   <a class="home" href="/" aria-label="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="42" height="42" alt=""><b>Gavel <i>&amp;</i> Glove</b></a>
   <span class="sp"></span>
   <nav aria-label="Elsewhere">
+    <a class="btn ghost" href="/heritage">Binders</a>
     <a class="btn ghost" href="https://www.instagram.com/gavel_and_glove/" rel="noopener" aria-label="Instagram">IG<span>&nbsp;@gavel_and_glove</span></a>
     <a class="btn red" href="https://www.ebay.com/str/mythicdugout" rel="noopener">eBay<span>&nbsp;store</span></a>
   </nav>
@@ -120,9 +139,15 @@ footer a{color:var(--navy);text-decoration:none}
       <option value="low">Price: low to high</option>
       <option value="high">Price: high to low</option>
     </select>
+    <label class="price-rng">$ <input id="pmin" type="number" min="0" inputmode="decimal" placeholder="Min" aria-label="Lowest price"> to <input id="pmax" type="number" min="0" inputmode="decimal" placeholder="Max" aria-label="Highest price"></label>
+    <div class="chips" id="sports" role="group" aria-label="Sport"></div>
+    <div class="chips" id="kinds" role="group" aria-label="Card type"></div>
   </div>
 
   <div class="grid" id="grid" aria-busy="true"></div>
+  <div class="more" id="more" hidden><button type="button" class="btn" id="moreBtn">Show more</button></div>
+
+  <section class="sold" id="sold" hidden aria-labelledby="soldT"><h2 id="soldT">Recently sold</h2><div class="sold-row" id="soldRow"></div></section>
 
   <footer>
     <a href="/">Home</a> · <a href="https://www.instagram.com/gavel_and_glove/" rel="noopener">Instagram</a> · <a href="https://www.ebay.com/str/mythicdugout" rel="noopener">eBay store</a> · <a href="https://share.collx.app/MythicDugout" rel="noopener">CollX</a>
@@ -133,7 +158,17 @@ const $=s=>document.querySelector(s), grid=$("#grid");
 const STORE="https://www.ebay.com/str/mythicdugout";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=(v,c)=>v==null?"":new Intl.NumberFormat("en-US",{style:"currency",currency:c||"USD"}).format(v);
-let all=[], type="all";
+let all=[], type="all", sport="all", kinds=new Set(), shown=48;
+const PAGE=48, NEW_DAYS=7;
+const SPORTS=[["all","All sports"],["baseball","Baseball"],["basketball","Basketball"],["football","Football"],["hockey","Hockey"],["soccer","Soccer"],["racing","Racing"],["other","Other"]];
+const TITLE_SPORT=[["baseball",/\b(baseball|mlb|bowman|heritage|milb)\b/i],["basketball",/\b(basketball|nba|wnba|hoops)\b/i],["football",/\b(football|nfl)\b/i],["hockey",/\b(hockey|nhl)\b/i],["soccer",/\b(soccer|premier league|mls|fifa)\b/i],["racing",/\b(nascar|racing|formula 1|f1)\b/i]];
+const sportOf=it=>it.sport||(TITLE_SPORT.find(([,r])=>r.test(it.title))||["other"])[0];
+const isNew=it=>Date.now()-(Date.parse(it.listedAt)||0)<NEW_DAYS*864e5;
+const KINDS=[["new","New this week",isNew],
+  ["graded","Graded",it=>/^graded/i.test(it.condition||"")||/\b(psa|bgs|sgc|cgc|tag) ?\d/i.test(it.title)],
+  ["auto","Autos",it=>/\b(auto|autos|autograph|autographed|signed|signature)\b/i.test(it.title)],
+  ["numbered","Numbered",it=>/(^|[\s#(])\/\s?\d{1,4}\b|\bnumbered\b/i.test(it.title)],
+  ["rookie","Rookies",it=>/\b(rc|rookie|1st bowman)\b/i.test(it.title)]];
 
 function left(endsAt){
   const ms=Date.parse(endsAt)-Date.now();
@@ -151,7 +186,7 @@ function card(it){
   const ship=it.shipping===0||it.shipType==="FREE"?`<span class="free">Free shipping</span>`:it.shipping!=null?"+"+money(it.shipping,it.currency)+" ship":"";
   const sub=it.auction?(it.bids?it.bids+" bid"+(it.bids==1?"":"s"):"No bids yet")+(it.binPrice?" · BIN "+money(it.binPrice,it.currency):""):(it.condition||"");
   return `<a class="card${it.auction?" auc":""}" href="${esc(it.url)}" rel="noopener" target="_blank" aria-label="${esc(it.title)}, ${money(it.price,it.currency)}, view on eBay">
-    <div class="ph">${img}<span class="tag${it.auction?" auc":""}">${it.auction?"Auction":"Buy It Now"}</span>${it.bestOffer?`<span class="tag offer">Offers</span>`:""}</div>
+    <div class="ph">${img}<span class="tag${it.auction?" auc":""}">${it.auction?"Auction":"Buy It Now"}</span>${it.bestOffer?`<span class="tag offer">Offers</span>`:""}${isNew(it)?`<span class="tag new">New</span>`:""}</div>
     <div class="body">
       <div class="title">${esc(it.title)}</div>
       ${l?`<span class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</span>`:""}
@@ -162,13 +197,19 @@ function card(it){
 
 function draw(){
   const words=$("#q").value.toLowerCase().split(/\s+/).filter(Boolean);
-  let list=all.filter(it=>(type==="all"||(type==="auction"?it.auction:!it.auction))&&words.every(w=>it.title.toLowerCase().includes(w)));
+  const lo=parseFloat($("#pmin").value), hi=parseFloat($("#pmax").value);
+  const kf=KINDS.filter(k=>kinds.has(k[0]));
+  let list=all.filter(it=>(type==="all"||(type==="auction"?it.auction:!it.auction))&&words.every(w=>it.title.toLowerCase().includes(w))
+    &&(sport==="all"||sportOf(it)===sport)&&kf.every(k=>k[2](it))
+    &&(isNaN(lo)||(it.price??0)>=lo)&&(isNaN(hi)||(it.price??0)<=hi));
   const s=$("#sort").value, end=it=>it.auction&&it.endsAt?Date.parse(it.endsAt):Infinity;
   const by={new:(a,b)=>(Date.parse(b.listedAt)||0)-(Date.parse(a.listedAt)||0),ending:(a,b)=>end(a)-end(b),low:(a,b)=>(a.price??0)-(b.price??0),high:(a,b)=>(b.price??0)-(a.price??0)}[s];
   list.sort(by);
   $("#count").textContent=all.length?(list.length===all.length?all.length+" card"+(all.length==1?"":"s")+" listed":list.length+" of "+all.length+" shown"):"";
-  grid.innerHTML=list.length?list.map(card).join(""):
-    all.length?`<div class="empty" style="grid-column:1/-1"><p>Nothing matches that. Try fewer words.</p></div>`
+  $("#more").hidden=list.length<=shown;
+  if(list.length>shown)$("#moreBtn").textContent=`Show more (${list.length-shown} left)`;
+  grid.innerHTML=list.length?list.slice(0,shown).map(card).join(""):
+    all.length?`<div class="empty" style="grid-column:1/-1"><p>Nothing matches that. Try fewer filters.</p></div>`
     :`<div class="empty" style="grid-column:1/-1"><p>Nothing listed right this minute. New cards drop often, so follow along on Instagram.</p><a class="btn" href="https://www.instagram.com/gavel_and_glove/" rel="noopener">Follow @gavel_and_glove</a></div>`;
 }
 
@@ -180,13 +221,30 @@ grid.innerHTML=Array.from({length:8},()=>`<div class="skel"></div>`).join("");
 fetch("/api/shop").then(r=>r.json()).then(d=>{
   grid.setAttribute("aria-busy","false");
   if(d.error&&!(d.items||[]).length)return trouble();
-  all=d.items||[]; draw();
+  all=d.items||[]; chips(); draw(); soldList(d.sold||[]);
 }).catch(()=>{grid.setAttribute("aria-busy","false");trouble()});
 
-$("#q").addEventListener("input",draw);
-$("#sort").addEventListener("change",draw);
+function chips(){
+  const n={}; for(const it of all){const s=sportOf(it);n[s]=(n[s]||0)+1}
+  const sp=SPORTS.filter(([k])=>k==="all"||n[k]);
+  $("#sports").innerHTML=sp.length>2?sp.map(([k,l])=>`<button type="button" class="chip" data-sport="${k}" aria-pressed="${k===sport}">${l}${k!=="all"?`<small>${n[k]}</small>`:""}</button>`).join(""):"";
+  $("#kinds").innerHTML=KINDS.map(([k,l,f])=>{const c=all.filter(f).length;return c?`<button type="button" class="chip" data-kind="${k}" aria-pressed="${kinds.has(k)}">${l}<small>${c}</small></button>`:""}).join("");
+}
+function soldList(s){
+  if(!s.length)return;
+  const ago=t=>{const d=Math.floor((Date.now()-Date.parse(t))/864e5);return d<1?"today":d===1?"yesterday":d<30?d+" days ago":new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
+  $("#soldRow").innerHTML=s.map(x=>`<a href="${esc(x.url)}" rel="noopener" target="_blank">${x.image?`<img src="/api/img?u=${encodeURIComponent(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<div><div class="t">${esc(x.title)}</div><b>${money(x.price)}</b><span class="d">Sold ${ago(x.soldAt)}</span></div></a>`).join("");
+  $("#sold").hidden=false;
+}
+const reset=()=>{shown=PAGE;draw()};
+$("#q").addEventListener("input",reset);
+$("#sort").addEventListener("change",reset);
+$("#pmin").addEventListener("input",reset);$("#pmax").addEventListener("input",reset);
+$("#moreBtn").addEventListener("click",()=>{shown+=PAGE;draw()});
+$("#sports").addEventListener("click",e=>{const b=e.target.closest("[data-sport]");if(!b)return;sport=b.dataset.sport;chips();reset()});
+$("#kinds").addEventListener("click",e=>{const b=e.target.closest("[data-kind]");if(!b)return;const k=b.dataset.kind;kinds.has(k)?kinds.delete(k):kinds.add(k);chips();reset()});
 document.querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{
-  type=b.dataset.type; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b)); draw();
+  type=b.dataset.type; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b)); reset();
 }));
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
 </script>

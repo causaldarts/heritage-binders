@@ -153,3 +153,34 @@ export async function sellerListings(env, seller) {
   }
   return { items: out, total };
 }
+
+// ---------- sport of each listing, for the For Sale filter ----------
+// eBay's own "Sport" item specific is the best answer; the title is the fallback for listings eBay's
+// search hasn't indexed yet or that sit outside Sports Trading Card Singles.
+export const SHOP_SPORTS = [
+  { key: "baseball", aspect: /baseball/i, title: /\b(baseball|mlb|bowman|heritage|allen ?& ?ginter|stadium club baseball|topps (chrome|update|series)|milb)\b/i },
+  { key: "basketball", aspect: /basketball/i, title: /\b(basketball|nba|wnba|hoops|ncaa ?b)\b/i },
+  { key: "football", aspect: /^(american )?football$/i, title: /\b(football|nfl|ncaa ?f)\b/i },
+  { key: "hockey", aspect: /hockey/i, title: /\b(hockey|nhl|upper deck young guns)\b/i },
+  { key: "soccer", aspect: /soccer|^football \(soccer\)$/i, title: /\b(soccer|premier league|mls|uefa|fifa|bundesliga|la liga)\b/i },
+  { key: "racing", aspect: /racing|nascar|motor|formula/i, title: /\b(nascar|racing|daytona|formula 1|f1)\b/i },
+];
+export const sportFromTitle = (t) => (SHOP_SPORTS.find((s) => s.title.test(t || "")) || {}).key || "";
+
+// { legacyItemId: sportKey } for one seller's live card singles, from eBay's Sport refinement.
+export async function sellerSports(env, seller) {
+  const out = {};
+  const base = { category_ids: SPORTS_CARD_SINGLES, filter: "sellers:{" + seller + "}" };
+  const ref = await browse(env, { ...base, limit: "1", fieldgroups: "ASPECT_REFINEMENTS" });
+  const aspect = (ref.refinement?.aspectDistributions || []).find((a) => a.localizedAspectName === "Sport");
+  for (const v of aspect?.aspectValueDistributions || []) {
+    const key = (SHOP_SPORTS.find((s) => s.aspect.test(v.localizedAspectValue)) || {}).key || "other";
+    for (let offset = 0; offset < 1000; offset += 200) {
+      const j = await browse(env, { ...base, limit: "200", offset: String(offset),
+        aspect_filter: "categoryId:" + SPORTS_CARD_SINGLES + ",Sport:{" + v.localizedAspectValue + "}" });
+      for (const it of j.itemSummaries || []) out[it.legacyItemId || String(it.itemId).split("|")[1]] = key;
+      if (!j.next) break;
+    }
+  }
+  return out;
+}

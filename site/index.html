@@ -67,7 +67,20 @@ footer b{color:var(--mustard)}
 footer .owner{flex-basis:100%;text-align:center;margin-top:6px;font:600 .85rem var(--cond);letter-spacing:.12em}
 footer .owner a{color:var(--navy)}
 footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
-@media (prefers-reduced-motion:reduce){.tile{transition:none}}
+.fresh{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.fresh a{display:flex;flex-direction:column;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:8px;overflow:hidden;box-shadow:0 2px 0 var(--line);transition:transform .15s}
+.fresh a:hover,.fresh a:focus-visible{transform:translateY(-2px)}
+.fresh a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.fresh .ph{aspect-ratio:1/1;background:#efe3c6}
+.fresh img{width:100%;height:100%;object-fit:contain;padding:4px;display:block}
+.fresh .p{padding:5px 7px 7px;font:700 1.05rem var(--cond);color:var(--navy)}
+.fresh .n{font:500 .72rem/1.2 var(--body);color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.more-link{display:block;margin-top:10px;text-align:right;font:600 .92rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--red);text-decoration:none}
+@media (max-width:640px){.fresh{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.talk .tile{border-left-color:var(--mustard)}
+.talk .ic{background:var(--mustard);color:var(--navy-2)}
+@media (prefers-reduced-motion:reduce){.tile,.fresh a{transition:none}}
 </style>
 </head>
 <body>
@@ -98,12 +111,36 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
     </a>
   </nav>
 
+  <section id="fresh" hidden aria-labelledby="fT">
+    <h2 id="fT">Just listed</h2>
+    <div class="fresh" id="freshRow"></div>
+    <a class="more-link" href="/shop">See everything for sale ›</a>
+  </section>
+
   <section aria-labelledby="bT">
     <h2 id="bT">Binders</h2>
     <div class="links" style="margin-top:0">
       <a class="tile binder" href="/heritage">
         <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4z"/><path d="M8 4v16"/></svg></span>
         <span><span class="t">Topps Heritage</span><span class="d">Every set from 2001 to 2026, one virtual binder per year</span><span class="stat" id="hStat"></span></span><span class="go" aria-hidden="true">›</span>
+      </a>
+      <a class="tile binder" href="/wants">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
+        <span><span class="t">Want List</span><span class="d">Heritage cards I still need. Have some? Let's trade</span></span><span class="go" aria-hidden="true">›</span>
+      </a>
+    </div>
+  </section>
+
+  <section aria-labelledby="cT">
+    <h2 id="cT">Get in touch</h2>
+    <div class="talk">
+      <a class="tile" href="https://ig.me/m/gavel_and_glove" rel="noopener">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
+        <span><span class="t">Make an offer</span><span class="d">Questions, offers or a card you're hunting: send a DM</span></span><span class="go" aria-hidden="true">›</span>
+      </a>
+      <a class="tile" href="https://ig.me/m/gavel_and_glove" rel="noopener">
+        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M4 12h16"/></svg></span>
+        <span><span class="t">Sell or consign</span><span class="d">Have cards to move? I buy, and sell on consignment</span></span><span class="go" aria-hidden="true">›</span>
       </a>
     </div>
   </section>
@@ -122,6 +159,13 @@ try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.get
 fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;
   if(n)document.getElementById("sStat").textContent=n+" card"+(n==1?"":"s")+" listed";
+  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const newest=(d&&d.items||[]).filter(i=>i.image).sort((a,b)=>(Date.parse(b.listedAt)||0)-(Date.parse(a.listedAt)||0)).slice(0,6);
+  if(newest.length>=3){
+    const money=v=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v||0);
+    document.getElementById("freshRow").innerHTML=newest.map(i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="p">${money(i.price)}<span class="n">${esc(i.title)}</span></span></a>`).join("");
+    document.getElementById("fresh").hidden=false;
+  }
 }).catch(()=>{});
 // Live card count for the Heritage binders, if the server answers.
 fetch("/api/summary").then(r=>r.ok?r.json():null).then(d=>{
