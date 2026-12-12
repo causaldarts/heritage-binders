@@ -126,7 +126,7 @@ function card(it){
     <span>Sold for</span><span class="r">${$$(it.sale)}</span>
     <span>${PLAT[it.platform]||"Platform"} fees</span><span class="r">−${$$(it.fees||0)}</span>
     <span>After fees</span><span class="r">${$$(it.net)}</span>
-    <span>Nolan's ${it.pct}%${it.min?" (minimum)":""}</span><span class="r">−${$$(it.cut)}</span>
+    <span>Nolan's ${it.floor?"cut (lowered so you get at least $1)":it.pct+"%"+(it.min?" (minimum)":"")}</span><span class="r">−${$$(it.cut)}</span>
     <span><b>Your share</b></span><span class="r"><b>${$$(it.payout)}</b></span></div></details>`:"";
   return `<div class="c"><div class="ph">${ph}</div><div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${title}</div><div class="sub">${sub}</div>${math}</div><div class="num">${num}</div></div>`;
 }
@@ -146,7 +146,7 @@ function render(){
   $("main").innerHTML=agreeBox+`
   <div class="tot">
     <div><b>${t.cards}</b><span>Cards</span></div>
-    <div><b>${t.listed}</b><span>Listed now</span></div>
+    <div><b>${t.listed}</b><span>Listed now${t.asking?` · ${$$(t.asking)} asking`:""}</span></div>
     <div><b>${$$(t.paid)}</b><span>Paid to you</span></div>
     <div class="owed"><b>${$$(Math.max(0,t.owed))}</b><span>Coming to you</span></div>
   </div>

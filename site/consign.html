@@ -268,7 +268,7 @@ function friendHtml(f){
   const order={sold:0,listed:1,holding:2,paid:3,returned:4};
   items.sort((a,b)=>order[a.status]-order[b.status]);
   return `<div class="box"><div class="bar" style="margin:0"><div><h3 style="margin:0;font:700 1.6rem var(--cond);text-transform:uppercase;color:var(--navy)">${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
-    <div class="muted">${t.cards} cards · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${rateText(f.rate)}${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
+    <div class="muted">${t.cards} cards · ${t.listed} listed${t.asking?" asking "+$$(t.asking):""} · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${rateText(f.rate)}${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
     <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div>
     <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
     ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
