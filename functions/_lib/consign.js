@@ -79,18 +79,41 @@ export function parseRate(v, fallback) {
   return Math.min(100, Math.max(0, +v || 0));
 }
 // Nolan's cut on one sale. The tier minimum never takes more than the net.
+// The friend always gets at least this much per card (or everything after fees, if that's less): Nolan's cut gives way first.
+// Nolan, Dec 12 2026. Cards already paid out keep the numbers they were paid on.
+export const FRIEND_MIN = 100;
 export function cutOf(sale, net, rate) {
+  let cut, pct, min = false;
+  if (!isTiered(rate)) { cut = Math.round(net * rate / 100); pct = +rate; }
+  else {
+    const t = TIERS.find((x) => x.under == null || sale < x.under);
+    const byPct = Math.round(net * t.pct / 100);
+    cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
+    pct = t.pct; min = cut > byPct;
+  }
+  const most = Math.max(0, net - FRIEND_MIN);        // the most Nolan can take and still leave the friend $1
+  const floor = cut > most;
+  if (floor) { cut = most; min = false; }
+  return { cut, pct, min, floor };
+}
+export function split(item) {
+  if (item.sale == null) return null;
+  const net = item.sale - (item.fees || 0);
+  if (item.payout_id) {                              // sold and paid out before the $1 floor: keep what was paid
+    const old = cutOfBeforeFloor(item.sale, net, item.rate);
+    if ((item.sold_at || 0) < FLOOR_FROM) return { net, ...old, payout: net - old.cut, floor: false };
+  }
+  const { cut, pct, min, floor } = cutOf(item.sale, net, item.rate);
+  return { net, cut, payout: net - cut, pct, min, floor };
+}
+// When the $1 floor arrived. A card sold before then and already paid out keeps its old split.
+const FLOOR_FROM = Date.UTC(2026, 11, 12, 6, 0);
+function cutOfBeforeFloor(sale, net, rate) {
   if (!isTiered(rate)) return { cut: Math.round(net * rate / 100), pct: +rate, min: false };
   const t = TIERS.find((x) => x.under == null || sale < x.under);
   const byPct = Math.round(net * t.pct / 100);
   const cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
   return { cut, pct: t.pct, min: cut > byPct };
-}
-export function split(item) {
-  if (item.sale == null) return null;
-  const net = item.sale - (item.fees || 0);
-  const { cut, pct, min } = cutOf(item.sale, net, item.rate);
-  return { net, cut, payout: net - cut, pct, min };
 }
 export const statusOf = (it) => (it.status === "sold" && it.payout_id ? "paid" : it.status);
 
@@ -423,15 +446,16 @@ export function itemOut(it, forFriend) {
   const o = {
     id: it.id, title: it.title, image: it.image || "", url: it.url || "", platform: it.platform, status: statusOf(it),
     listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: isTiered(it.rate) ? TIERED : it.rate, net: sp.net ?? null, cut: sp.cut ?? null,
-    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null,
+    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null,
   };
   if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
   return o;
 }
 export function totals(items, payouts) {
-  const t = { cards: items.length, holding: 0, listed: 0, sold: 0, salesTotal: 0, earned: 0, paid: 0, owed: 0 };
+  const t = { asking: 0, cards: items.length, holding: 0, listed: 0, sold: 0, salesTotal: 0, earned: 0, paid: 0, owed: 0 };
   for (const it of items) {
     const st = statusOf(it);
+    if (st === "listed" && it.list_price) t.asking += it.list_price;
     if (st === "holding") t.holding++; else if (st === "listed") t.listed++; else if (st === "sold" || st === "paid") t.sold++;
     const sp = split(it);
     if (sp && it.status === "sold") { t.salesTotal += it.sale; t.earned += sp.payout; }
@@ -442,7 +466,7 @@ export function totals(items, payouts) {
 }
 // ---------- consignment agreement ----------
 // Change AGREEMENT_VERSION whenever the wording changes: friends are then asked to accept again.
-export const AGREEMENT_VERSION = "2026-12-11";
+export const AGREEMENT_VERSION = "2026-12-12";
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 function cutWords(rate) {
   if (!isTiered(rate)) return `${+rate}% of what's left`;
@@ -459,7 +483,7 @@ export function agreementTerms(friendName, rate) {
     `This is between ${friendName} ("you") and Nolan at Gavel & Glove ("me") for the cards you leave with me to sell.`,
     "Your cards stay yours until they sell. I'm holding them and selling them for you.",
     "I list your cards on eBay and CollX, and sometimes sell them in person. I set prices at current market value, and I'll check with you first on any card you ask me to.",
-    `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest.`,
+    `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest, and always at least $1 a card (or everything after fees, if a card brings in less than that).`,
     "I send your share by Venmo, usually within 7 days after the buyer's payment clears. Every sale and payment shows on your page.",
     "If a sale is cancelled or the buyer returns the card, the card comes back to your list, and any share already paid for it comes off your next payment.",
     "I store and ship your cards carefully and handle buyers, shipping and returns.",
