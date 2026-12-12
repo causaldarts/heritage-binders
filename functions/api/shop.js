@@ -4,7 +4,7 @@
 // connected on /consign (looked up once and remembered). Results are kept for 10 minutes so
 // visitors never hit eBay directly.
 import { json, getDoc, putDoc } from "../_lib/auth.js";
-import { ebayProblem, sellerListings } from "../_lib/ebay.js";
+import { ebayProblem, sellerListings, sellerSports, sportFromTitle } from "../_lib/ebay.js";
 import { ebayUserId } from "../_lib/consign.js";
 
 const CACHE_KEY = "shop/listings";
@@ -26,6 +26,19 @@ const publicItem = (it) => ({
   bestOffer: it.bestOffer, price: it.bid, currency: it.currency, binPrice: it.binPrice, bids: it.bids,
   endsAt: it.endsAt, listedAt: it.listedAt, shipping: it.shipping, shipType: it.shipType, condition: it.condition,
 });
+const legacyId = (id) => String(id || "").split("|")[1] || String(id || "");
+
+// Recently sold, for the bottom of the page: title, price and date only (what eBay shows anyone anyway).
+// Comes from the sales the /consign sync records; empty until eBay is connected there.
+async function recentSold(env) {
+  if (!env.DB) return [];
+  try {
+    const rows = (await env.DB.prepare(
+      "SELECT item_id, title, image, sale, sold_at FROM cs_ebay WHERE state = 'sold' AND sale > 0 AND sold_at IS NOT NULL ORDER BY sold_at DESC LIMIT 12").all()).results;
+    return rows.map((r) => ({ id: r.item_id, title: r.title, image: r.image || "", price: r.sale / 100, soldAt: new Date(r.sold_at).toISOString(),
+      url: "https://www.ebay.com/itm/" + r.item_id }));
+  } catch { return []; }
+}
 
 const reply = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "public, max-age=120" } });
@@ -39,7 +52,10 @@ export async function onRequestGet({ env }) {
     const seller = await sellerName(env);
     if (!seller) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
     const { items, total } = await sellerListings(env, seller);
-    const doc = { at: Date.now(), seller, total, items: items.map(publicItem) };
+    const sports = await sellerSports(env, seller).catch(() => ({}));
+    const sold = await recentSold(env);
+    const doc = { at: Date.now(), seller, total, sold,
+      items: items.map((it) => ({ ...publicItem(it), sport: sports[legacyId(it.id)] || sportFromTitle(it.title) || "other" })) };
     await putDoc(env, CACHE_KEY, doc);
     return reply(doc);
   } catch (e) {
