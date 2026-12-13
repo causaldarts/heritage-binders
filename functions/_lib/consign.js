@@ -49,6 +49,27 @@ export async function cdb(env) {
   try { await env.DB.prepare("ALTER TABLE cs_ebay ADD COLUMN sport TEXT").run(); } catch {}
   // Added later: 1 = a sale brought in by the whole-year eBay import.
   try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN imported INTEGER").run(); } catch {}
+  // Added later: 1 = paid out before the $1 floor existed, so it keeps the split it was paid on.
+  // Once: for each payment already recorded, keep the old split on its cards when the amount sent matches the
+  // old split better than the new one (a payment made after the floor, for the floor amount, keeps the new one).
+  try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN old_split INTEGER").run(); } catch {}
+  if (!(await getDoc(env, OLD_SPLIT_KEY))) {
+    const pays = (await env.DB.prepare("SELECT id, amount FROM cs_payouts").all()).results;
+    const flag = [];
+    for (const p of pays) {
+      const its = (await env.DB.prepare("SELECT * FROM cs_items WHERE payout_id = ?").bind(p.id).all()).results;
+      let oldSum = 0, newSum = 0;
+      for (const it of its) {
+        const net = it.sale - (it.fees || 0);
+        oldSum += net - cutOfBeforeFloor(it.sale, net, it.rate).cut;
+        newSum += net - cutOf(it.sale, net, it.rate).cut;
+      }
+      if (oldSum !== newSum && Math.abs(p.amount - oldSum) <= Math.abs(p.amount - newSum))
+        for (const it of its) flag.push(env.DB.prepare("UPDATE cs_items SET old_split = 1 WHERE id = ?").bind(it.id));
+    }
+    if (flag.length) await env.DB.batch(flag);
+    await putDoc(env, OLD_SPLIT_KEY, { at: Date.now() });
+  }
   await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS cs_friends_login ON cs_friends(login)").run();
   // Once, when tiers arrived (Dec 2026): friends on the old 20% default, and their unsold cards, move to the tiers.
   // Cards already sold keep the 20% they sold under.
@@ -101,15 +122,16 @@ export function cutOf(sale, net, rate) {
 export function split(item) {
   if (item.sale == null) return null;
   const net = item.sale - (item.fees || 0);
-  if (item.payout_id) {                              // sold and paid out before the $1 floor: keep what was paid
+  if (item.payout_id && item.old_split) {            // paid out before the $1 floor existed: keep what was paid
     const old = cutOfBeforeFloor(item.sale, net, item.rate);
-    if ((item.sold_at || 0) < FLOOR_FROM) return { net, ...old, payout: net - old.cut, floor: false };
+    return { net, ...old, payout: net - old.cut, floor: false };
   }
   const { cut, pct, min, floor } = cutOf(item.sale, net, item.rate);
   return { net, cut, payout: net - cut, pct, min, floor };
 }
 // When the $1 floor arrived. A card sold before then and already paid out keeps its old split.
 const FLOOR_FROM = Date.UTC(2026, 11, 12, 6, 0);
+const OLD_SPLIT_KEY = "consign/old-split-v1";
 function cutOfBeforeFloor(sale, net, rate) {
   if (!isTiered(rate)) return { cut: Math.round(net * rate / 100), pct: +rate, min: false };
   const t = TIERS.find((x) => x.under == null || sale < x.under);

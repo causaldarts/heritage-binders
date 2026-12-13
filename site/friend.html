@@ -111,7 +111,7 @@ function tierText(){let lo=0;return (data.tiers||[]).map(t=>{const s=(t.under==n
 const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"";
 const LABEL={holding:"With Nolan",listed:"Listed",sold:"Sold",paid:"Paid",returned:"Returned to you"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"in person"};
-let data=null,show="all",taxYear=new Date().getFullYear();
+let data=null,show="active",taxYear=new Date().getFullYear();
 const link=(location.pathname.match(/^\/c\/([\w-]+)/)||[])[1]||new URLSearchParams(location.search).get("l")||"";
 // Without a private link, this page shows the cards of the friend signed in with their code (see /signin).
 const FRIEND_KEY="gg-friend-token";
@@ -194,9 +194,11 @@ function render(){
   document.title="Gavel & Glove · "+data.name+"'s cards";
   $("who").textContent=data.name+"'s cards";
   $("upd").textContent=data.updated?"eBay checked "+new Date(data.updated).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
-  const groups=[["all","All"],["holding","With Nolan"],["listed","Listed"],["sold","Sold"],["paid","Paid"]];
-  const cnt=k=>k==="all"?data.items.length:data.items.filter(i=>i.status===k).length;
-  const items=data.items.filter(i=>show==="all"||i.status===show);
+  // Two tabs: cards still in play (with Nolan or listed) and cards that sold (paid or not). Returned cards get their own.
+  const GROUP={holding:"active",listed:"active",sold:"sold",paid:"sold",returned:"returned"};
+  const groups=[["active","Active"],["sold","Sold"],["returned","Returned"]];
+  const cnt=k=>data.items.filter(i=>GROUP[i.status]===k).length;
+  const items=data.items.filter(i=>GROUP[i.status]===show).sort((a,b)=>show==="sold"?(b.soldAt||0)-(a.soldAt||0):(a.status===b.status?0:a.status==="listed"?-1:1));
   const ag=data.agreement||{},acc=ag.accepted;
   const terms=`<ol>${(ag.terms||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`;
   const agreeBox=ag.terms&&!(acc&&acc.current)?`<section class="agree"><h2>Consignment agreement</h2>
@@ -210,8 +212,8 @@ function render(){
     <div class="owed"><b>${$$(Math.max(0,t.owed))}</b><span>Coming to you</span></div>
   </div>
   <h2>Cards</h2>
-  <div class="filters">${groups.filter(([k])=>k==="all"||cnt(k)).map(([k,l])=>`<button class="f" data-k="${k}" aria-pressed="${show===k}">${l} ${cnt(k)}</button>`).join("")}</div>
-  <div class="list">${items.length?items.map(card).join(""):`<p class="empty">Nothing here yet.</p>`}</div>
+  <div class="filters">${groups.filter(([k])=>k!=="returned"||cnt(k)).map(([k,l])=>`<button class="f" data-k="${k}" aria-pressed="${show===k}">${l} ${cnt(k)}</button>`).join("")}</div>
+  <div class="list">${items.length?items.map(card).join(""):`<p class="empty">${show==="sold"?"Nothing sold yet.":"No cards here right now."}</p>`}</div>
   <h2>Payments <small>${data.payouts.length?"":"none yet"}</small></h2>
   ${data.payouts.length?`<table class="pay"><tr><th>Date</th><th>How</th><th style="text-align:right">Amount</th></tr>${data.payouts.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?` · ${esc(p.note)}`:""}</td><td class="n">${$$(p.amount)}</td></tr>`).join("")}</table>`:""}
   ${taxHtml()}
