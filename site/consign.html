@@ -29,10 +29,10 @@ header h1 small{display:block;font:600 .75rem var(--cond);letter-spacing:.18em;c
 header .sp{flex:1}
 main{max-width:1000px;margin:0 auto;padding:18px 16px 40px}
 button,.btn{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:6px;padding:8px 13px;cursor:pointer;text-decoration:none;display:inline-block}
-button.ghost{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
+button.ghost,.btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
 button.gold{background:var(--mustard);color:var(--navy-2)}
 button.danger{background:transparent;color:var(--red);border:1px solid var(--line-2)}
-button.sm{padding:4px 9px;font-size:.85rem}
+button.sm,.btn.sm{padding:4px 9px;font-size:.85rem}
 button:disabled{opacity:.5;cursor:default}
 input,select,textarea{font:inherit;color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:6px;padding:7px 9px}
 .muted{color:var(--muted);font-size:.9rem}
@@ -190,7 +190,7 @@ function friendsHtml(){
     <div class="nums"><span><b>${t.holding}</b>with you</span><span><b>${t.listed}</b>listed</span><span><b>${t.sold}</b>sold</span><span><b>${$$(t.owed)}</b>owed</span></div>
     <div class="login">Sign-in code <b>${esc(fmtLogin(f.login))}</b></div>
     <div class="login">${agreeText(f)}</div>
-    <div class="acts"><button class="sm" data-open="${f.id}">Open</button>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Pay</button>`:""}<button class="ghost sm" data-invite="${f.id}">Copy sign-in</button><button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
+    <div class="acts"><button class="sm" data-open="${f.id}">Open</button><a class="btn ghost sm" href="/c/${esc(f.link)}" target="_blank" rel="noopener">View as ${esc(f.name.split(/\s+/)[0])}</a>${t.owed>0?`<button class="gold sm" data-pay="${f.id}">Pay</button>`:""}<button class="ghost sm" data-invite="${f.id}">Copy sign-in</button><button class="ghost sm" data-copy="${f.id}">Copy link</button></div></div>`}).join("")}</div>`;
 }
 function inboxHtml(){
   if(!D.ebay.connected)return `<div class="empty">Connect eBay first. Your listings will show up here, and the ones for Ryan, Nick and Connor move to them on their own.</div>`;
@@ -351,7 +351,7 @@ function friendHtml(f){
     <div class="muted">${t.cards} cards · ${t.listed} listed${t.asking?" asking "+$$(t.asking):""} · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${rateText(f.rate)}${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
     <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div>
     <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
-    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
+    ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<a class="btn ghost" href="/c/${esc(f.link)}" target="_blank" rel="noopener" title="Opens ${esc(f.name)}'s own page exactly as they see it">View as ${esc(f.name.split(/\s+/)[0])}</a><button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
   <div class="bar"><nav class="tabs" style="flex:1;margin:6px 0">${tabs}</nav>${beforeBtn(f)}<button class="ghost sm" data-addsale="${f.id}">+ Add a sale</button><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
   <div class="rows">${shown.length?shown.map(itemRow).join(""):items.length?`<div class="empty">${cardTab==="sold"?"Nothing sold yet.":"No cards here right now."}</div>`:`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, move listings from <i>Nolan's cards</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
