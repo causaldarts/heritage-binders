@@ -240,7 +240,7 @@ const ACTIONS = {
     await DB.batch(stmts);
   },
   async undoPayout(DB, b) {
-    await DB.batch([DB.prepare("UPDATE cs_items SET payout_id = NULL WHERE payout_id = ?").bind(b.id), DB.prepare("DELETE FROM cs_payouts WHERE id = ?").bind(b.id)]);
+    await DB.batch([DB.prepare("UPDATE cs_items SET payout_id = NULL, old_split = NULL WHERE payout_id = ?").bind(b.id), DB.prepare("DELETE FROM cs_payouts WHERE id = ?").bind(b.id)]);
   },
 };
 
