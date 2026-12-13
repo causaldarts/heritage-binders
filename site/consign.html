@@ -132,7 +132,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60
 const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
 let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
-let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false;
+let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false,cardTab="active";
 
 async function api(path,opt={}){
   const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
@@ -339,15 +339,21 @@ function itemRow(it){
 }
 function friendHtml(f){
   const t=f.totals,items=itemsOf(f.id),pays=D.payouts.filter(p=>p.friendId===f.id);
+  // Tabs: Active (with you or listed) and Sold (unpaid first, then paid, newest first); Returned only if any.
+  const GROUP={holding:"active",listed:"active",sold:"sold",paid:"sold",returned:"returned"};
+  const cnt=k=>items.filter(i=>GROUP[i.status]===k).length;
+  if(!cnt(cardTab)&&cardTab!=="active")cardTab="active";
   const order={sold:0,listed:1,holding:2,paid:3,returned:4};
-  items.sort((a,b)=>order[a.status]-order[b.status]);
+  const shown=items.filter(i=>GROUP[i.status]===cardTab).sort((a,b)=>order[a.status]-order[b.status]||(b.soldAt||0)-(a.soldAt||0));
+  const tabs=[["active","Active"],["sold","Sold"],["returned","Returned"]].filter(([k])=>k!=="returned"||cnt(k))
+    .map(([k,l])=>`<button class="tab" data-ct="${k}" aria-pressed="${cardTab===k}">${l}<span class="n">${cnt(k)}</span></button>`).join("");
   return `<div class="box"><div class="bar" style="margin:0"><div><h3 style="margin:0;font:700 1.6rem var(--cond);text-transform:uppercase;color:var(--navy)">${esc(f.name)} <span class="code">${esc(f.code)}</span></h3>
     <div class="muted">${t.cards} cards · ${t.listed} listed${t.asking?" asking "+$$(t.asking):""} · ${$$(t.salesTotal)} in sales · ${$$(t.paid)} paid · <b>${$$(t.owed)} owed</b> · your cut ${rateText(f.rate)}${f.venmo?" · Venmo "+esc(f.venmo):""}</div>
     <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div>
     <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
     ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
-  <div class="bar"><h2 style="flex:1;margin:6px 0">Cards</h2>${beforeBtn(f)}<button class="ghost sm" data-addsale="${f.id}">+ Add a sale</button><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
-  <div class="rows">${items.length?items.map(itemRow).join(""):`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, move listings from <i>Nolan's cards</i>, or add cards here.</div>`}</div>
+  <div class="bar"><nav class="tabs" style="flex:1;margin:6px 0">${tabs}</nav>${beforeBtn(f)}<button class="ghost sm" data-addsale="${f.id}">+ Add a sale</button><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
+  <div class="rows">${shown.length?shown.map(itemRow).join(""):items.length?`<div class="empty">${cardTab==="sold"?"Nothing sold yet.":"No cards here right now."}</div>`:`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, move listings from <i>Nolan's cards</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
 }
 
@@ -462,7 +468,8 @@ function wire(){
   const q=(s,fn)=>document.querySelectorAll(s).forEach(fn);
   const F=id=>D.friends.find(f=>f.id===id),I=id=>D.items.find(i=>i.id===id);
   q("[data-v]",b=>b.onclick=()=>{view=b.dataset.v;fid=null;render()});
-  q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;render();scrollTo(0,0)});
+  q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;cardTab="active";render();scrollTo(0,0)});
+  q("[data-ct]",b=>b.onclick=()=>{cardTab=b.dataset.ct;render()});
   q("[data-pay]",b=>b.onclick=()=>payForm(F(b.dataset.pay)));
   q("[data-terms]",b=>b.onclick=e=>{e.preventDefault();termsDialog(F(b.dataset.terms))});
   q("[data-copy]",b=>b.onclick=()=>copyLink(F(b.dataset.copy)));
