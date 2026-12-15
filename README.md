@@ -70,11 +70,25 @@ and the site looks up the account connected on `/consign` once and remembers it.
 
 ## Auction Watch (`/auctions`)
 
-Live eBay listings (Sports Trading Card Singles) from plain filter boxes: player, team, sport, auto,
-graded, rookie, auction or Buy It Now, words to leave out, max price. *Comps* shows the same card's live
+Live eBay listings (Sports Trading Card Singles) from plain filter boxes: player (several, with commas), team,
+sport, set, year, parallel (or any numbered), 1st Bowman, auto, graded, grader, rookie, auction or Buy It Now,
+words to leave out, max price. Titles with a misspelled player name or card word get a red tag. *Comps* shows the same card's live
 asks across parallels and links to eBay's sold results. Open to the owner and to friends signed in with
 their code. Needs `EBAY_CLIENT_ID` and `EBAY_CLIENT_SECRET` (a Production keyset from developer.ebay.com).
 eBay's API shows live listings only, not sold prices.
+
+**Sleepers** (the second tab) finds listings a normal search misses because the seller got the title wrong
+(`functions/_lib/sleepers.js`, spelling rules in `functions/_lib/typos.js`). For each player (up to 3) it runs
+about 6 to 8 Browse API searches side by side, and keeps only listings that really have a slip, each tagged:
+- **Name misspelled:** one part of the name spelled right and ~30 likely misspellings of the other OR'd in one search
+  (`young (micheal, michal, mikhael, ...)`), plus the name run together (`michaelyoung`).
+- **eBay's own misspellings:** Player/Athlete values eBay lists for the last name that are a letter or two off.
+- **Player name not in title:** Player/Athlete item specific is the player, the title doesn't say so.
+- **Auto not in title:** marked Autographed = Yes, but no auto/signed word in the title.
+- **Card words misspelled:** hobby words in *Title words* (Bowman, Chrome, Refractor...) as `bowmen`, `refactor`...
+
+Results are kept 3 minutes per set of boxes. Browse API allows 5,000 calls a day by default, so that's
+hundreds of Sleepers runs. Tests: `node --test tests/` (eBay is faked, no keys needed).
 
 
 ## Consignments (`/consign`, friends at `/c/<link>`)
