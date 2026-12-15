@@ -1,5 +1,5 @@
 // Auction Watch: live eBay listings from the filter boxes. Open to the owner and to signed-in friends.
-// GET /api/auctions?find=1&player=&team=&sport=&graded=&rookie=&auto=&set=&year=&parallel=&first=&grader=&kw=&exclude=&type=&sort=&max=&offset= -> one search
+// GET /api/auctions?find=1&player=&team=&sport=&graded=&rookie=&auto=&set=&year=&parallel=&first=&grader=&kw=&exclude=&type=&sort=&max=&net=broad|narrow&offset= -> one search
 // GET /api/auctions?sleepers=1&(same boxes) -> misspelled and mislabeled listings for the player(s), each tagged with why
 // GET /api/auctions?aspects=1&q=..&filters={json} -> eBay item specifics and common values (team list)
 // GET /api/auctions?comps=<itemId> -> same card across all parallels: live asks + sold links
@@ -26,5 +26,5 @@ export async function onRequestGet({ request, env }) {
 }
 
 // Just the filter boxes (no sleepers/find/offset), so the Sleepers cache key is stable.
-const BOXES = ["player", "team", "sport", "kw", "set", "year", "parallel", "first", "grader", "exclude", "graded", "rookie", "auto", "type", "sort", "max"];
+const BOXES = ["player", "team", "sport", "kw", "set", "year", "parallel", "first", "grader", "exclude", "graded", "rookie", "auto", "type", "sort", "max", "net"];
 const boxes = (url) => Object.fromEntries(BOXES.map((k) => [k, url.searchParams.get(k) || ""]));

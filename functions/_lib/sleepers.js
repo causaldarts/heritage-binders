@@ -30,13 +30,17 @@ export async function sleeperSearch(env, f) {
 async function runSleepers(env, f) {
   const p = searchPieces(f);
   const players = p.players.slice(0, 3);
+  // Narrow net: the likeliest dozen misspellings, eBay names one letter off. Broad: ~30, two letters off,
+  // plus misspelled card words.
+  const broad = p.net === "broad", perWord = broad ? CHUNK : 12, nameSlack = broad ? 2 : 1;
   if (!players.length) throw new Error("Type a player for Sleepers");
   const found = new Map();             // item id -> item with finds
   const checked = [];
   let calls = 0;
 
   const search = async (q, filters, how) => {
-    const params = { category_ids: SPORTS_CARD_SINGLES, sort: p.sort, limit: "100", filter: p.filter };
+    const params = { category_ids: SPORTS_CARD_SINGLES, limit: "100", filter: p.filter };
+    if (p.sort) params.sort = p.sort;
     if (q) params.q = q;
     const af = aspectFilterFor(filters); if (af) params.aspect_filter = af;
     calls++;
@@ -50,11 +54,13 @@ async function runSleepers(env, f) {
       if (!finds.length) continue;
       const have = found.get(it.id);
       if (have) { for (const x of finds) if (!have.finds.some((y) => y.text === x.text)) have.finds.push(x); }
-      else found.set(it.id, Object.assign(it, { finds, raw }));
+      else found.set(it.id, Object.assign(it, { finds, raw, player: currentPlayer }));
     }
   };
 
+  let currentPlayer = "";
   for (const player of players) {
+    currentPlayer = player;
     const parts = nameParts(player);
     const last = parts[parts.length - 1] || norm(player);
     const filters = { ...p.filters };
@@ -64,7 +70,7 @@ async function runSleepers(env, f) {
     // 1. Name typos, one part at a time, other parts spelled right.
     parts.forEach((part, i) => {
       const rest = parts.filter((_, j) => j !== i).join(" ");
-      const vars = typoVariants(part);
+      const vars = typoVariants(part, perWord);
       checked.push({ how: "Spellings of “" + part + "”", n: vars.length, sample: vars.slice(0, 8) });
       for (let k = 0; k < vars.length; k += CHUNK) {
         const q = [rest, "(" + vars.slice(k, k + CHUNK).join(", ") + ")", p.extra].filter(Boolean).join(" ");
@@ -82,7 +88,7 @@ async function runSleepers(env, f) {
         const a = (ref.refinement?.aspectDistributions || []).find((x) => x.localizedAspectName === "Player/Athlete");
         const want = parts.join(" ");
         values = (a?.aspectValueDistributions || []).map((v) => v.localizedAspectValue)
-          .filter((v) => { const n = words(v).filter((w) => w.length >= 3).join(" "); return n !== want && dist(n, want, 2) <= 2; })
+          .filter((v) => { const n = words(v).filter((w) => w.length >= 3).join(" "); return n !== want && dist(n, want, 2) <= nameSlack; })
           .slice(0, 6);
       } catch {}
       checked.push({ how: "eBay player names close to “" + player + "”", n: values.length, sample: values });
@@ -107,7 +113,7 @@ async function runSleepers(env, f) {
       SAYS_AUTO.test(it.title || "") ? [] : [{ kind: "label", text: "Auto not in title" }])));
 
     // 5. Card words misspelled: "bowmen chrome", "refactor".
-    const kwWords = words(p.extra).filter((w) => HOBBY.includes(w)).slice(0, 2);
+    const kwWords = broad ? words(p.extra).filter((w) => HOBBY.includes(w)).slice(0, 2) : [];
     for (const w of kwWords) {
       const vars = typoVariants(w, CHUNK);
       checked.push({ how: "Spellings of “" + w + "”", n: vars.length, sample: vars.slice(0, 8) });
@@ -122,6 +128,8 @@ async function runSleepers(env, f) {
   for (const it of items) {
     if (!it.image) { const r = it.raw; it.image = summarize(r).image; }
     delete it.raw;
+    p.fit(it, it.player);
+    delete it.player;
   }
   items.sort(sorter(f.sort));
   return { items, total: items.length, next: null, sleepers: true, checked, calls };

@@ -1,4 +1,4 @@
-// node --test tests/  (no eBay keys needed: eBay is faked)
+// node --test tests/*.test.js  (no eBay keys needed: eBay is faked)
 import test from "node:test";
 import assert from "node:assert/strict";
 import { typoVariants, nameTypos, hobbyTypos, nameJoined } from "../functions/_lib/typos.js";
@@ -68,14 +68,73 @@ test("sleepers finds typos, missing names and hidden autos, and drops clean list
   assert.deepEqual(byId[3], ["Player name not in title"]);
   assert.deepEqual(byId[4], ["Auto not in title"]);
   assert.match(byId[7][0], /bowmen/);
+  assert.ok(r.items.every((x) => typeof x.glove === "number" && typeof x.fit === "number"));
   // The typo search keeps the right last name and ORs the misspelled first names.
   assert.ok(seen.some((p) => /^young \(micheal, /.test(p.q || "")));
   assert.ok(seen.every((p) => !p.aspect_filter || p.aspect_filter.startsWith("categoryId:261328,")));
 });
 
 test("several players in the plain search are merged and tagged", async () => {
-  fakeEbay((p) => ({ itemSummaries: (p.q || "").startsWith("Jackson") ? [item(10, "Jackson Chorio Bowman Chrome")] : [item(11, "Michael Young Bowman")], total: 1 }));
+  fakeEbay((p) => ({ itemSummaries: /jackson/i.test(p.q || "") ? [item(10, "Jackson Chorio Bowman Chrome")] : [item(11, "Michael Young Bowman")], total: 1 }));
   const r = await searchBoxes(env, { player: "Michael Young, Jackson Chourio", sport: "Baseball", sort: "ending", exclude: "" });
   assert.equal(r.items.length, 2);
   assert.ok(r.items.find((x) => x.title.includes("Chorio")).finds.length);
+});
+
+import { fitScore, broadQuery, narrowKeep } from "../functions/_lib/fit.js";
+
+test("fit score", () => {
+  const ask = { player: "Michael Young", want: ["2024", "Bowman Chrome", "1st"], auto: "yes" };
+  const best = fitScore("2024 Bowman Chrome Michael Young 1st Auto Rangers", ask);
+  const typo = fitScore("2024 Bowman Chrome Micheal Young 1st Auto", ask);
+  const thin = fitScore("Michael Young Topps card", ask);
+  const lot = fitScore("2024 Bowman Chrome Michael Young 1st Auto lot of 3", ask);
+  assert.equal(best.fit, 100);
+  assert.ok(typo.fit < 100 && typo.fit > 85, String(typo.fit));
+  assert.ok(thin.fit < 70, String(thin.fit));
+  assert.ok(lot.fit <= 70, String(lot.fit));
+  assert.match(thin.fitWhy.join(" "), /Missing: 2024, bowman, chrome, 1st/);
+});
+
+test("broad and narrow nets", () => {
+  const q = broadQuery("Michael Young", "2024 bowman 1st");
+  assert.match(q, /^\(michael, micheal, .*\) \(young, yong, yung.*\) 2024 \(bowman, .*\) 1st$/);
+  assert.ok(narrowKeep("2024 Bowman Michael Young 1st", "Michael Young", ["2024 Bowman", "1st"]));
+  assert.ok(!narrowKeep("2024 Bowman Micheal Young 1st", "Michael Young", ["2024 Bowman", "1st"]));
+});
+
+test("narrow plain search drops loose matches; broad sends the OR query", async () => {
+  const seen = fakeEbay(() => ({ itemSummaries: [item(20, "Michael Young Bowman Chrome 1st"), item(21, "Micheal Young Bowman Chrome 1st"), item(22, "Bowman Chrome 1st lot")], total: 3 }));
+  const narrow = await searchBoxes(env, { player: "Michael Young", set: "Bowman Chrome", first: "yes", net: "narrow", sort: "fit", exclude: "" });
+  assert.deepEqual(narrow.items.map((x) => x.id), ["v1|20|0"]);
+  assert.equal(seen.at(-1).q, "Michael Young Bowman Chrome 1st");
+  assert.equal(seen.at(-1).sort, undefined);           // best fit: eBay best match, sorted here
+  const broad = await searchBoxes(env, { player: "Michael Young", set: "Bowman Chrome", first: "yes", net: "broad", sort: "fit", exclude: "" });
+  assert.match(seen.at(-1).q, /\(michael, micheal/);
+  assert.deepEqual(broad.items.map((x) => x.id), ["v1|20|0", "v1|21|0", "v1|22|0"]);
+  assert.ok(broad.items[0].fit > broad.items[1].fit && broad.items[1].fit > broad.items[2].fit);
+});
+
+import { gloveScore, numberedTo } from "../functions/_lib/fit.js";
+test("glove score", () => {
+  assert.equal(gloveScore("2024 Topps Michael Young Rangers Rookie Patch Auto Game Used").glove, 100);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young RPA game-used").glove, 100);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st Auto").glove, 55);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st Auto Orange Refractor /25 PSA 10").glove, 85);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st", [{ text: "Auto not in title" }]).glove, 55);
+  assert.equal(gloveScore("2024 Topps Michael Young base").glove, 0);
+  assert.equal(numberedTo("Gold /50"), 50);
+  assert.equal(numberedTo("2024 /2024 sticker"), 0);
+  assert.equal(numberedTo("Superfractor"), 1);
+});
+
+test("memorabilia: game worn beats player worn beats napkin", () => {
+  const g = (t) => gloveScore(t).glove;
+  assert.equal(g("Michael Young Rookie Patch Auto Game Worn"), 100);
+  assert.equal(g("Michael Young Rookie Patch Auto Player Worn"), 92);
+  assert.equal(g("Michael Young Rookie Patch Auto"), 85);
+  assert.equal(g("Michael Young Rookie Patch Auto Event Worn"), 85);
+  assert.equal(g("Michael Young Jersey Relic Game-Used"), 35);
+  assert.equal(g("Michael Young Jersey Relic not game used"), 20);
+  assert.match(gloveScore("Michael Young Jersey Relic").gloveWhy.join(), /Napkin/);
 });

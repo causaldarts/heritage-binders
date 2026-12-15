@@ -88,7 +88,7 @@ about 6 to 8 Browse API searches side by side, and keeps only listings that real
 - **Card words misspelled:** hobby words in *Title words* (Bowman, Chrome, Refractor...) as `bowmen`, `refactor`...
 
 Results are kept 3 minutes per set of boxes. Browse API allows 5,000 calls a day by default, so that's
-hundreds of Sleepers runs. Tests: `node --test tests/` (eBay is faked, no keys needed).
+hundreds of Sleepers runs. Tests: `node --test tests/*.test.js` (eBay is faked, no keys needed).
 
 
 ## Consignments (`/consign`, friends at `/c/<link>`)
