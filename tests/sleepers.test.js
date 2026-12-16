@@ -119,9 +119,9 @@ import { gloveScore, numberedTo } from "../functions/_lib/fit.js";
 test("glove score", () => {
   assert.equal(gloveScore("2024 Topps Michael Young Rangers Rookie Patch Auto Game Used").glove, 100);
   assert.equal(gloveScore("2024 Bowman Chrome Michael Young RPA game-used").glove, 100);
-  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st Auto").glove, 55);
-  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st Auto Orange Refractor /25 PSA 10").glove, 85);
-  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st", [{ text: "Auto not in title" }]).glove, 55);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st Auto").glove, 60);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st Auto Orange Refractor /25 PSA 10").glove, 90);
+  assert.equal(gloveScore("2024 Bowman Chrome Michael Young 1st", [{ text: "Auto not in title" }]).glove, 60);
   assert.equal(gloveScore("2024 Topps Michael Young base").glove, 0);
   assert.equal(numberedTo("Gold /50"), 50);
   assert.equal(numberedTo("2024 /2024 sticker"), 0);
@@ -137,4 +137,30 @@ test("memorabilia: game worn beats player worn beats napkin", () => {
   assert.equal(g("Michael Young Jersey Relic Game-Used"), 35);
   assert.equal(g("Michael Young Jersey Relic not game used"), 20);
   assert.match(gloveScore("Michael Young Jersey Relic").gloveWhy.join(), /Napkin/);
+});
+
+import { autoKind } from "../functions/_lib/fit.js";
+test("on-card autos beat sticker autos", () => {
+  const g = (t, o) => gloveScore(t, [], o).glove;
+  assert.ok(g("Michael Young RC Auto on-card") > g("Michael Young RC Auto sticker"));
+  assert.equal(autoKind("2024 Panini Prizm Rookie Auto").label, "Sticker auto (usual for this set)");
+  assert.equal(autoKind("2024 Bowman Chrome Prospect Auto CPA-MY").pts, 35);
+  assert.equal(autoKind("Michael Young Auto", "Hard Signed").label, "On-card auto");
+  assert.equal(autoKind("Michael Young Auto", "Sticker").label, "Sticker auto");
+  assert.equal(autoKind("Michael Young Topps Auto").label, "Auto");
+});
+
+test("eBay's Autograph Format marks on-card listings in the plain search", async () => {
+  const seen = fakeEbay((p) => {
+    if ((p.aspect_filter || "").includes("Autograph Format:{Hard Signed}")) return { itemSummaries: [item(30, "Michael Young Topps RC Auto")] };
+    if ((p.aspect_filter || "").includes("Autograph Format")) return { itemSummaries: [item(31, "Michael Young Topps RC Auto")] };
+    return { itemSummaries: [item(30, "Michael Young Topps RC Auto"), item(31, "Michael Young Topps RC Auto")], total: 2,
+      refinement: { aspectDistributions: [{ localizedAspectName: "Autograph Format", aspectValueDistributions: [{ localizedAspectValue: "Hard Signed" }, { localizedAspectValue: "Sticker" }] }] } };
+  });
+  const r = await searchBoxes(env, { player: "Michael Young", net: "narrow", sort: "glove", exclude: "" });
+  const [a, b] = r.items;
+  assert.equal(a.id, "v1|30|0");
+  assert.match(a.gloveWhy.join(), /On-card/);
+  assert.match(b.gloveWhy.join(), /Sticker/);
+  assert.equal(seen.length, 3);
 });

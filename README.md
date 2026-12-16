@@ -95,11 +95,19 @@ keeps only titles with every word spelled right, and Sleepers tries the likelies
 - **Glove Score**, how big the card is: Rookie/1st 25, Auto 30, Patch 30 (relic/jersey 20), memorabilia kind
   (game worn/used +15, player worn/game issued +7, event worn or unstated "napkin" +0), numbered (1/1 or /5 25,
   /25 20, /99 15, other 10; unnumbered parallel 5), gem mint grade 10 (other grade 4). Rookie patch auto game worn = 100.
+  Autos: on-card 35, not said 30, sticker 22, cut 20. On-card vs sticker comes from eBay's *Autograph Format* item
+  specific when the search can read it (up to two extra searches, only when that specific exists and the page has
+  autos), else title words ("on card", "hard signed", "sticker"), else what the set is known for (Bowman Chrome
+  prospect/1st and Topps Chrome rookie autos on-card; Prizm, Select, Optic, Mosaic, Donruss mostly stickers).
 - **Fit**, how well the title matches the boxes: player 45, card words 40, auto 15, minus 30 for lots/reprints/customs.
 
 Results are kept 3 minutes per set of boxes. Browse API allows 5,000 calls a day by default, so that's
 hundreds of Sleepers runs. Tests: `node --test tests/*.test.js` (eBay is faked, no keys needed).
 
+
+**Guest codes** (owner: *Guest codes* button on `/auctions`). For friends who don't consign: an 8-character code that
+signs in at `/signin` or `/auctions` and opens Auction Watch only, never a consignment page. Table `aw_guests`;
+*New code* or *Remove* signs that guest out everywhere.
 
 ## Consignments (`/consign`, friends at `/c/<link>`)
 
