@@ -624,6 +624,23 @@ dialog h2,#shelf h2,#quick h2,.d-info h2{font-family:var(--vintage);font-weight:
 /* one type family: headings that used the slab fonts now use Barlow Condensed caps */
 dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover h2,.home-h2{font-weight:700;text-transform:uppercase;letter-spacing:.02em}
 .cover .big,.ring b{font-weight:700}
+/* card-shop pass: square corners, printed rules, stats set as one stat line like a card back */
+.home{background:var(--grain),#f3ebda}
+.home-logo{width:min(200px,50vw);filter:none}
+.home-stats{gap:0;background:var(--grain),#ecdfc1;border:2px solid var(--navy)}
+.hstat{background:none;border:0;border-radius:0;box-shadow:none;border-right:1px dotted var(--line-2);border-bottom:1px dotted var(--line-2);padding:12px 14px}
+.dcard{border-radius:0;border:2px solid var(--navy);box-shadow:none;padding-top:0}
+.dcard:hover{transform:none;box-shadow:none}
+.dcard h3{margin:0 -18px 12px;padding:7px 18px 5px;background:var(--red);color:#f3ebda;font:700 1rem var(--cond);letter-spacing:.1em;text-transform:uppercase}
+.home-h2{border-bottom:3px solid var(--navy);font-size:1.2rem;letter-spacing:.08em}
+.home-h2 span{display:inline-block;background:var(--navy);color:#f3ebda;padding:6px 12px 4px}
+.home .btn,.home-cta .btn{border-radius:2px}
+.htile{border-radius:0;border:1px solid var(--line-2);background:var(--grain),#fffdf7;box-shadow:none;transition:border-color .15s}
+.htile:hover,.htile:focus-visible{transform:none;border-color:var(--navy);box-shadow:4px 4px 0 rgba(31,58,95,.18)}
+.htile.started{border-color:var(--red)}.htile.done{border-color:var(--green)}
+.htile.off,.htile.off:hover{border-color:var(--line);box-shadow:none}
+.htile .chip,.htile .tb,.htile .tb i{border-radius:0}
+.home-brand{border-top:3px solid var(--navy)}
 </style>
 </head>
 <body>
@@ -643,7 +660,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
     </div>
     <section class="dcard home-recent" id="homeRecent" hidden aria-labelledby="hrT"><h3 id="hrT">Recently added</h3><div id="homeRecentList"></div>
       <p class="home-trade">Have cards I need? <a href="/wants">See the want list</a> and message me on <a href="https://ig.me/m/gavel_and_glove" rel="noopener">Instagram</a> to trade.</p></section>
-    <section aria-labelledby="hbT"><h2 class="home-h2" id="hbT">The binders</h2><div class="home-grid" id="homeGrid"></div></section>
+    <section aria-labelledby="hbT"><h2 class="home-h2" id="hbT"><span>The binders</span></h2><div class="home-grid" id="homeGrid"></div></section>
     <p class="home-brand"><a class="home-brand-link" href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span></a><span class="home-brand-sub">Sports cards &amp; collectibles</span></p>
     <p class="d-note home-foot">Set values are what a complete set sells for on eBay (checked November 2026). Your share is that value times the part of the set you own. Years marked "estimate" had few full-set sales.</p>
   </div>

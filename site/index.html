@@ -7,7 +7,7 @@
 // Old binder links (/#y2026, /#home) now live at /heritage.
 (function(){var h=location.hash;if(/^#(y\d{4}|home)$/.test(h))location.replace("/heritage"+h)})();
 </script>
-<meta name="theme-color" content="#f2e8d2">
+<meta name="theme-color" content="#f3ebda">
 <title>Gavel &amp; Glove · Sports Cards &amp; Collectibles</title>
 <meta name="description" content="Gavel &amp; Glove: modern baseball and sports cards. Shop the eBay store, follow on Instagram, browse the CollX collection and the Topps Heritage binders.">
 <link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
@@ -21,136 +21,140 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
 <style>
+/* The look: a card-shop counter and the back of a 1960s card. Flat paper, square corners,
+   printed rules instead of soft shadows, a stat-line ledger instead of icon tiles. */
 :root{
-  --paper:#f2e8d2; --paper-2:#e6d6b4; --surface:#fbf5e6; --line:#d3c39f; --line-2:#bfad86;
+  --paper:#f3ebda; --stock:#ecdfc1; --surface:#fbf6ea; --line:#d3c39f; --line-2:#b9a77f;
   --navy:#1f3a5f; --navy-2:#162b47; --red:#b23a2e; --mustard:#d4a53a; --green:#2f5d46;
-  --ink:#1f2a44; --muted:#6f6553;
+  --ink:#1f2a44; --muted:#6a604e;
   --body:"Barlow","Helvetica Neue",Arial,sans-serif;
   --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
-  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .09 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   color-scheme:light;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-html{background:#d9c69e}
-body{min-height:100vh;background:var(--grain),radial-gradient(120% 90% at 50% 20%,var(--paper) 0%,#d9c69e 100%);color:var(--ink);font-family:var(--body);line-height:1.45}
+html{background:var(--paper)}
+body{min-height:100vh;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--body);line-height:1.45}
 a{color:inherit}
-.wrap{max-width:860px;margin:0 auto;padding:40px 20px 36px}
-.hero{text-align:center}
-.logo{display:block;width:min(240px,58vw);height:auto;margin:0 auto 12px;filter:drop-shadow(0 6px 14px rgba(22,43,71,.22))}
-h1{margin:0;font:700 clamp(2.4rem,7vw,3.8rem)/1 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
-h1 b{color:var(--mustard)}
-.kick{margin:10px 0 0;font:600 .95rem var(--cond);letter-spacing:.18em;text-transform:uppercase;color:var(--red)}
-.sub{max-width:520px;margin:12px auto 0;color:var(--muted);font-size:1.05rem}
-h2{margin:38px 0 12px;font:700 1.5rem var(--cond);text-transform:uppercase;letter-spacing:.04em;color:var(--navy);display:flex;align-items:center;gap:12px}
-h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.4)}
-.links{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:30px}
-.tile{position:relative;display:flex;align-items:center;gap:14px;text-decoration:none;background:var(--grain),var(--surface);border:1px solid var(--line);border-left:6px solid var(--navy);border-radius:10px;padding:16px 16px;box-shadow:0 2px 0 var(--line);transition:transform .15s,box-shadow .15s}
-.tile:hover,.tile:focus-visible{transform:translateY(-2px);box-shadow:0 4px 0 var(--line),0 10px 22px rgba(80,60,20,.12)}
-.tile:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
-.tile.ebay{border-left-color:var(--red)}
-.tile.insta{border-left-color:var(--mustard)}
-.tile.collx{border-left-color:var(--green)}
-.tile.shop{grid-column:1/-1;border-left-color:var(--navy);background:var(--grain),#fff8ea}
-.tile.shop .t{font-size:1.55rem}
-.ic{flex:none;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:var(--navy);color:#fff8ec}
-.tile.ebay .ic{background:var(--red)}.tile.insta .ic{background:var(--mustard);color:var(--navy-2)}.tile.collx .ic{background:var(--green)}
-.ic svg{width:24px;height:24px}
-.t{display:block;font:700 1.3rem/1.1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
-.d{display:block;margin-top:3px;font-size:.92rem;color:var(--muted)}
-.go{margin-left:auto;font:700 1.3rem var(--cond);color:var(--line-2)}
-.binder{border-left-color:var(--navy)}
-.stat{display:inline-block;margin-top:6px;font:600 .78rem var(--cond);letter-spacing:.08em;text-transform:uppercase;padding:2px 8px;border-radius:4px;background:rgba(31,42,68,.09);color:var(--navy)}
-.stat:empty{display:none}
-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 10px;margin-top:40px;padding-top:18px;border-top:3px double rgba(31,58,95,.45);font:700 1.1rem var(--cond);text-transform:uppercase;letter-spacing:.06em;color:var(--navy)}
-footer b{color:var(--mustard)}
-footer .owner{flex-basis:100%;text-align:center;margin-top:6px;font:600 .85rem var(--cond);letter-spacing:.12em}
-footer .owner a{color:var(--navy)}
-footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
-.fresh{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
-.fresh a{display:flex;flex-direction:column;text-decoration:none;background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--navy);border-radius:8px;overflow:hidden;box-shadow:0 2px 0 var(--line);transition:transform .15s}
-.fresh a:hover,.fresh a:focus-visible{transform:translateY(-2px)}
-.fresh a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
-.fresh .ph{aspect-ratio:1/1;background:#efe3c6}
-.fresh img{width:100%;height:100%;object-fit:contain;padding:4px;display:block}
-.fresh .p{padding:5px 7px 7px;font:700 1.05rem var(--cond);color:var(--navy)}
-.fresh .n{font:500 .72rem/1.2 var(--body);color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.more-link{display:block;margin-top:10px;text-align:right;font:600 .92rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--red);text-decoration:none}
+:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:34px 22px 30px}
+
+/* masthead: logo left, name right, like a shop sign */
+.mast{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:8px 28px}
+.logo{display:block;width:150px;height:auto}
+h1{margin:0;font:700 clamp(2.6rem,8vw,4.6rem)/.9 var(--cond);text-transform:uppercase;letter-spacing:.01em;color:var(--navy)}
+h1 b{color:var(--red)}
+.tag{margin:10px 0 0;font:600 1.05rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--navy)}
+.tag span{color:var(--red)}
+.sub{margin:8px 0 0;max-width:470px;color:var(--muted);font-size:1.02rem}
+/* three printed rules: navy, red, gold */
+.rule{height:9px;margin:26px 0 30px;background:linear-gradient(var(--navy) 0 3px,transparent 3px 5px,var(--red) 5px 7px,transparent 7px 8px,var(--mustard) 8px 9px)}
+
+/* section heads: a printed tab sitting on a rule */
+h2{margin:36px 0 12px;font:700 1.2rem/1 var(--cond);text-transform:uppercase;letter-spacing:.08em;border-bottom:3px solid var(--navy)}
+h2 span{display:inline-block;background:var(--navy);color:var(--paper);padding:6px 12px 4px}
+
+/* the card back: where to find everything, set as a stat line */
+.back{background:var(--grain),var(--stock);border:2px solid var(--navy);box-shadow:inset 0 0 0 4px var(--stock),inset 0 0 0 5px rgba(31,58,95,.45)}
+.back-head{display:flex;align-items:baseline;gap:12px;background:var(--red);color:var(--paper);margin:0;padding:7px 16px 5px;font:700 1.05rem var(--cond);letter-spacing:.1em;text-transform:uppercase}
+.back-head small{margin-left:auto;font:600 .8rem var(--cond);letter-spacing:.12em;opacity:.85}
+.ledger{list-style:none;margin:0;padding:6px 16px 10px}
+.ledger li+li{border-top:1px dotted var(--line-2)}
+.ledger a{display:grid;grid-template-columns:auto 1fr auto;align-items:baseline;gap:4px 10px;padding:9px 0;text-decoration:none}
+.ledger .k{font:700 1.35rem/1.1 var(--cond);text-transform:uppercase;letter-spacing:.02em;color:var(--navy)}
+.ledger .dots{align-self:end;margin-bottom:6px;border-bottom:2px dotted rgba(31,58,95,.35)}
+.ledger .v{font-size:.95rem;color:var(--ink);text-align:right}
+.ledger .v em{display:inline;margin-left:8px;font:600 .8rem var(--cond);font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--red)}
+.ledger .v em:empty{display:none}
+.ledger a:hover .k,.ledger a:focus-visible .k{color:var(--red);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.ledger li.big .k{font-size:1.9rem;color:var(--red)}
+.ledger li.big a:hover .k{color:var(--navy)}
+.trivia{margin:0;padding:10px 16px 12px;border-top:2px solid var(--navy);font-size:.9rem;color:var(--ink)}
+.trivia b{font:700 .95rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--red);margin-right:4px}
+
+/* card rows: real card proportions, a white sleeve and a price sticker */
+.fresh{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:16px 12px}
+.fresh a{display:block;text-decoration:none;color:inherit}
+.fresh .ph{display:block;position:relative;aspect-ratio:5/7;background:#fffdf7;border:1px solid var(--line-2);padding:5px;transition:border-color .15s}
+.fresh img{width:100%;height:100%;object-fit:contain;display:block;background:var(--stock)}
+.fresh .p{position:absolute;left:4px;bottom:-11px;background:#fff;border:1px solid var(--red);color:var(--red);padding:2px 7px 1px;font:700 1.05rem var(--cond);transform:rotate(-3deg);box-shadow:1px 1px 0 rgba(0,0,0,.12)}
+.fresh a:nth-child(even) .p{transform:rotate(2deg)}
+.fresh .n{display:-webkit-box;margin-top:16px;font-size:.76rem;line-height:1.25;color:var(--muted);-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fresh a:hover .ph,.fresh a:focus-visible .ph{border-color:var(--navy)}
+.more-link{display:inline-block;margin-top:14px;font:700 1rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
 @media (max-width:640px){.fresh{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.talk{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.talk .tile{border-left-color:var(--mustard)}
-.talk .ic{background:var(--mustard);color:var(--navy-2)}
-@media (prefers-reduced-motion:reduce){.tile,.fresh a{transition:none}}
+
+/* get in touch: just a note */
+.note{margin:0;font-size:1.08rem;max-width:620px}
+.note a{color:var(--navy);font-weight:600;text-decoration-color:var(--red);text-decoration-thickness:2px;text-underline-offset:3px}
+.sig{margin:10px 0 0;font:600 1.15rem var(--cond);letter-spacing:.04em;color:var(--red)}
+
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:44px;padding-top:12px;border-top:3px solid var(--navy);font:600 .9rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+footer img{width:26px;height:26px}
+footer b{color:var(--navy)}
+footer .owner{margin-left:auto}
+footer .owner a{color:var(--navy)}
+
+@media (max-width:600px){
+  .wrap{padding-top:22px}
+  .mast{grid-template-columns:96px 1fr;gap:6px 16px}
+  .logo{width:96px}
+  .sub{grid-column:1/-1}
+  .ledger a{grid-template-columns:1fr auto}
+  .ledger .dots{display:none}
+  .ledger .v{grid-column:1/-1;text-align:left;font-size:.9rem;color:var(--muted)}
+  .ledger li.big .k{font-size:1.6rem}
+  .ledger .v em{display:block;margin-left:0}
+  .back-head small{display:none}
+  footer .owner{margin-left:0;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){.fresh .ph{transition:none}}
 </style>
 </head>
 <body>
 <main class="wrap">
-  <header class="hero">
-    <img class="logo" src="/brand/logo-plate.svg" width="240" height="269" alt="Gavel &amp; Glove, sports cards and collectibles">
-    <h1>Gavel <b>&amp;</b> Glove</h1>
-    <p class="kick">Sports cards &amp; collectibles</p>
-    <p class="sub">Modern baseball first, any sport welcome. Shop the store, follow the latest pulls and browse the binders.</p>
+  <header class="mast">
+    <img class="logo" src="/brand/logo-plate.svg" width="150" height="168" alt="Gavel &amp; Glove, sports cards and collectibles">
+    <div>
+      <h1>Gavel <b>&amp;</b> Glove</h1>
+      <p class="tag">Sports cards <span>&amp;</span> collectibles</p>
+      <p class="sub">Modern baseball first, any sport welcome. Shop the store, follow the latest pulls and browse the binders.</p>
+    </div>
   </header>
+  <div class="rule" aria-hidden="true"></div>
 
-  <nav class="links" aria-label="Gavel &amp; Glove elsewhere">
-    <a class="tile shop" href="/shop">
-      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></span>
-      <span><span class="t">For Sale</span><span class="d">Every card listed right now, in one place</span><span class="stat" id="sStat"></span></span><span class="go" aria-hidden="true">›</span>
-    </a>
-    <a class="tile ebay" href="https://www.ebay.com/str/mythicdugout" rel="noopener">
-      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l-1 13H7L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg></span>
-      <span><span class="t">Shop on eBay</span><span class="d">Auctions and Buy It Now · Mythic Dugout</span></span><span class="go" aria-hidden="true">›</span>
-    </a>
-    <a class="tile insta" href="https://www.instagram.com/gavel_and_glove/" rel="noopener">
-      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6" fill="currentColor"/></svg></span>
-      <span><span class="t">Instagram</span><span class="d">@gavel_and_glove · pulls, sales and DMs</span></span><span class="go" aria-hidden="true">›</span>
-    </a>
-    <a class="tile collx" href="https://share.collx.app/MythicDugout" rel="noopener">
-      <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="11" height="15" rx="1.5"/><path d="M8 21h10.5A1.5 1.5 0 0 0 20 19.5V7"/></svg></span>
-      <span><span class="t">CollX</span><span class="d">The collection and cards for sale · MythicDugout</span></span><span class="go" aria-hidden="true">›</span>
-    </a>
+  <nav class="back" aria-label="Gavel &amp; Glove elsewhere">
+    <p class="back-head">Where to find the cards <small>Shop · Follow · Browse</small></p>
+    <ul class="ledger">
+      <li class="big"><a href="/shop"><span class="k">For sale</span><span class="dots"></span><span class="v">Every card listed right now<em id="sStat"></em></span></a></li>
+      <li><a href="https://www.ebay.com/str/mythicdugout" rel="noopener"><span class="k">eBay store</span><span class="dots"></span><span class="v">Auctions and Buy It Now · Mythic Dugout</span></a></li>
+      <li><a href="https://www.instagram.com/gavel_and_glove/" rel="noopener"><span class="k">Instagram</span><span class="dots"></span><span class="v">@gavel_and_glove · pulls, sales and DMs</span></a></li>
+      <li><a href="https://share.collx.app/MythicDugout" rel="noopener"><span class="k">CollX</span><span class="dots"></span><span class="v">The collection and cards for sale · MythicDugout</span></a></li>
+      <li><a href="/heritage"><span class="k">Heritage binders</span><span class="dots"></span><span class="v">Every Topps Heritage set, 2001 to 2026<em id="hStat"></em></span></a></li>
+      <li><a href="/wants"><span class="k">Want list</span><span class="dots"></span><span class="v">Heritage cards I still need</span></a></li>
+    </ul>
+    <p class="trivia"><b>Did you know?</b> Topps Heritage reprints the look of a classic Topps set every year: the 2026 cards wear the 1977 design.</p>
   </nav>
 
   <section id="featH" hidden aria-labelledby="fhT">
-    <h2 id="fhT">Featured</h2>
+    <h2 id="fhT"><span>Featured</span></h2>
     <div class="fresh" id="featRow"></div>
   </section>
 
   <section id="fresh" hidden aria-labelledby="fT">
-    <h2 id="fT">Just listed</h2>
+    <h2 id="fT"><span>Just listed</span></h2>
     <div class="fresh" id="freshRow"></div>
-    <a class="more-link" href="/shop">See everything for sale ›</a>
-  </section>
-
-  <section aria-labelledby="bT">
-    <h2 id="bT">Binders</h2>
-    <div class="links" style="margin-top:0">
-      <a class="tile binder" href="/heritage">
-        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h12a3 3 0 0 1 3 3v13H7a3 3 0 0 1-3-3V4z"/><path d="M8 4v16"/></svg></span>
-        <span><span class="t">Topps Heritage</span><span class="d">Every set from 2001 to 2026, one virtual binder per year</span><span class="stat" id="hStat"></span></span><span class="go" aria-hidden="true">›</span>
-      </a>
-      <a class="tile binder" href="/wants">
-        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg></span>
-        <span><span class="t">Want List</span><span class="d">Heritage cards I still need. Have some? Let's trade</span></span><span class="go" aria-hidden="true">›</span>
-      </a>
-    </div>
+    <a class="more-link" href="/shop">See everything for sale</a>
   </section>
 
   <section aria-labelledby="cT">
-    <h2 id="cT">Get in touch</h2>
-    <div class="talk">
-      <a class="tile" href="https://ig.me/m/gavel_and_glove" rel="noopener">
-        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span>
-        <span><span class="t">Make an offer</span><span class="d">Questions, offers or a card you're hunting: send a DM</span></span><span class="go" aria-hidden="true">›</span>
-      </a>
-      <a class="tile" href="https://ig.me/m/gavel_and_glove" rel="noopener">
-        <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16v13H4z"/><path d="M8 7V4h8v3"/><path d="M4 12h16"/></svg></span>
-        <span><span class="t">Sell or consign</span><span class="d">Have cards to move? I buy, and sell on consignment</span></span><span class="go" aria-hidden="true">›</span>
-      </a>
-    </div>
+    <h2 id="cT"><span>Get in touch</span></h2>
+    <p class="note">Questions, offers, or a card you're hunting? <a href="https://ig.me/m/gavel_and_glove" rel="noopener">Send me a DM on Instagram</a>. Have Heritage cards from the <a href="/wants">want list</a>? I'll trade or pay cash. Selling a collection? I buy cards too.</p>
+    <p class="sig">Thanks for stopping by. — Nolan</p>
   </section>
 
-  <footer><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span><small>Sports cards &amp; collectibles</small><span class="owner" id="ownerLinks" hidden><a href="/auctions">Auction Watch ›</a> &nbsp; <a href="/consign">Consignments ›</a></span><span class="owner" id="signinLink"><a href="/signin">Sign in ›</a></span><span class="owner" id="friendLinks" hidden><a href="/auctions">Auction Watch ›</a> &nbsp; <a href="/friend">Your cards ›</a></span></footer>
+  <footer><img src="/brand/mark.svg" width="26" height="26" alt=""><span><b>Gavel &amp; Glove</b> · Sports cards &amp; collectibles</span><span class="owner" id="ownerLinks" hidden><a href="/auctions">Auction Watch</a> &nbsp; &nbsp; <a href="/consign">Consignments</a></span><span class="owner" id="signinLink"><a href="/signin">Sign in</a></span><span class="owner" id="friendLinks" hidden><a href="/auctions">Auction Watch</a> &nbsp; &nbsp; <a href="/friend">Your cards</a></span></footer>
 </main>
 <script>
 // Owner-only links: shown when this browser holds a current owner sign-in.
@@ -163,10 +167,10 @@ try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.get
 // How many cards are listed right now, for the For Sale tile.
 fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;
-  if(n)document.getElementById("sStat").textContent=n+" card"+(n==1?"":"s")+" listed";
+  if(n)document.getElementById("sStat").textContent=n+" card"+(n==1?"":"s")+" up now";
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money=v=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v||0);
-  const tile=i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span><span class="p">${money(i.price)}<span class="n">${esc(i.title)}</span></span></a>`;
+  const tile=i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="p">${money(i.price)}</span></span><span class="n">${esc(i.title)}</span></a>`;
   // Featured: the cards picked on /shop, in that order.
   const byId=new Map((d&&d.items||[]).map(i=>[String(i.id).split("|")[1]||String(i.id),i]));
   const feat=(d&&d.featured||[]).map(id=>byId.get(id)).filter(i=>i&&i.image).slice(0,6);
