@@ -1,10 +1,12 @@
 // Auction Watch: live eBay listings from the filter boxes. Open to the owner and to signed-in friends.
-// GET /api/auctions?find=1&player=&team=&sport=&graded=&rookie=&auto=&kw=&exclude=&type=&sort=&max=&offset= -> one search
+// GET /api/auctions?find=1&player=&team=&sport=&graded=&rookie=&auto=&set=&year=&parallel=&first=&grader=&kw=&exclude=&type=&sort=&max=&net=broad|narrow&offset= -> one search
+// GET /api/auctions?sleepers=1&(same boxes) -> misspelled and mislabeled listings for the player(s), each tagged with why
 // GET /api/auctions?aspects=1&q=..&filters={json} -> eBay item specifics and common values (team list)
 // GET /api/auctions?comps=<itemId> -> same card across all parallels: live asks + sold links
 import { whoIs, json } from "../_lib/auth.js";
 import { compsFor } from "../_lib/comps.js";
 import { ebayProblem, getAspects, searchBoxes } from "../_lib/ebay.js";
+import { sleeperSearch } from "../_lib/sleepers.js";
 
 export async function onRequestGet({ request, env }) {
   const problem = ebayProblem(env);
@@ -17,7 +19,12 @@ export async function onRequestGet({ request, env }) {
       let filters = {}; try { filters = JSON.parse(url.searchParams.get("filters") || "{}"); } catch {}
       return json({ aspects: await getAspects(env, url.searchParams.get("q") || "", filters) });
     }
+    if (url.searchParams.get("sleepers")) return json(await sleeperSearch(env, boxes(url)));
     if (url.searchParams.get("find")) return json(await searchBoxes(env, Object.fromEntries(url.searchParams)));
   } catch (e) { return json({ error: e.message }, 502); }
   return json({ error: "unknown request" }, 400);
 }
+
+// Just the filter boxes (no sleepers/find/offset), so the Sleepers cache key is stable.
+const BOXES = ["player", "team", "sport", "kw", "set", "year", "parallel", "first", "grader", "exclude", "graded", "rookie", "auto", "type", "sort", "max", "net"];
+const boxes = (url) => Object.fromEntries(BOXES.map((k) => [k, url.searchParams.get(k) || ""]));

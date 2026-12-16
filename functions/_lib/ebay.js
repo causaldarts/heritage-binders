@@ -1,6 +1,8 @@
 // eBay Browse API helpers for the auctions page.
 // Needs EBAY_CLIENT_ID and EBAY_CLIENT_SECRET (a free "Production" keyset from developer.ebay.com).
 // The Browse API only shows live listings; sold prices come from links to eBay's own sold search.
+import { hobbyTypos, nameJoined, nameParts, nameTypos } from "./typos.js";
+import { broadQuery, fitScore, gloveScore, narrowKeep } from "./fit.js";
 export const SPORTS_CARD_SINGLES = "261328";   // eBay category: Sports Trading Card Singles
 
 let cached = null;                              // { token, exp } kept while the function instance lives
@@ -56,7 +58,7 @@ const aspectFilter = (filters) => {
 export const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
 // One search result, cut down to what the pages show.
-function summarize(it) {
+export function summarize(it) {
   const auction = (it.buyingOptions || []).includes("AUCTION");
   const p = (auction ? it.currentBidPrice : null) || it.price || {};
   const ship = it.shippingOptions?.[0];
@@ -77,36 +79,93 @@ function summarize(it) {
   };
 }
 
-// One search from the filter boxes on the page.
-// f: { player, team, kw, exclude, graded, rookie, auto, type: auction|bin|all, sort, max, offset }
-export async function searchBoxes(env, f) {
-  const clean = (v) => String(v || "").replace(/[{}|,:]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+// The filter boxes, turned into eBay search pieces (shared by the plain search and Sleepers).
+// f: { player, team, sport, kw, set, year, parallel, first, grader, exclude, graded, rookie, auto, type, sort, max, offset,
+//      net: "broad" (catch misspellings too) | "narrow" (title must hold every word, spelled right) }
+export const cleanBox = (v) => String(v || "").replace(/[{}|,:()]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+export const PARALLELS = { refractor: "refractor", gold: "gold", orange: "orange", red: "red", blue: "blue", green: "green", purple: "purple",
+  black: "black", sapphire: "sapphire", atomic: "atomic", shimmer: "shimmer", superfractor: "superfractor", printing: "printing plate" };
+export function searchPieces(f) {
   const yn = (v) => (v === "yes" ? "Yes" : v === "no" ? "No" : "");
   const filters = {};
-  if (clean(f.team)) filters.Team = clean(f.team);
+  if (cleanBox(f.team)) filters.Team = cleanBox(f.team);
   if (yn(f.graded)) filters.Graded = yn(f.graded);
   if (yn(f.auto)) filters.Autographed = yn(f.auto);
   if (f.rookie === "yes") filters.Features = "Rookie";
-  if (clean(f.sport)) filters.Sport = clean(f.sport);
-  const q = [clean(f.player), clean(f.kw)].filter(Boolean).join(" ");
+  if (cleanBox(f.sport)) filters.Sport = cleanBox(f.sport);
+  if (f.grader) filters.Graded = "Yes";
+  // Card words that go in the search itself: year, set, 1st Bowman, parallel, grader, other words.
+  const want = [cleanBox(f.year), cleanBox(f.set), f.first === "yes" ? "1st" : "", PARALLELS[f.parallel] || "",
+    /^(psa|bgs|sgc|cgc)$/i.test(f.grader || "") ? f.grader.toUpperCase() : "", cleanBox(f.kw)].filter(Boolean);
+  const extra = want.join(" ");
   const type = f.type === "bin" ? "FIXED_PRICE" : f.type === "all" ? "AUCTION|FIXED_PRICE" : "AUCTION";
   const filter = ["buyingOptions:{" + type + "}"];
   const max = f.max !== "" && f.max != null && isFinite(+f.max) ? Math.max(0, +f.max) : null;
   if (max != null) filter.push("price:[.." + max + "]", "priceCurrency:USD");
-  const sorts = { ending: "endingSoonest", new: "newlyListed", low: "price", high: "-price" };
-  const params = { category_ids: SPORTS_CARD_SINGLES, sort: sorts[f.sort] || "endingSoonest", limit: "50", offset: String(Math.max(0, +f.offset || 0)), filter: filter.join(",") };
-  if (q) params.q = q;
-  const af = aspectFilter(filters); if (af) params.aspect_filter = af;
-  const j = await browse(env, params);
+  const sorts = { ending: "endingSoonest", new: "newlyListed", low: "price", high: "-price", fit: "", glove: "" };   // fit: eBay's best match, then ours
   const drop = String(f.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
-  const list = j.itemSummaries || [];
-  await fillMissingImages(env, list);
-  const items = list.map(summarize).filter((it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w)));
-  return { items, total: j.total ?? items.length, next: j.next ? (+params.offset + 50) : null, query: { q, filters, type } };
+  // Several players: "Michael Young, Jackson Chourio" (up to 5).
+  const players = String(f.player || "").split(/[,;\n]+/).map(cleanBox).filter(Boolean).slice(0, 5);
+  const keep = (it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w))
+    && (f.parallel !== "numbered" || isNumbered(it.title));
+  const net = f.net === "narrow" ? "narrow" : "broad";
+  const fit = (it, player) => Object.assign(it, fitScore(it.title, { player, want, auto: f.auto, finds: it.finds || [] }), gloveScore(it.title, it.finds || []));
+  return { filters, extra, want, net, type, filter: filter.join(","), sort: f.sort in sorts ? sorts[f.sort] : "endingSoonest", players, keep, drop, fit };
+}
+// "/25", "/199", "#'d to 50"; not years like "/2024".
+export const isNumbered = (t) => /(\/\s?\d{1,4}\b(?<!\/(19|20)\d\d))|#'?d\b|\bnumbered\b/i.test(t || "");
+export const aspectFilterFor = aspectFilter;
+
+// One search from the filter boxes on the page. Several players run side by side and are merged.
+export async function searchBoxes(env, f) {
+  const p = searchPieces(f);
+  const offset = Math.max(0, +f.offset || 0);
+  const runs = (p.players.length ? p.players : [""]).map(async (player) => {
+    const params = { category_ids: SPORTS_CARD_SINGLES, limit: "50", offset: String(offset), filter: p.filter };
+    if (p.sort) params.sort = p.sort;
+    const q = p.net === "broad" ? broadQuery(player, p.extra) : [player, p.extra].filter(Boolean).join(" ");
+    if (q) params.q = q;
+    const af = aspectFilter(p.filters); if (af) params.aspect_filter = af;
+    const j = await browse(env, params);
+    const list = j.itemSummaries || [];
+    await fillMissingImages(env, list);
+    return { player, list, total: j.total ?? list.length, next: !!j.next };
+  });
+  const done = await Promise.all(runs);
+  const seen = new Set();
+  const items = [];
+  for (const r of done) for (const it of r.list.map(summarize)) {
+    if (seen.has(it.id) || !p.keep(it)) continue;
+    if (p.net === "narrow" && !narrowKeep(it.title, r.player, p.want)) continue;
+    seen.add(it.id);
+    it.finds = titleFinds(it.title, r.player);
+    items.push(p.fit(it, r.player));
+  }
+  if (done.length > 1 || f.sort === "fit" || f.sort === "glove") items.sort(sorter(f.sort));
+  return { items, total: done.reduce((a, r) => a + r.total, 0), next: done.some((r) => r.next) ? offset + 50 : null,
+    query: { players: p.players, extra: p.extra, filters: p.filters, type: p.type, net: p.net } };
+}
+export const sorter = (s) => (a, b) =>
+  s === "fit" ? (b.fit ?? 0) - (a.fit ?? 0) || String(a.endsAt || "9").localeCompare(String(b.endsAt || "9"))
+  : s === "glove" ? (b.glove ?? 0) - (a.glove ?? 0) || (b.fit ?? 0) - (a.fit ?? 0)
+  : s === "new" ? String(b.listedAt).localeCompare(String(a.listedAt))
+  : s === "low" ? (a.bid ?? 1e9) - (b.bid ?? 1e9)
+  : s === "high" ? (b.bid ?? 0) - (a.bid ?? 0)
+  : String(a.endsAt || "9").localeCompare(String(b.endsAt || "9"));
+
+// Spelling slips in a title that hide it from normal searches (shown as tags on each listing).
+export function titleFinds(title, player) {
+  const out = [];
+  if (player) {
+    for (const t of nameTypos(title, player)) out.push({ kind: "typo", text: "Name misspelled: \u201c" + t.wrong + "\u201d" });
+    if (nameJoined(title, player)) out.push({ kind: "typo", text: "Name run together" });
+  }
+  for (const t of hobbyTypos(title, nameParts(player || ""))) out.push({ kind: "typo", text: "\u201c" + t.wrong + "\u201d for " + t.right });
+  return out;
 }
 
 // Search results sometimes leave the photo out; the full listing (getItems, 20 at a time) has it.
-async function fillMissingImages(env, list) {
+export async function fillMissingImages(env, list) {
   const missing = list.filter((it) => !(it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || it.additionalImages?.[0]?.imageUrl));
   for (let i = 0; i < missing.length; i += 20) {
     const batch = missing.slice(i, i + 20);
