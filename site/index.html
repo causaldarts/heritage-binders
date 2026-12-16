@@ -159,7 +159,7 @@ footer small{font:500 .8rem var(--cond);letter-spacing:.18em;color:var(--muted)}
 try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.getItem("gg-friend-token")||"").split(".");
   const show=id=>{document.getElementById(id).hidden=false;document.getElementById("signinLink").hidden=true};
   if(+t.split(".")[0]>Date.now())show("ownerLinks");
-  else if(f[0]==="f"&&+f[2]>Date.now())show("friendLinks")}catch(e){}
+  else if((f[0]==="f"||f[0]==="g")&&+f[2]>Date.now()){show("friendLinks");if(f[0]==="g")document.querySelector('#friendLinks a[href="/friend"]').remove()}}catch(e){}
 // How many cards are listed right now, for the For Sale tile.
 fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;

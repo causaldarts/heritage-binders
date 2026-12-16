@@ -68,18 +68,21 @@ export function narrowKeep(title, player, want) {
 
 // "Glove Score": how big a card it is, 0 to 100, from the title (and Sleepers' "Auto not in title").
 // A rookie patch auto, game used, is 100 on its own: Rookie 25 + Auto 30 + Patch 30 + Game used 15.
-//   Rookie / 1st Bowman  25      Auto                30
+//   Rookie / 1st Bowman  25      Auto: on-card 35, not said 30, sticker 22, cut 20 (see autoKind)
 //   Patch (RPA)          30      Relic, jersey, bat  20
 //   Memorabilia kind:  game worn / game used +15, player worn / game issued +7, event worn or "napkin" (not said) +0
 //   Numbered: 1/1 or /5 25, /25 20, /99 15, any other /xx 10   Unnumbered parallel  5
 //   Gem mint grade (PSA 10, BGS 9.5+, SGC 10)  10              other grade           4
-export function gloveScore(title, finds = []) {
+export function gloveScore(title, finds = [], { autoFormat = "" } = {}) {
   const t = String(title || "");
   const parts = [];
   const add = (pts, label) => parts.push({ pts, label });
   const rpa = /\bRPA\b/i.test(t);
   if (rpa || /\b(RC|rookie|rookies|1st bowman|1st edition|first bowman)\b/i.test(t) || /\b1st\b.*\b(auto|chrome|bowman)\b|\b(bowman|chrome)\b.*\b1st\b/i.test(t)) add(25, "Rookie");
-  if (rpa || /\b(auto|autos|autograph|autographed|signed|signature|on[- ]card)\b/i.test(t) || finds.some((f) => /auto not in title/i.test(f.text))) add(30, "Auto");
+  if (rpa || /\b(auto|autos|autograph|autographed|signed|signature|on[- ]card)\b/i.test(t) || finds.some((f) => /auto not in title/i.test(f.text))) {
+    const k = autoKind(t, autoFormat);
+    add(k.pts, k.label);
+  }
   if (rpa || /\b(patch|patches|logo ?man|laundry tag|nameplate|jumbo patch)\b/i.test(t)) add(30, "Patch");
   else if (/\b(relic|jersey|bat|memorabilia|swatch|mem|game[- ]used material|uniform)\b/i.test(t)) add(20, "Relic");
   const mem = parts.some((p) => p.label === "Patch" || p.label === "Relic") || /\b(game|player|event)[- ](used|worn|issued)\b/i.test(t);
@@ -113,4 +116,23 @@ export function memTier(t) {
   if (/\b(game[- ](used|worn)|gu|gw|mlb authenticated|team[- ]issued game)\b/i.test(t)) return { pts: 15, label: "Game worn" };
   if (/\b(player[- ](worn|used)|game[- ]issued|pw)\b/i.test(t)) return { pts: 7, label: "Player worn" };
   return { pts: 0, label: "Napkin (not said game-worn)" };
+}
+
+// On-card ("hard signed") autos beat sticker autos. In order: eBay's own Autograph Format item specific when
+// the search could read it, then the title's words, then what a product is known for (1st Bowman Chrome and
+// Bowman Draft Chrome prospect autos, Heritage Real One and Topps Chrome rookie autos are on-card; Panini
+// Prizm, Select, Optic, Mosaic and Donruss autos are mostly stickers).
+export function autoKind(title, format = "") {
+  const t = String(title || "");
+  if (/hard|on[- ]?card|in[- ]?person/i.test(format)) return { pts: 35, label: "On-card auto" };
+  if (/cut/i.test(format)) return { pts: 20, label: "Cut auto" };
+  if (/sticker|label/i.test(format)) return { pts: 22, label: "Sticker auto" };
+  if (/\b(on[- ]?card|hard[- ]?signed|in[- ]person|ip auto|ttm)\b/i.test(t)) return { pts: 35, label: "On-card auto" };
+  if (/\bcut (auto|signature)\b/i.test(t)) return { pts: 20, label: "Cut auto" };
+  if (/\bsticker\b/i.test(t)) return { pts: 22, label: "Sticker auto" };
+  if (/\b(CPA|CDA|BCPA|BDPA|BPA|CRA)-?\s?[A-Z]{0,3}\d*\b/.test(t) || /\bbowman\b.*\bchrome\b|\bchrome\b.*\bbowman\b/i.test(t) && /\b(1st|prospect|draft)\b/i.test(t)
+    || /\breal one\b/i.test(t) || /\btopps chrome\b.*\b(rookie|rc)\b.*\bauto|\btopps chrome\b.*\bauto.*\b(rookie|rc)\b/i.test(t))
+    return { pts: 35, label: "On-card auto (usual for this set)" };
+  if (/\b(prizm|select|optic|mosaic|donruss|absolute)\b/i.test(t)) return { pts: 22, label: "Sticker auto (usual for this set)" };
+  return { pts: 30, label: "Auto" };
 }
