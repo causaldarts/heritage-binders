@@ -38,6 +38,10 @@ h2{margin:30px 0 10px;font:700 1.35rem var(--cond);text-transform:uppercase;lett
 h2::after{content:"";flex:1;border-top:3px double rgba(31,58,95,.4)}
 h2 small{font:500 .95rem var(--body);text-transform:none;letter-spacing:0;color:var(--muted)}
 .filters{display:flex;gap:6px;flex-wrap:wrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.tools input,.tools select{font:500 .95rem var(--body);padding:7px 10px;border:1px solid var(--line-2);border-radius:6px;background:#fffdf6;color:var(--ink)}
+.tools input{flex:1;min-width:160px}
+.tools .cnt{font-size:.85rem;color:var(--muted)}
 .f{font:600 .95rem var(--cond);letter-spacing:.04em;text-transform:uppercase;padding:5px 12px;border-radius:999px;border:1px solid var(--line-2);background:transparent;color:var(--navy);cursor:pointer}
 .f[aria-pressed=true]{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
 .list{display:flex;flex-direction:column;gap:10px;margin-top:12px}
@@ -111,7 +115,7 @@ function tierText(){let lo=0;return (data.tiers||[]).map(t=>{const s=(t.under==n
 const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric",year:"numeric"}):"";
 const LABEL={holding:"With Nolan",listed:"Listed",sold:"Sold",paid:"Paid",returned:"Returned to you"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"in person"};
-let data=null,show="active",taxYear=new Date().getFullYear();
+let data=null,show="active",q="",sortBy={active:"new",sold:"recent",returned:"new"},only={active:"all",sold:"all",returned:"all"},taxYear=new Date().getFullYear();
 const link=(location.pathname.match(/^\/c\/([\w-]+)/)||[])[1]||new URLSearchParams(location.search).get("l")||"";
 // Without a private link, this page shows the cards of the friend signed in with their code (see /signin).
 const FRIEND_KEY="gg-friend-token";
@@ -189,16 +193,44 @@ function taxCsv(){
   const blob=new Blob([L.map(r=>r.map(q).join(",")).join("\r\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`gavel-and-glove-${data.name.split(/\s+/)[0].toLowerCase()}-${taxYear}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
+// Search, show-only and sort for the open tab. Changing them redraws just the list, so typing keeps focus.
+const GROUP={holding:"active",listed:"active",sold:"sold",paid:"sold",returned:"returned"};
+const SORTS={
+  active:[["new","Newest first",(a,b)=>(b.added||0)-(a.added||0)],["old","Oldest first",(a,b)=>(a.added||0)-(b.added||0)],
+    ["priceHi","Asking price: high to low",(a,b)=>(b.listPrice??-1)-(a.listPrice??-1)],["priceLo","Asking price: low to high",(a,b)=>(a.listPrice??1e12)-(b.listPrice??1e12)],
+    ["name","Name A to Z",(a,b)=>a.title.localeCompare(b.title)]],
+  sold:[["recent","Recently sold",(a,b)=>(b.soldAt||0)-(a.soldAt||0)],["oldest","Oldest sale first",(a,b)=>(a.soldAt||0)-(b.soldAt||0)],
+    ["saleHi","Sold for: high to low",(a,b)=>(b.sale||0)-(a.sale||0)],["saleLo","Sold for: low to high",(a,b)=>(a.sale||0)-(b.sale||0)],
+    ["youHi","Your share: high to low",(a,b)=>(b.payout||0)-(a.payout||0)],["name","Name A to Z",(a,b)=>a.title.localeCompare(b.title)]],
+};
+SORTS.returned=SORTS.active;
+const ONLY={active:[["all","All active"],["listed","Listed only"],["holding","With Nolan only"]],sold:[["all","All sold"],["sold","Not paid yet"],["paid","Paid"]],returned:[["all","All"]]};
+function shownItems(){
+  const words=q.toLowerCase().split(/\s+/).filter(Boolean),o=only[show];
+  const sorter=(SORTS[show].find(x=>x[0]===sortBy[show])||SORTS[show][0])[2];
+  return data.items.filter(i=>GROUP[i.status]===show&&(o==="all"||i.status===o)&&words.every(w=>i.title.toLowerCase().includes(w))).sort(sorter);
+}
+function toolsHtml(){
+  return `<div class="tools"><input id="q" type="search" placeholder="Search your cards" value="${esc(q)}" aria-label="Search your cards">
+  ${ONLY[show].length>1?`<select id="only" aria-label="Show">${ONLY[show].map(([k,l])=>`<option value="${k}"${only[show]===k?" selected":""}>${l}</option>`).join("")}</select>`:""}
+  <select id="sortBy" aria-label="Sort">${SORTS[show].map(([k,l])=>`<option value="${k}"${sortBy[show]===k?" selected":""}>${l}</option>`).join("")}</select></div>`;
+}
+function listHtml(){
+  const items=shownItems(),all=data.items.filter(i=>GROUP[i.status]===show).length;
+  if(!all)return `<p class="empty">${show==="sold"?"Nothing sold yet.":"No cards here right now."}</p>`;
+  if(!items.length)return `<p class="empty">No cards match. Try a different search or "All".</p>`;
+  const asking=show==="active"?items.filter(i=>i.status==="listed"&&i.listPrice).reduce((a,i)=>a+i.listPrice,0):0;
+  return `<div class="cnt muted">${items.length} of ${all} card${all===1?"":"s"}${asking?` · ${$$(asking)} asking`:""}</div>`+items.map(card).join("");
+}
 function render(){
   const t=data.totals;
   document.title="Gavel & Glove · "+data.name+"'s cards";
   $("who").textContent=data.name+"'s cards";
   $("upd").textContent=data.updated?"eBay checked "+new Date(data.updated).toLocaleString([], {month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}):"";
   // Two tabs: cards still in play (with Nolan or listed) and cards that sold (paid or not). Returned cards get their own.
-  const GROUP={holding:"active",listed:"active",sold:"sold",paid:"sold",returned:"returned"};
   const groups=[["active","Active"],["sold","Sold"],["returned","Returned"]];
   const cnt=k=>data.items.filter(i=>GROUP[i.status]===k).length;
-  const items=data.items.filter(i=>GROUP[i.status]===show).sort((a,b)=>show==="sold"?(b.soldAt||0)-(a.soldAt||0):(a.status===b.status?0:a.status==="listed"?-1:1));
+  const inTab=data.items.filter(i=>GROUP[i.status]===show);
   const ag=data.agreement||{},acc=ag.accepted;
   const terms=`<ol>${(ag.terms||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`;
   const agreeBox=ag.terms&&!(acc&&acc.current)?`<section class="agree"><h2>Consignment agreement</h2>
@@ -213,13 +245,17 @@ function render(){
   </div>
   <h2>Cards</h2>
   <div class="filters">${groups.filter(([k])=>k!=="returned"||cnt(k)).map(([k,l])=>`<button class="f" data-k="${k}" aria-pressed="${show===k}">${l} ${cnt(k)}</button>`).join("")}</div>
-  <div class="list">${items.length?items.map(card).join(""):`<p class="empty">${show==="sold"?"Nothing sold yet.":"No cards here right now."}</p>`}</div>
+  ${inTab.length?toolsHtml():""}
+  <div class="list" id="list">${listHtml()}</div>
   <h2>Payments <small>${data.payouts.length?"":"none yet"}</small></h2>
   ${data.payouts.length?`<table class="pay"><tr><th>Date</th><th>How</th><th style="text-align:right">Amount</th></tr>${data.payouts.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?` · ${esc(p.note)}`:""}</td><td class="n">${$$(p.amount)}</td></tr>`).join("")}</table>`:""}
   ${taxHtml()}
   <h2 class="no-print">How it works</h2>
   <p class="how no-print">When a card sells, the platform's fee comes off first. ${data.rate<0?`Nolan keeps a share of what's left, smaller as the price goes up (${tierText()}), and sends you the rest by Venmo.`:`Nolan keeps ${+data.rate}% of what's left and sends you the rest by Venmo.`} Sales on eBay show up here on their own, usually within a few minutes. This page is just for you, so please don't share your link or sign-in code.</p>`;
-  document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{show=b.dataset.k;render()});
+  document.querySelectorAll(".f").forEach(b=>b.onclick=()=>{show=b.dataset.k;q="";render()});
+  if($("q"))$("q").oninput=e=>{q=e.target.value;$("list").innerHTML=listHtml()};
+  if($("sortBy"))$("sortBy").onchange=e=>{sortBy[show]=e.target.value;$("list").innerHTML=listHtml()};
+  if($("only"))$("only").onchange=e=>{only[show]=e.target.value;$("list").innerHTML=listHtml()};
   if($("taxYear"))$("taxYear").onchange=e=>{taxYear=+e.target.value;render();$("tax").scrollIntoView()};
   if($("taxPrint"))$("taxPrint").onclick=()=>print();
   if($("taxCsv"))$("taxCsv").onclick=taxCsv;
