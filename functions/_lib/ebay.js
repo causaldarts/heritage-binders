@@ -76,6 +76,7 @@ export function summarize(it) {
     seller: it.seller?.username || "", feedback: it.seller?.feedbackScore ?? null, positive: it.seller?.feedbackPercentage || "",
     location: [it.itemLocation?.stateOrProvince, it.itemLocation?.country].filter(Boolean).join(", "),
     watchers: it.watchCount ?? null,
+    autoFormat: it.autoFormat || "",
   };
 }
 
@@ -109,7 +110,7 @@ export function searchPieces(f) {
   const keep = (it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w))
     && (f.parallel !== "numbered" || isNumbered(it.title));
   const net = f.net === "narrow" ? "narrow" : "broad";
-  const fit = (it, player) => Object.assign(it, fitScore(it.title, { player, want, auto: f.auto, finds: it.finds || [] }), gloveScore(it.title, it.finds || []));
+  const fit = (it, player) => Object.assign(it, fitScore(it.title, { player, want, auto: f.auto, finds: it.finds || [] }), gloveScore(it.title, it.finds || [], { autoFormat: it.autoFormat || "" }));
   return { filters, extra, want, net, type, filter: filter.join(","), sort: f.sort in sorts ? sorts[f.sort] : "endingSoonest", players, keep, drop, fit };
 }
 // "/25", "/199", "#'d to 50"; not years like "/2024".
@@ -126,9 +127,10 @@ export async function searchBoxes(env, f) {
     const q = p.net === "broad" ? broadQuery(player, p.extra) : [player, p.extra].filter(Boolean).join(" ");
     if (q) params.q = q;
     const af = aspectFilter(p.filters); if (af) params.aspect_filter = af;
+    params.fieldgroups = "MATCHING_ITEMS,ASPECT_REFINEMENTS";
     const j = await browse(env, params);
     const list = j.itemSummaries || [];
-    await fillMissingImages(env, list);
+    await Promise.all([fillMissingImages(env, list), readAutoFormat(env, params, p.filters, j, list)]);
     return { player, list, total: j.total ?? list.length, next: !!j.next };
   });
   const done = await Promise.all(runs);
@@ -145,6 +147,26 @@ export async function searchBoxes(env, f) {
   return { items, total: done.reduce((a, r) => a + r.total, 0), next: done.some((r) => r.next) ? offset + 50 : null,
     query: { players: p.players, extra: p.extra, filters: p.filters, type: p.type, net: p.net } };
 }
+// On-card vs sticker: search results don't carry item specifics, but the same search filtered by eBay's
+// "Autograph Format" values says which listings sellers marked hard signed or sticker. At most two more
+// searches, only when that item specific exists and something on the page is an auto.
+const AUTO_TITLE = /\b(auto|autos|autograph|autographed|signed|rpa)\b/i;
+async function readAutoFormat(env, params, filters, j, list) {
+  if (!list.some((it) => AUTO_TITLE.test(it.title || ""))) return;
+  const a = (j.refinement?.aspectDistributions || []).find((x) => /autograph format/i.test(x.localizedAspectName));
+  if (!a) return;
+  const values = (a.aspectValueDistributions || []).map((v) => v.localizedAspectValue);
+  const groups = [values.filter((v) => /hard|on[- ]?card|in[- ]?person/i.test(v)), values.filter((v) => /sticker|label|cut/i.test(v))].filter((g) => g.length);
+  const byId = new Map(list.map((it) => [it.itemId, it]));
+  await Promise.all(groups.map(async (g) => {
+    try {
+      const k = { ...params, offset: "0", limit: "200", fieldgroups: "MATCHING_ITEMS" };
+      k.aspect_filter = aspectFilter({ ...filters, [a.localizedAspectName]: g.map((v) => v.replace(/[{}|,]/g, " ")).join("|") });
+      for (const it of (await browse(env, k)).itemSummaries || []) if (byId.has(it.itemId)) byId.get(it.itemId).autoFormat = g.join(" ");
+    } catch {}
+  }));
+}
+
 export const sorter = (s) => (a, b) =>
   s === "fit" ? (b.fit ?? 0) - (a.fit ?? 0) || String(a.endsAt || "9").localeCompare(String(b.endsAt || "9"))
   : s === "glove" ? (b.glove ?? 0) - (a.glove ?? 0) || (b.fit ?? 0) - (a.fit ?? 0)

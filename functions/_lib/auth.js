@@ -46,10 +46,37 @@ export async function makeFriendToken(env, f) {
   const exp = String(Date.now() + FRIEND_DAYS * 864e5);
   return "f." + f.id + "." + exp + "." + (await friendSig(env, f.id, exp, f.login));
 }
-// Who is asking: { role: "owner" } | { role: "friend", id, name } | null
+// ---------- Auction Watch guests ----------
+// Friends who don't consign get a code that opens Auction Watch only (no consignment page).
+// Made, reset and removed by the owner on /auctions. Token: g.<guest id>.<expiry>.<signature>; the
+// signature covers the guest's current code, so a new code (or removing them) signs them out everywhere.
+const guestSig = (env, id, exp, login) => sign(env, "guest|" + id + "|" + exp + "|" + login);
+export async function guestDb(env) {
+  await env.DB.prepare("CREATE TABLE IF NOT EXISTS aw_guests (id TEXT PRIMARY KEY, name TEXT NOT NULL, login TEXT UNIQUE NOT NULL, created INTEGER)").run();
+  return env.DB;
+}
+export async function guestByCode(env, code) {
+  const c = normCode(code);
+  if (!env.DB || c.length !== 8) return null;
+  try { return await (await guestDb(env)).prepare("SELECT id, name, login FROM aw_guests WHERE login = ?").bind(c).first(); } catch { return null; }
+}
+export async function makeGuestToken(env, g) {
+  const exp = String(Date.now() + FRIEND_DAYS * 864e5);
+  return "g." + g.id + "." + exp + "." + (await guestSig(env, g.id, exp, g.login));
+}
+
+// Who is asking: { role: "owner" } | { role: "friend", id, name } | { role: "guest", id, name } | null
 export async function whoIs(request, env) {
   if (await isOwner(request, env)) return { role: "owner" };
   if (!secret(env) || !env.DB) return null;
+  const g = /^Bearer g\.([\w-]{6,40})\.(\d+)\.([\w-]+)$/.exec(request.headers.get("authorization") || "");
+  if (g) {
+    if (+g[2] <= Date.now()) return null;
+    let row = null;
+    try { row = await (await guestDb(env)).prepare("SELECT id, name, login FROM aw_guests WHERE id = ?").bind(g[1]).first(); } catch {}
+    if (!row || !same(g[3], await guestSig(env, row.id, g[2], row.login))) return null;
+    return { role: "guest", id: row.id, name: row.name };
+  }
   const m = /^Bearer f\.([\w-]{6,40})\.(\d+)\.([\w-]+)$/.exec(request.headers.get("authorization") || "");
   if (!m || +m[2] <= Date.now()) return null;
   let f = null;
