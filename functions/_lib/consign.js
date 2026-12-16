@@ -187,6 +187,9 @@ export async function finishSignIn(env, code) {
     refresh: j.refresh_token, refreshExp: Date.now() + (j.refresh_token_expires_in || 0) * 1000,
     access: j.access_token, accessExp: Date.now() + (j.expires_in || 7200) * 1000, connected: Date.now(),
   });
+  // A fresh sign-in clears the old "eBay stopped accepting the sign-in" error.
+  const sync = (await getDoc(env, SYNC_KEY)) || {};
+  if (sync.error) await putDoc(env, SYNC_KEY, { ...sync, error: "" });
 }
 export async function disconnect(env) { await putDoc(env, USER_KEY, {}); }
 async function userToken(env) {
