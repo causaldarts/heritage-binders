@@ -121,7 +121,9 @@ function cutOf(sale,net,rate){
   const t=(D.tiers||[]).find(x=>x.under==null||sale<x.under)||{pct:20},by=Math.round(net*t.pct/100),cut=Math.max(0,Math.min(Math.max(by,t.min||0),net));
   return {cut,pct:t.pct,min:cut>by};
 }
-const pctText=it=>it.pct+"%"+(it.min?" (min)":"");
+const pctText=it=>it.fixed?"agreed cut":it.pct+"%"+(it.min?" (min)":"");
+// A card with an agreed dollar cut uses it (never more than the net); otherwise the usual cut.
+const cardCut=(it,sale,net)=>it.cutFixed!=null?{cut:Math.max(0,Math.min(it.cutFixed,net)),fixed:true}:cutOf(sale,net,it.rate);
 const rateText=r=>tiered(r)?"standard tiers":(+r)+"%";
 // The cut fields in a form: standard tiers, or a flat %.
 function rateFields(rate){return `<div class="two"><label class="fl">Your cut<select name="cutMode" onchange="this.form.rate.disabled=this.value==='tiers'"><option value="tiers"${tiered(rate)?" selected":""}>Standard tiers</option><option value="flat"${tiered(rate)?"":" selected"}>Flat %</option></select></label><label class="fl">Flat %<input name="rate" type="number" min="0" max="100" step="0.5" value="${tiered(rate)?20:+rate}"${tiered(rate)?" disabled":""}></label></div><p class="muted" style="margin:6px 0 0">Standard tiers, by sale price, taken from what's left after fees: ${tierText()}.</p>`}
@@ -385,7 +387,7 @@ function soldForm(it){
   <label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label></div>
   <div class="two"><label class="fl">What you received after fees<input name="received" type="number" step="0.01" min="0" required></label><label class="fl">Date sold<input name="soldAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
   <div class="calc" id="calc"></div>${it.ebayId?`<p class="muted">End the eBay listing as usual. It won't be counted as an eBay sale.</p>`:""}`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
-  const upd=()=>{const F=$("form"),net=Math.round((+F.received.value||0)*100),sale=F.sale.value!==""?Math.round(+F.sale.value*100):net,c=cutOf(sale,net,it.rate);$("calc").innerHTML=`Your ${pctText(c)}: ${$$(c.cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-c.cut)}</b>`};
+  const upd=()=>{const F=$("form"),net=Math.round((+F.received.value||0)*100),sale=F.sale.value!==""?Math.round(+F.sale.value*100):net,c=cardCut(it,sale,net);$("calc").innerHTML=`Your ${pctText(c)}: ${$$(c.cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-c.cut)}</b>`};
   $("form").received.oninput=upd;$("form").sale.oninput=upd;upd();
 }
 // Several cards sold as one lot: one price, and the cut comes off the lot total (tier by the lot's price).
@@ -413,6 +415,8 @@ function editForm(it){
   <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" value="${dol(it.sale)}"${locked?" disabled":""}></label><label class="fl">Fees<input name="fees" type="number" step="0.01" value="${dol(it.fees)}"${locked?" disabled":""}></label></div>
   <label class="fl">Asking price<input name="listPrice" type="number" step="0.01" value="${dol(it.listPrice)}"></label>
   ${rateFields(it.rate)}
+  <label class="fl">Agreed cut instead, in dollars (optional)<input name="cutFixed" type="number" step="0.01" min="0" placeholder="Leave blank for the usual cut" value="${dol(it.cutFixed)}"${locked?" disabled":""}></label>
+  <p class="muted" style="margin:4px 0 0">For a deal you made on this card, like $75 on a big sale. It replaces the % above and is never more than what's left after fees.</p>
   <label class="fl">Note (your friend sees this)<input name="note" maxlength="300" value="${esc(it.note)}"></label>
   ${locked?`<p class="muted">Paid out, so the sale numbers are locked. Undo the payment to change them.</p>`:""}
   <div class="actions" style="justify-content:flex-start"><button type="button" class="danger sm" id="rm">Remove card</button></div>`,
