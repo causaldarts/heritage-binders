@@ -139,14 +139,14 @@ function card(it){
   else if(it.status==="listed")sub=it.platform==="ebay"?"Listed on eBay and CollX":`Listed on ${PLAT[it.platform]}`,num=it.listPrice!=null?`<b>${$$(it.listPrice)}</b><span>asking</span>`:"";
   else if(it.status==="returned")sub=it.note?esc(it.note):"Handed back to you";
   else{
-    sub=`Sold ${day(it.soldAt)} on ${PLAT[it.platform]||"eBay"}${it.status==="paid"?" · paid out":""}`;
+    sub=`Sold ${day(it.soldAt)} on ${PLAT[it.platform]||"eBay"}${it.lot?` in a lot of ${it.lot.size} for ${$$(it.lot.sale)}`:""}${it.status==="paid"?" · paid out":""}`;
     num=`<b>${$$(it.payout)}</b><span>to you</span>`;
   }
   const math=it.sale!=null?`<details><summary>How it adds up</summary><div class="math">
     <span>Sold for</span><span class="r">${$$(it.sale)}</span>
     <span>${PLAT[it.platform]||"Platform"} fees</span><span class="r">−${$$(it.fees||0)}</span>
     <span>After fees</span><span class="r">${$$(it.net)}</span>
-    <span>Nolan's ${it.floor?"cut (lowered so you get at least $1)":it.pct+"%"+(it.min?" (minimum)":"")}</span><span class="r">−${$$(it.cut)}</span>
+    <span>Nolan's ${it.lot?`${it.lot.pct}% (figured on the whole lot)`:it.floor?"cut (lowered so you get at least $1)":it.pct+"%"+(it.min?" (minimum)":"")}</span><span class="r">−${$$(it.cut)}</span>
     <span><b>Your share</b></span><span class="r"><b>${$$(it.payout)}</b></span></div></details>`:"";
   return `<div class="c"><div class="ph">${ph}</div><div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${title}</div><div class="sub">${sub}</div>${math}</div><div class="num">${num}</div></div>`;
 }

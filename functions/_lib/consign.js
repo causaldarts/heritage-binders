@@ -53,6 +53,9 @@ export async function cdb(env) {
   // Once: for each payment already recorded, keep the old split on its cards when the amount sent matches the
   // old split better than the new one (a payment made after the floor, for the floor amount, keeps the new one).
   try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN old_split INTEGER").run(); } catch {}
+  // Added later: cards sold together as one lot. The cut is worked out once on the whole lot and each card keeps its share.
+  for (const col of ["lot_id TEXT", "lot_size INTEGER", "lot_sale INTEGER", "lot_cut INTEGER", "lot_pct REAL"])
+    try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN " + col).run(); } catch {}
   if (!(await getDoc(env, OLD_SPLIT_KEY))) {
     const pays = (await env.DB.prepare("SELECT id, amount FROM cs_payouts").all()).results;
     const flag = [];
@@ -119,6 +122,25 @@ export function cutOf(sale, net, rate) {
   if (floor) { cut = most; min = false; }
   return { cut, pct, min, floor };
 }
+// A lot: several cards sold together for one price. Nolan's cut is figured on the lot total (tier by the lot's price),
+// the friend still gets at least $1 a card, and the sale, fees and cut are shared across the cards by asking price
+// (evenly if none has one), so each card shows its part and the totals add up exactly.
+export function lotSplit(cards, sale, fees, rate) {
+  const n = cards.length, net = sale - fees;
+  const c = cutOf(sale, net, rate);
+  const cut = Math.min(c.cut, Math.max(0, net - n * FRIEND_MIN));
+  const w = cards.map((it) => Math.max(0, it.list_price || 0));
+  const sumW = w.reduce((a, x) => a + x, 0);
+  const weights = sumW ? w : cards.map(() => 1), total = sumW || n;
+  const share = (amount) => {                         // largest-remainder rounding, so the parts sum to the whole
+    const raw = weights.map((x) => amount * x / total), out = raw.map(Math.floor);
+    let left = amount - out.reduce((a, x) => a + x, 0);
+    raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0) { out[i]++; left--; } });
+    return out;
+  };
+  const sales = share(sale), feeParts = share(fees), cuts = share(cut);
+  return { net, cut, pct: c.pct, payout: net - cut, parts: cards.map((it, i) => ({ id: it.id, sale: sales[i], fees: feeParts[i], cut: cuts[i] })) };
+}
 export function split(item) {
   if (item.sale == null) return null;
   const net = item.sale - (item.fees || 0);
@@ -126,6 +148,8 @@ export function split(item) {
     const old = cutOfBeforeFloor(item.sale, net, item.rate);
     return { net, ...old, payout: net - old.cut, floor: false };
   }
+  if (item.lot_id && item.lot_cut != null)            // part of a lot: its share of the cut taken on the whole lot
+    return { net, cut: item.lot_cut, payout: net - item.lot_cut, pct: item.lot_pct, min: false, floor: false };
   const { cut, pct, min, floor } = cutOf(item.sale, net, item.rate);
   return { net, cut, payout: net - cut, pct, min, floor };
 }
@@ -581,6 +605,7 @@ export function itemOut(it, forFriend) {
     id: it.id, title: it.title, image: it.image || "", url: it.url || "", platform: it.platform, status: statusOf(it),
     listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: isTiered(it.rate) ? TIERED : it.rate, net: sp.net ?? null, cut: sp.cut ?? null,
     payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null, imported: !!it.imported,
+    lot: it.lot_id ? { size: it.lot_size, sale: it.lot_sale, pct: it.lot_pct } : null,
   };
   if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
   return o;

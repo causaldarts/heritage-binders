@@ -132,7 +132,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60
 const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
 let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
-let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false,cardTab="active";
+let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false,cardTab="active",lotPick=new Set();
 
 async function api(path,opt={}){
   const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
@@ -336,8 +336,10 @@ function itemRow(it){
   if(it.sale!=null)sub.push("sold "+$$(it.sale)+" − fees "+$$(it.fees||0)+" − your "+pctText(it)+" "+$$(it.cut)+" "+day(it.soldAt));
   if(it.note)sub.push(esc(it.note));
   const right=it.payout!=null?`<b>${$$(it.payout)}</b>`:"";
-  const btns=it.status==="holding"||it.status==="listed"?`<button class="gold sm" data-sold="${it.id}">Sold</button>`:"";
-  return `<div class="row noch">${ph(it.image)}<div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>`:esc(it.title)}</div><div class="sub">${sub.join(" · ")}</div></div><div class="r">${right}<span>${btns}<button class="ghost sm" data-edit="${it.id}">Edit</button></span></div></div>`;
+  if(it.lot)sub.push(`part of a lot of ${it.lot.size} sold for ${$$(it.lot.sale)}`);
+  const open=it.status==="holding"||it.status==="listed";
+  const btns=open?`<button class="gold sm" data-sold="${it.id}">Sold</button>`:"";
+  return `<div class="row${open?"":" noch"}">${open?`<input type="checkbox" data-lot="${it.id}"${lotPick.has(it.id)?" checked":""} aria-label="Add to a lot">`:""}${ph(it.image)}<div><div class="tt"><span class="st ${it.status}">${LABEL[it.status]}</span>${it.url?`<a href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>`:esc(it.title)}</div><div class="sub">${sub.join(" · ")}</div></div><div class="r">${right}<span>${btns}<button class="ghost sm" data-edit="${it.id}">Edit</button></span></div></div>`;
 }
 function friendHtml(f){
   const t=f.totals,items=itemsOf(f.id),pays=D.payouts.filter(p=>p.friendId===f.id);
@@ -354,7 +356,7 @@ function friendHtml(f){
     <div class="muted">Sign-in code <span class="login-code">${esc(fmtLogin(f.login))}</span>: lets them use Auction Watch and see this page at /signin.</div>
     <div class="muted">${agreeText(f)}${f.agreement?` · <a href="#" data-terms="${f.id}">read what they accepted</a>`:""}</div></div><span class="sp"></span>
     ${t.owed>0?`<button class="gold" data-pay="${f.id}">Pay</button>`:""}<a class="btn ghost" href="/c/${esc(f.link)}" target="_blank" rel="noopener" title="Opens ${esc(f.name)}'s own page exactly as they see it">View as ${esc(f.name.split(/\s+/)[0])}</a><button class="ghost" data-invite="${f.id}">Copy sign-in</button><button class="ghost" data-copy="${f.id}">Copy their link</button><button class="ghost" data-fset="${f.id}">Settings</button></div></div>
-  <div class="bar"><nav class="tabs" style="flex:1;margin:6px 0">${tabs}</nav>${beforeBtn(f)}<button class="ghost sm" data-addsale="${f.id}">+ Add a sale</button><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
+  <div class="bar"><nav class="tabs" style="flex:1;margin:6px 0">${tabs}</nav>${cardTab==="active"&&cnt("active")>1?`<button class="gold sm" id="lotGo"${lotPick.size>1?"":" disabled"} title="Tick two or more cards that sold together">Sold together${lotPick.size?" ("+lotPick.size+")":""}</button>`:""}${beforeBtn(f)}<button class="ghost sm" data-addsale="${f.id}">+ Add a sale</button><button class="ghost sm" data-addcards="${f.id}">+ Add cards</button></div>
   <div class="rows">${shown.length?shown.map(itemRow).join(""):items.length?`<div class="empty">${cardTab==="sold"?"Nothing sold yet.":"No cards here right now."}</div>`:`<div class="empty">No cards yet. Put <b>${esc(f.code)}</b> in eBay's Custom label when you list, move listings from <i>Nolan's cards</i>, or add cards here.</div>`}</div>
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
 }
@@ -385,6 +387,21 @@ function soldForm(it){
   <div class="calc" id="calc"></div>${it.ebayId?`<p class="muted">End the eBay listing as usual. It won't be counted as an eBay sale.</p>`:""}`,fd=>act({action:"soldElsewhere",id:it.id,...fd},"Marked sold."));
   const upd=()=>{const F=$("form"),net=Math.round((+F.received.value||0)*100),sale=F.sale.value!==""?Math.round(+F.sale.value*100):net,c=cutOf(sale,net,it.rate);$("calc").innerHTML=`Your ${pctText(c)}: ${$$(c.cut)} · ${esc(friendName(it.friendId))} gets <b>${$$(net-c.cut)}</b>`};
   $("form").received.oninput=upd;$("form").sale.oninput=upd;upd();
+}
+// Several cards sold as one lot: one price, and the cut comes off the lot total (tier by the lot's price).
+function lotForm(cards){
+  if(cards.length<2)return alertBox("Tick two or more cards first");
+  const f=D.friends.find(x=>x.id===cards[0].friendId),rate=cards[0].rate;
+  dialog(`<h3>Sold together</h3><p class="muted" style="margin:0">${cards.length} of ${esc(f?.name)}'s cards sold as one lot. Your cut is figured on the lot's total, not card by card.</p>
+  <table class="pay paylist">${cards.map(c=>`<tr><td>${esc(c.title)}</td><td class="n">${c.listPrice!=null?"asking "+$$(c.listPrice):""}</td></tr>`).join("")}</table>
+  <div class="two"><label class="fl">Where<select name="platform"><option value="collx">CollX</option><option value="other">Other / in person</option><option value="ebay">eBay</option></select></label><label class="fl">Date sold<input name="soldAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
+  <div class="two"><label class="fl">Lot sold for<input name="sale" type="number" step="0.01" min="0" required></label><label class="fl">You received after fees<input name="received" type="number" step="0.01" min="0" required></label></div>
+  <div class="calc" id="calc"></div>`,fd=>act({action:"sellLot",ids:cards.map(c=>c.id),...fd},`Marked ${cards.length} cards sold as one lot.`).then(ok=>{if(ok)lotPick.clear();return ok}));
+  const upd=()=>{const F=$("form"),sale=Math.round((+F.sale.value||0)*100),net=F.received.value!==""?Math.round(+F.received.value*100):sale;
+    if(!sale){$("calc").textContent="";return}
+    const c=cutOf(sale,net,rate),cut=Math.min(c.cut,Math.max(0,net-cards.length*100));
+    $("calc").innerHTML=`Your ${c.pct}% of the lot: ${$$(cut)} · ${esc(f?.name)} gets <b>${$$(net-cut)}</b>, shared across the ${cards.length} cards by asking price`};
+  $("form").sale.oninput=upd;$("form").received.oninput=upd;upd();
 }
 function friendName(id){return (D.friends.find(f=>f.id===id)||{}).name||""}
 function editForm(it){
@@ -470,7 +487,9 @@ function wire(){
   const q=(s,fn)=>document.querySelectorAll(s).forEach(fn);
   const F=id=>D.friends.find(f=>f.id===id),I=id=>D.items.find(i=>i.id===id);
   q("[data-v]",b=>b.onclick=()=>{view=b.dataset.v;fid=null;render()});
-  q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;cardTab="active";render();scrollTo(0,0)});
+  q("[data-open]",b=>b.onclick=()=>{fid=b.dataset.open;cardTab="active";lotPick.clear();render();scrollTo(0,0)});
+  q("[data-lot]",c=>c.onchange=()=>{c.checked?lotPick.add(c.dataset.lot):lotPick.delete(c.dataset.lot);const g=$("lotGo");if(g){g.disabled=lotPick.size<2;g.textContent="Sold together"+(lotPick.size?" ("+lotPick.size+")":"")}});
+  if($("lotGo"))$("lotGo").onclick=()=>lotForm([...lotPick].map(I).filter(Boolean));
   q("[data-ct]",b=>b.onclick=()=>{cardTab=b.dataset.ct;render()});
   q("[data-pay]",b=>b.onclick=()=>payForm(F(b.dataset.pay)));
   q("[data-terms]",b=>b.onclick=e=>{e.preventDefault();termsDialog(F(b.dataset.terms))});
