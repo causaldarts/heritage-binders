@@ -2,7 +2,7 @@
 // GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json, getDoc, putDoc } from "../../_lib/auth.js";
-import { cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS, importYear, importStatus, TRACKER_FROM, TIERS_FROM } from "../../_lib/consign.js";
+import { lotSplit, cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS, importYear, importStatus, TRACKER_FROM, TIERS_FROM } from "../../_lib/consign.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -153,6 +153,27 @@ const ACTIONS = {
     await DB.prepare(`UPDATE cs_items SET title = ?, note = ?, list_price = ?, sale = ?, fees = ?, rate = ?, status = ?, friend_id = ?, platform = ?,
       sold_at = ?, updated = ? WHERE id = ?`).bind(v.title, v.note, v.list_price, v.status === "sold" ? v.sale : null, v.status === "sold" ? v.fees : null,
       v.rate, v.status, v.friend_id, v.platform, sold_at, Date.now(), it.id).run();
+    // A card taken out of its lot (unsold again, or its numbers changed) goes back to its own cut.
+    if (it.lot_id && (v.status !== "sold" || v.sale !== it.sale || v.fees !== it.fees || v.rate !== it.rate))
+      await DB.prepare("UPDATE cs_items SET lot_id = NULL, lot_size = NULL, lot_sale = NULL, lot_cut = NULL, lot_pct = NULL WHERE id = ?").bind(it.id).run();
+  },
+  // Several of one friend's cards sold together (a CollX lot): one price, one cut on the total.
+  async sellLot(DB, b) {
+    const ids = [...new Set((b.ids || []).map(String))].slice(0, 100);
+    if (ids.length < 2) throw new Error("Pick at least two cards for a lot");
+    const cards = (await DB.prepare(`SELECT * FROM cs_items WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all()).results;
+    if (cards.length !== ids.length) throw new Error("Some of those cards are gone. Reload and try again.");
+    if (new Set(cards.map((c) => c.friend_id)).size > 1) throw new Error("A lot has to be one friend's cards");
+    if (cards.some((c) => c.status === "sold" || c.payout_id)) throw new Error("One of those cards is already sold");
+    const got = cents(b.received), sale = cents(b.sale) ?? got;
+    if (got == null || !sale) throw new Error("Enter what the lot sold for and what you received");
+    const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(cards[0].friend_id).first();
+    const rate = cards.every((c) => c.rate === cards[0].rate) ? cards[0].rate : f.rate;
+    const fees = Math.max(0, sale - got), s = lotSplit(cards, sale, fees, rate), lot = newId(), when = dateOf(b.soldAt), now = Date.now();
+    const platform = ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx";
+    await DB.batch(s.parts.map((p) => DB.prepare(`UPDATE cs_items SET status = 'sold', platform = ?, sale = ?, fees = ?, rate = ?, sold_at = ?,
+      lot_id = ?, lot_size = ?, lot_sale = ?, lot_cut = ?, lot_pct = ?, note = NULL, updated = ? WHERE id = ?`)
+      .bind(platform, p.sale, p.fees, rate, when, lot, cards.length, sale, p.cut, s.pct, now, p.id)));
   },
   // Sold on CollX (or anywhere off eBay): "received" is what landed after the platform's fee.
   async soldElsewhere(DB, b) {
