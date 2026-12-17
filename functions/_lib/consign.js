@@ -54,7 +54,7 @@ export async function cdb(env) {
   // old split better than the new one (a payment made after the floor, for the floor amount, keeps the new one).
   try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN old_split INTEGER").run(); } catch {}
   // Added later: cards sold together as one lot. The cut is worked out once on the whole lot and each card keeps its share.
-  for (const col of ["lot_id TEXT", "lot_size INTEGER", "lot_sale INTEGER", "lot_cut INTEGER", "lot_pct REAL"])
+  for (const col of ["lot_id TEXT", "lot_size INTEGER", "lot_sale INTEGER", "lot_cut INTEGER", "lot_pct REAL", "cut_fixed INTEGER"])
     try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN " + col).run(); } catch {}
   if (!(await getDoc(env, OLD_SPLIT_KEY))) {
     const pays = (await env.DB.prepare("SELECT id, amount FROM cs_payouts").all()).results;
@@ -150,6 +150,10 @@ export function split(item) {
   }
   if (item.lot_id && item.lot_cut != null)            // part of a lot: its share of the cut taken on the whole lot
     return { net, cut: item.lot_cut, payout: net - item.lot_cut, pct: item.lot_pct, min: false, floor: false };
+  if (item.cut_fixed != null) {                     // a dollar cut agreed for this card (Nolan, Dec 17 2026); never more than the net
+    const cut = Math.max(0, Math.min(item.cut_fixed, net));
+    return { net, cut, payout: net - cut, pct: net > 0 ? Math.round(cut / net * 1000) / 10 : 0, min: false, floor: false, fixed: true };
+  }
   const { cut, pct, min, floor } = cutOf(item.sale, net, item.rate);
   return { net, cut, payout: net - cut, pct, min, floor };
 }
@@ -604,7 +608,7 @@ export function itemOut(it, forFriend) {
   const o = {
     id: it.id, title: it.title, image: it.image || "", url: it.url || "", platform: it.platform, status: statusOf(it),
     listPrice: it.list_price, sale: it.sale, fees: it.fees, rate: isTiered(it.rate) ? TIERED : it.rate, net: sp.net ?? null, cut: sp.cut ?? null,
-    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null, imported: !!it.imported,
+    payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, fixed: !!sp.fixed, cutFixed: it.cut_fixed ?? null, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null, imported: !!it.imported,
     lot: it.lot_id ? { size: it.lot_size, sale: it.lot_sale, pct: it.lot_pct } : null,
   };
   if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }

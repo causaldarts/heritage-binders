@@ -136,6 +136,8 @@ const ACTIONS = {
       await DB.batch(stmts);
       return;
     }
+    const cut_fixed = b.cutFixed !== undefined ? (String(b.cutFixed).trim() === "" ? null : cents(b.cutFixed)) : it.cut_fixed ?? null;
+    if (it.payout_id && cut_fixed !== (it.cut_fixed ?? null)) throw new Error("This card is already paid out. Undo that payout first to change your cut.");
     if (it.payout_id && (b.sale !== undefined || b.fees !== undefined)) throw new Error("This card is already paid out. Undo that payout first to change its numbers.");
     const v = {
       title: b.title !== undefined ? str(b.title, 200) || it.title : it.title,
@@ -151,10 +153,10 @@ const ACTIONS = {
     if (v.status === "sold" && v.sale == null) throw new Error("Enter what it sold for");
     const sold_at = v.status === "sold" ? (b.soldAt ? Date.parse(b.soldAt) || it.sold_at || Date.now() : it.sold_at || Date.now()) : null;
     await DB.prepare(`UPDATE cs_items SET title = ?, note = ?, list_price = ?, sale = ?, fees = ?, rate = ?, status = ?, friend_id = ?, platform = ?,
-      sold_at = ?, updated = ? WHERE id = ?`).bind(v.title, v.note, v.list_price, v.status === "sold" ? v.sale : null, v.status === "sold" ? v.fees : null,
-      v.rate, v.status, v.friend_id, v.platform, sold_at, Date.now(), it.id).run();
+      sold_at = ?, cut_fixed = ?, updated = ? WHERE id = ?`).bind(v.title, v.note, v.list_price, v.status === "sold" ? v.sale : null, v.status === "sold" ? v.fees : null,
+      v.rate, v.status, v.friend_id, v.platform, sold_at, cut_fixed, Date.now(), it.id).run();
     // A card taken out of its lot (unsold again, or its numbers changed) goes back to its own cut.
-    if (it.lot_id && (v.status !== "sold" || v.sale !== it.sale || v.fees !== it.fees || v.rate !== it.rate))
+    if (it.lot_id && (v.status !== "sold" || v.sale !== it.sale || v.fees !== it.fees || v.rate !== it.rate || cut_fixed !== (it.cut_fixed ?? null)))
       await DB.prepare("UPDATE cs_items SET lot_id = NULL, lot_size = NULL, lot_sale = NULL, lot_cut = NULL, lot_pct = NULL WHERE id = ?").bind(it.id).run();
   },
   // Several of one friend's cards sold together (a CollX lot): one price, one cut on the total.
@@ -172,7 +174,7 @@ const ACTIONS = {
     const fees = Math.max(0, sale - got), s = lotSplit(cards, sale, fees, rate), lot = newId(), when = dateOf(b.soldAt), now = Date.now();
     const platform = ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx";
     await DB.batch(s.parts.map((p) => DB.prepare(`UPDATE cs_items SET status = 'sold', platform = ?, sale = ?, fees = ?, rate = ?, sold_at = ?,
-      lot_id = ?, lot_size = ?, lot_sale = ?, lot_cut = ?, lot_pct = ?, note = NULL, updated = ? WHERE id = ?`)
+      lot_id = ?, lot_size = ?, lot_sale = ?, lot_cut = ?, lot_pct = ?, cut_fixed = NULL, note = NULL, updated = ? WHERE id = ?`)
       .bind(platform, p.sale, p.fees, rate, when, lot, cards.length, sale, p.cut, s.pct, now, p.id)));
   },
   // Sold on CollX (or anywhere off eBay): "received" is what landed after the platform's fee.
