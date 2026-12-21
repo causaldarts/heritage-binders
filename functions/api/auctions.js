@@ -7,14 +7,14 @@
 import { whoIs, json } from "../_lib/auth.js";
 import { compsFor } from "../_lib/comps.js";
 import { soldFor, soldProblem } from "../_lib/sold.js";
-import { ebayProblem, getAspects, searchBoxes } from "../_lib/ebay.js";
+import { ebayProblemFor, getAspects, searchBoxes } from "../_lib/ebay.js";
 import { sleeperSearch } from "../_lib/sleepers.js";
 
 export async function onRequestGet({ request, env }) {
-  const problem = ebayProblem(env);
-  if (problem) return json({ error: problem }, 500);
   const who = await whoIs(request, env);
   if (!who) return json({ error: "sign in first" }, 401);
+  const problem = ebayProblemFor(env, who);
+  if (problem) return json({ error: problem }, 500);
   const url = new URL(request.url);
   try {
     if (url.searchParams.get("sold")) {

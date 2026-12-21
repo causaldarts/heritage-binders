@@ -110,8 +110,19 @@ footer .owner a{color:var(--navy)}
   .back-head small{display:none}
   footer .owner{margin-left:0;flex-basis:100%}
 }
+/* Members' doors: everyone sees them, the pages behind them ask for a sign-in. */
+.doors{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:22px 0 6px}
+.door{display:flex;flex-direction:column;gap:4px;padding:16px 18px;background:var(--navy);color:#fbf6ea;text-decoration:none;border:2px solid var(--navy);box-shadow:inset 0 0 0 3px var(--navy),inset 0 0 0 4px rgba(251,246,234,.5),4px 4px 0 rgba(31,58,95,.18);min-height:88px}
+.door b{font:700 1.6rem/1 "Barlow Condensed","Arial Narrow",Arial,sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.door span{font-size:.92rem;opacity:.9}
+.door .lock{margin-top:auto;font:600 .8rem "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#d4a53a}
+.door.alt{background:#fbf6ea;color:var(--navy);box-shadow:inset 0 0 0 3px #fbf6ea,inset 0 0 0 4px rgba(31,58,95,.45),4px 4px 0 rgba(31,58,95,.18)}
+.door.alt .lock{color:var(--red,#b23a2e)}
+.door:hover{transform:translate(-1px,-1px)}
+@media (max-width:620px){.doors{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.fresh .ph{transition:none}}
 </style>
+<script src="/gg-bar.js" defer></script>
 </head>
 <body>
 <main class="wrap">
@@ -136,6 +147,11 @@ footer .owner a{color:var(--navy)}
       <li><a href="/wants"><span class="k">Want list</span><span class="dots"></span><span class="v">Heritage cards I still need</span></a></li>
     </ul>
     <p class="trivia"><b>Did you know?</b> Topps Heritage reprints the look of a classic Topps set every year: the 2026 cards wear the 1977 design.</p>
+  </nav>
+
+  <nav class="doors" aria-label="Signed-in pages">
+    <a class="door" href="/auctions" id="doorAw"><b>Auction Watch</b><span>Live eBay auctions, sleepers and comps.</span><span class="lock">Sign in with your code</span></a>
+    <a class="door alt" href="/signin?next=/friend" id="doorCs"><b>My consigned cards</b><span>For friends whose cards Nolan is already selling.</span><span class="lock">Sign in with your code</span></a>
   </nav>
 
   <section id="featH" hidden aria-labelledby="fhT">
@@ -165,6 +181,15 @@ try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.get
   const show=id=>{document.getElementById(id).hidden=false;document.getElementById("signinLink").hidden=true};
   if(+t.split(".")[0]>Date.now())show("ownerLinks");
   else if((f[0]==="f"||f[0]==="g")&&+f[2]>Date.now()){show("friendLinks");if(f[0]==="g")document.querySelector('#friendLinks a[href="/friend"]').remove()}}catch(e){}
+// The two doors: same look for everyone; once signed in they say "Open" and go straight in.
+try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.getItem("gg-friend-token")||"").split(".");
+  const owner=+t.split(".")[0]>Date.now(),friend=(f[0]==="f"||f[0]==="g")&&+f[2]>Date.now();
+  const aw=document.getElementById("doorAw"),cs=document.getElementById("doorCs");
+  if(owner||friend)aw.querySelector(".lock").textContent="Open";
+  if(owner){cs.href="/consign";cs.querySelector("b").textContent="Consignments";cs.querySelector("span").textContent="Friends' cards, sales and payouts.";cs.querySelector(".lock").textContent="Open"}
+  else if(friend&&f[0]==="f"){cs.href="/friend";cs.querySelector(".lock").textContent="Open"}
+  else if(friend)cs.querySelector(".lock").textContent="Not on your code";
+}catch(e){}
 // How many cards are listed right now, for the For Sale tile.
 fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;

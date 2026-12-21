@@ -72,7 +72,7 @@ button{font:inherit;color:inherit}
 .linkish{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;cursor:pointer;font:inherit}
 #shelf h2{margin:0 0 4px;font:700 1.4rem/1.1 var(--display)}
 .shelf-sub{margin:0 0 14px;color:var(--muted);font-size:.92rem}
-.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;max-height:min(58vh,460px);overflow-y:auto;padding:2px}
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;max-height:min(58vh,460px);overflow-y:auto;padding:2px 2px 14px}
 .spine{display:flex;flex-direction:column;gap:2px;align-items:flex-start;border:1px solid #333a36;border-left:6px solid #3a413d;background:#101216;border-radius:6px;padding:9px 10px;cursor:pointer;text-align:left;color:var(--muted)}
 .spine b{font:700 1.25rem/1 var(--display);color:#8b938a;font-variant-numeric:tabular-nums}
 .spine span{font:500 .78rem/1.2 var(--cond);letter-spacing:.05em;text-transform:uppercase}
@@ -643,6 +643,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
 .htile .chip,.htile .tb,.htile .tb i{border-radius:0}
 .home-brand{border-top:3px solid var(--navy)}
 </style>
+<script src="/gg-bar.js" defer></script>
 </head>
 <body>
 <main class="home" id="home" hidden aria-labelledby="homeTitle">
@@ -732,6 +733,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
   </form>
   <div class="quick-ver"><label for="quickVer">Version</label><input type="text" id="quickVer" list="verList" value="Base" autocomplete="off" aria-describedby="quickVerHelp"><button type="button" class="chip" data-qv="Base">Base</button><button type="button" class="chip" data-qv="Chrome">Chrome</button><button type="button" class="chip" data-qv="Black Border">Black Border</button></div>
   <p class="shelf-sub" id="quickVerHelp">New cards go in the binder. A copy you already have goes to Duplicates. A parallel goes to Parallels and never counts as a duplicate of the base card.</p>
+  <p class="shelf-sub" id="quickPocket" hidden></p>
   <div class="quick-out" id="quickOut" role="status"></div>
   <p class="quick-foot"><button class="linkish" id="quickBrowse" type="button">Or browse the cards still needed</button></p>
 </dialog>
@@ -1399,9 +1401,11 @@ function statsHTML(){
 /* --- extras: the Duplicates and Parallels folders --- */
 function extraRows(){
   const dup=[], par=[];
+  // Spares of the version in the pocket are Duplicates. A version kept outside the binder is listed once,
+  // under Parallels, with how many copies (so a card never shows up in both lists).
   for(const c of cards)for(const r of copiesOf(c.n)){
-    if(r.total>1)dup.push({c,v:r.v,q:r.total-1});
-    if(!r.inBinder)par.push({c,v:r.v,q:1});
+    if(r.inBinder){if(r.total>1)dup.push({c,v:r.v,q:r.total-1})}
+    else par.push({c,v:r.v,q:r.total});
   }
   return {dup,par};
 }
@@ -1620,6 +1624,13 @@ $("scrub").addEventListener("change",e=>go(single?SEQ[+e.target.value]:e.target.
 $("jumps").addEventListener("click",e=>{const b=e.target.closest("[data-jump]");if(b)go(+b.dataset.jump)});
 $("toAdd").onclick=()=>{if(!canEdit){goBinder(WANT_PAGE);return}$("quickOut").innerHTML="";$("verList").innerHTML=versionOptions();$("quickVer").value="Base";$("quick").showModal();setTimeout(()=>$("quickNums").focus(),40)};
 $("quickClose").onclick=()=>$("quick").close();
+// As numbers are typed: which of those binder pockets hold a version other than base.
+$("quickNums").addEventListener("input",()=>{
+  const {nums}=parseNums($("quickNums").value.replace(/(\d)\s*[-–]\s*(\d)/g,"$1-$2")),el=$("quickPocket");
+  const hits=nums.filter(n=>owned.has(n)&&slotVer(n)).slice(0,12);
+  el.hidden=!hits.length;
+  el.textContent=hits.length?"Pocket holds: "+hits.map(n=>"#"+n+" "+verLabel(slotVer(n))).join(", ")+(nums.filter(n=>owned.has(n)&&slotVer(n)).length>12?"…":""):"";
+});
 $("quick").addEventListener("click",e=>{if(e.target===$("quick"))$("quick").close()});
 $("quickBrowse").onclick=()=>{$("quick").close();goBinder(WANT_PAGE)};
 /* "412, 433 501-505" -> numbers, in the order typed, without repeats */
@@ -1659,7 +1670,11 @@ $("quickForm").addEventListener("submit",e=>{
   let h="";
   if(added.length)h+=`<p class="ok">Added ${added.length} card${added.length===1?"":"s"} to the ${SET.year} binder.</p>${li(added)}`;
   if(dup.length)h+=`<p class="ok">Sent ${dup.length} to Duplicates (you already have ${dup.length===1?"this one":"these"}${v?" in "+esc(vl):""}).</p>${li(dup)}`;
-  if(par.length)h+=`<p class="ok">Added ${par.length} to Parallels as ${esc(vl)}. ${par.length===1?"It doesn't":"They don't"} count as duplicates of the base card.</p>${li(par)}`;
+  if(par.length){
+    const pk=par.filter(n=>owned.has(n)&&slotVer(n)),other=par.filter(n=>!pk.includes(n));
+    if(pk.length)h+=`<p class="ok">Added ${pk.length} ${esc(vl)} cop${pk.length===1?"y":"ies"} to Parallels: the binder pocket already holds another version (${pk.map(n=>"#"+n+" "+esc(verLabel(slotVer(n)))).join(", ")}).</p>${li(pk)}`;
+    if(other.length)h+=`<p class="ok">Added ${other.length} to Parallels as ${esc(vl)}. Parallels never count as duplicates.</p>${li(other)}`;
+  }
   if(missing.length)h+=`<p class="bad">Not in the ${SET.year} set: ${list(missing)}</p>`;
   if(bad.length)h+=`<p class="bad">Couldn't read: ${bad.map(esc).join(", ")}</p>`;
   o.innerHTML=h;
@@ -1815,12 +1830,13 @@ function paintOwner(){
   $("toAdd").textContent=canEdit?"Add cards":"Cards needed";
   if(!CLOUD)return;
   $("ownerForm").hidden=!!fbUser; $("ownerOut").hidden=!fbUser;
-  $("signBtn").hidden=false; $("signBtn").textContent=fbUser?"Signed in":"Sign in";
+  $("signBtn").hidden=false; $("signBtn").textContent=fbUser?"Owner ✓":"Sign in";$("signBtn").title=fbUser?"Signed in as the owner. Tap to sign out.":"Owner sign-in";
   $("bulkBtn").hidden=!(canEdit&&assets);
   $("ownerMsg").textContent=canEdit?"Signed in as the owner. Cards you add or remove show up for everyone.":"Everyone sees this binder. Only its owner can add or remove cards.";
   if(SET&&!busy)render();
 }
-$("signBtn").onclick=()=>{drawShelf();$("ownerBox").open=true;$("shelf").showModal();if(!fbUser)setTimeout(()=>$("ownerPass").focus(),50)};
+// Signed in: jump straight to the owner box (Sign out) instead of leaving it below the binder list.
+$("signBtn").onclick=()=>{drawShelf();$("ownerBox").open=true;$("shelf").showModal();setTimeout(()=>{$("ownerBox").scrollIntoView({block:"nearest"});fbUser?$("ownerOut").focus():$("ownerPass").focus()},50)};
 paintOwner();
 const TOKEN_KEY="heritage-owner-token";
 let token=null; try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
