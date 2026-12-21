@@ -149,7 +149,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const live=t=>{const p=String(t||"").split(".");const exp=+(p[0]==="f"||p[0]==="g"?p[2]:p[0]);return exp>Date.now()?t:null};
 let token=null,tokenKey=null;
 try{const o=live(localStorage.getItem(OWNER_KEY)),f=live(localStorage.getItem(FRIEND_KEY));token=o||f;tokenKey=o?OWNER_KEY:f?FRIEND_KEY:null}catch(e){}
-let items=[],next=null,total=0,busy=false,checked=null;
+let items=[],next=null,total=0,busy=false,checked=null,withBids=false;
 
 async function api(path,opt={}){
   const h=Object.assign({"Content-Type":"application/json"},opt.headers||{});if(token)h.Authorization="Bearer "+token;
@@ -229,7 +229,7 @@ function formHtml(f){
   <label class="fl">Leave out words<input name="exclude" placeholder="e.g. lot, reprint" value="${esc(f.exclude)}"></label>
   <label class="fl">Max price $<input name="max" type="number" min="0" step="1" placeholder="Any" value="${esc(f.max)}"></label>
   <label class="fl">Listing type${sel("type",[["auction","Auctions"],["bin","Buy It Now"],["all","Both"]],f.type)}</label>
-  <label class="fl">Sort${sel("sort",[["ending","Ending soonest"],["fit","Best fit"],["glove","Highest Glove Score"],["new","Newly listed"],["low","Lowest price"],["high","Highest price"]],f.sort)}</label>
+  <label class="fl">Sort${sel("sort",[["ending","Ending soonest"],["bids","Ending soonest, with bids"],["fit","Best fit"],["glove","Highest Glove Score"],["new","Newly listed"],["low","Lowest price"],["high","Highest price"]],f.sort)}</label>
   <div class="go"><span class="note" id="status"></span><button type="button" class="ghost" id="clear">Clear</button><button id="search">${mode==="sleepers"?"Find sleepers":"Search"}</button></div>
   </form><datalist id="sports"><option value="Baseball"><option value="Basketball"><option value="Football"><option value="Hockey"><option value="Soccer"></datalist>
   <datalist id="sets">${SETS.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
@@ -270,7 +270,7 @@ async function run(more){
   if(!more)$("res").innerHTML="";
   try{
     const r=await api("/api/auctions?"+p);
-    items=more?items.concat(r.items):r.items;next=r.next;total=r.total;checked=r.checked||null;
+    items=more?items.concat(r.items):r.items;next=r.next;total=r.total;checked=r.checked||null;withBids=f.sort==="bids";
     renderList();
     $("status").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
   }catch(e){if(e.message!=="sign in"){$("status").textContent="";$("res").innerHTML=`<p class="err">${esc(e.message)}</p>`}}
@@ -327,10 +327,10 @@ function renderList(){
   const n=items.length;
   const sleep=mode==="sleepers";
   const what=checked?`<details class="checked"><summary>What Sleepers checked</summary><ul>${checked.map(c=>`<li>${esc(c.how)}${c.error?`: <span class="err" style="display:inline;padding:1px 6px">${esc(c.error)}</span>`:c.n!=null?`: ${c.n} ${c.n===1?"spelling":"spellings"}${c.sample&&c.sample.length?` (${c.sample.map(esc).join(", ")}${c.n>c.sample.length?"…":""})`:""}`:""}</li>`).join("")}</ul></details>`:"";
-  const head=sleep?`${n.toLocaleString()} sleeper${n===1?"":"s"} on eBay right now`:`Showing ${n.toLocaleString()} of ${Number(total||n).toLocaleString()} on eBay`;
+  const head=sleep?`${n.toLocaleString()} sleeper${n===1?"":"s"} on eBay right now`:withBids?`${n.toLocaleString()} auction${n===1?"":"s"} with bids, ending soonest first`:`Showing ${n.toLocaleString()} of ${Number(total||n).toLocaleString()} on eBay`;
   $("res").innerHTML=(n
     ? `<p class="note count">${head}. <b>Glove</b> = how big the card is (rookie, auto, patch, game worn, numbered). <b>Fit</b> = how well it matches your boxes.</p><div class="list">${items.map(rowHtml).join("")}</div>${next?`<div class="more"><button class="ghost" id="more">Load more</button></div>`:""}`
-    : `<div class="empty">${sleep?"No misspelled or mislabeled listings for that right now. Good news for sellers, bad for bargains.":"Nothing on eBay matches right now. Try fewer boxes."}</div>`)+what;
+    : `<div class="empty">${sleep?"No misspelled or mislabeled listings for that right now. Good news for sellers, bad for bargains.":(withBids?(next?"None of the auctions ending soonest have bids yet.":"No auctions with bids match right now. Try fewer boxes."):"Nothing on eBay matches right now. Try fewer boxes.")}</div>${withBids&&next?`<div class="more"><button class="ghost" id="more">Look further out</button></div>`:""}`)+what;
   document.querySelectorAll(".comps").forEach(b=>b.onclick=()=>openComps(b.dataset.item));
   const m=$("more");if(m)m.onclick=()=>{m.disabled=true;run(true)};
 }
