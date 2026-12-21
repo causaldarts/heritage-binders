@@ -21,6 +21,7 @@ import { json, getDoc, putDoc, whoIs } from "../_lib/auth.js";
 import { SPORTS_CARD_SINGLES, ebayGet, ebayProblem } from "../_lib/ebay.js";
 import { gradeOf } from "../_lib/comps.js";
 import { norm, words } from "../_lib/typos.js";
+import { cs, csCard, gradeNum, listOf, metered, usage } from "../_lib/compsniper.js";
 
 const SCP = "https://www.sportscardspro.com/api";
 const FRESH = 12 * 3600e3;                  // a lookup is reused for 12 hours
@@ -124,35 +125,6 @@ async function fromScp(env, q, id) {
 }
 
 // ---------- CompSniper ----------
-const CS = "https://api.compsniper.com/v1";
-async function cs(env, path, params) {
-  const url = CS + path + "?" + new URLSearchParams(params);
-  for (let tries = 0; ; tries++) {
-    const r = await fetch(url, { headers: { authorization: "Bearer " + env.COMPSNIPER_API_KEY, accept: "application/json" } });
-    // Busy: wait as asked, once, if it's a short wait. Failed requests aren't charged.
-    if ((r.status === 429 || r.status === 503) && tries === 0) {
-      const wait = +r.headers.get("retry-after") || 2;
-      const body = await r.clone().json().catch(() => ({}));
-      if (wait <= 5 && body.code !== "quota_exceeded") { await new Promise((ok) => setTimeout(ok, wait * 1000)); continue; }
-    }
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 404) return null;
-    if (!r.ok) {
-      const why = j.code === "quota_exceeded" ? "this month's CompSniper requests are used up" : j.error || "";
-      throw new Error("CompSniper said no (" + r.status + ")" + (why ? ": " + why : ""));
-    }
-    return j;
-  }
-}
-const gradeNum = (g) => { const m = String(g ?? "").match(/(\d+(?:\.5)?)(?!.*\d)/); return m ? +m[1] : null; };
-const listOf = (j) => (j && (j.items || j.listings || j.results || j.sales)) || [];
-const tidy = (t) => String(t || "").toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase());   // PSA writes in capitals
-const csCard = (c, specId) => ({
-  id: String(specId || c?.specId || ""),
-  name: [tidy(c?.subject), c?.cardNumber && "#" + String(c.cardNumber).replace(/^#/, ""), c?.variety && tidy(c.variety)].filter(Boolean).join(" "),
-  set: [c?.year, tidy(c?.setName || c?.brand)].filter(Boolean).join(" "),
-  url: /^https:\/\/www\.psacard\.com\//.test(c?.populationUrl || "") ? c.populationUrl : "",
-});
 // The raw card from sold eBay comps for the card's words, without the graded sales. Only used when the
 // card's own recent sales hold too few ungraded ones.
 async function csRaw(env, words) {
@@ -161,6 +133,22 @@ async function csRaw(env, words) {
     .map((l) => +(l.soldPrice ?? l.price) || 0).filter((v) => v > 0);
   return { median: sold.length ? round(median(sold)) : null, n: sold.length };
 }
+// Quick: one search of sold eBay listings for the card's words, grades read from the titles. 1 request.
+async function csQuick(env, q) {
+  const j = await cs(env, "/scrape", { keyword: q.slice(0, 100), ebaySite: "ebay.com" });
+  const list = listOf(j).map((l) => ({ t: l.title || "", c: l.condition || "", p: +(l.soldPrice ?? l.price) || 0 })).filter((l) => l.p > 0);
+  const at = (f) => list.filter(f).map((l) => l.p);
+  const sets = {
+    raw: at((l) => !GRADED.test(l.t) && !/graded/i.test(l.c)), psa10: at((l) => gradeOf(l.t) === "PSA 10"),
+    psa9: at((l) => gradeOf(l.t) === "PSA 9"), psa8: at((l) => gradeOf(l.t) === "PSA 8"),
+  };
+  return {
+    card: null, alternatives: [], quick: true, match: j?.matchQuality || "",
+    prices: Object.fromEntries(Object.entries(sets).map(([k, a]) => [k, a.length ? round(median(a)) : null])),
+    counts: Object.fromEntries(Object.entries(sets).map(([k, a]) => [k, a.length])),
+  };
+}
+// Deep: the exact PSA card, its sales by grade and its population. 2 requests (3 when it has few raw sales).
 async function fromCompSniper(env, q, id, itemNumber) {
   let specId = id || null, guide = null;
   if (!specId && itemNumber) {
@@ -232,14 +220,17 @@ async function fromEbayAsks(env, q) {
 }
 
 export async function onRequestGet({ request, env }) {
-  if (!(await whoIs(request, env))) return json({ error: "Sign in to look cards up. You can still type the numbers in yourself." }, 401);
+  const who = await whoIs(request, env);
+  if (!who) return json({ error: "Sign in to look cards up. You can still type the numbers in yourself." }, 401);
   const url = new URL(request.url);
   const raw = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 400);
   const id = String(url.searchParams.get("id") || "").replace(/\D/g, "").slice(0, 12);
+  const deep = !!id || url.searchParams.get("deep") === "1";
+  if (deep && who.role !== "owner") return json({ error: "Go deeper is for the owner only." }, 403);
   try {
-    const key = "grade/v2/" + (id ? "id/" + id : norm(raw).slice(0, 200));
+    const key = "grade/v3/" + (id ? "id/" + id : (deep ? "deep/" : "quick/") + norm(raw).slice(0, 200));
     const c = await getDoc(env, key);
-    if (c && c.at > Date.now() - FRESH) return json(c.v);
+    if (c && c.at > Date.now() - FRESH) return json({ ...c.v, usage: env.COMPSNIPER_API_KEY ? await usage(env, who) : null });
 
     let listing = null, q = raw;
     const number = id ? null : await itemNumberFrom(raw);
@@ -255,8 +246,8 @@ export async function onRequestGet({ request, env }) {
 
     let out;
     if (env.COMPSNIPER_API_KEY) {
-      out = { source: "compsniper", ...(await fromCompSniper(env, q, id, number)) };
-      if (!out.card) out.note = "No PSA match for that card. Pick one below or type it a different way.";
+      out = { source: "compsniper", ...(await metered(env, who, (e) => (deep ? fromCompSniper(e, q, id, number) : csQuick(e, q)))) };
+      if (deep && !out.card) out.note = "No PSA match for that card. Pick one below or type it a different way.";
     } else if (env.SPORTSCARDSPRO_TOKEN) {
       out = { source: "sportscardspro", ...(await fromScp(env, q, id)) };
       if (!out.card) out.note = "SportsCardsPro has no close match. Pick one below or type the card a different way.";
@@ -274,8 +265,8 @@ export async function onRequestGet({ request, env }) {
         { title: "130point", url: `https://130point.com/sales/?search=${sq}` },
       ] };
     await putDoc(env, key, { v: out, at: Date.now() });
-    return json(out);
+    return json({ ...out, usage: env.COMPSNIPER_API_KEY ? await usage(env, who) : null });
   } catch (e) {
-    return json({ error: e.message || "Lookup failed" }, 502);
+    return json({ error: e.message || "Lookup failed", usage: e.usage }, e.status || 502);
   }
 }

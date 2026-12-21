@@ -356,10 +356,44 @@ async function openComps(id){
   $("cbody").innerHTML=`<h3>Comps</h3>
   <p><b>${who}</b><br><span class="note">This listing: ${esc(mine||"Base")} · ${money(it.bid)}</span></p>
   <div class="cbtns"><a class="btn" href="${esc(c.links.soldAll)}" target="_blank" rel="noopener">eBay sold: all parallels ↗</a>${c.links.soldParallel?`<a class="btn" href="${esc(c.links.soldParallel)}" target="_blank" rel="noopener">eBay sold: ${esc(k.parallel)} ↗</a>`:""}</div>
+  <div id="sold"><h3 style="margin-top:18px">Sold</h3><p class="note">Looking up what this card actually sold for…</p></div>
   <h3 style="margin-top:18px">Live asks</h3>
   ${rows?`<table class="ctable"><thead><tr><th>Parallel</th><th class="n">Live</th><th class="n">Lowest ask</th><th class="n">Median ask</th><th class="n">Top auction bid</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No other live listings of this card right now.</div>`}
   ${list?`<div class="clist">${list}</div>`:""}
   <div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;
+  loadSold(id);
+}
+
+// Sold prices (CompSniper). Comps runs the quick look (1 request); "Go deeper" asks for the exact card's
+// PSA breakdown and population (2 requests). Each is one of the person's lookups for the day.
+const day=d=>{const t=new Date(d);return isNaN(t)?"":t.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"2-digit"})};
+const leftNote=s=>{const u=s.usage;return `<p class="note">${s.saved?"Saved from earlier today, so this one was free. ":""}${u&&u.limit!=null?`${u.left} of ${u.limit} lookups left today.`:""}</p>`};
+function soldTable(s){
+  const mid=r=>r.median!=null?r.median:r.average,psa=s.source==="psa";
+  const rows=(s.rows||[]).map(r=>`<tr><td>${esc(r.grade)}</td><td class="n">${r.n}</td><td class="n">${money(mid(r))}${r.median==null&&r.average!=null?' <span class="note">avg</span>':''}</td><td class="n">${money(r.low)}</td><td class="n">${money(r.high)}</td>${psa?`<td class="n">${r.latest!=null?money(r.latest):""}</td>`:""}</tr>`).join("");
+  const sales=(s.sales||[]).map(x=>`<tr><td>${esc(day(x.date))}</td><td>${esc(x.grade)}</td><td class="n">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${money(x.price)}</a>`:money(x.price)}</td><td>${esc(x.type==="BestOffer"?"Best offer":x.type==="FixedPrice"?"Buy It Now":x.type||x.title||"")}</td></tr>`).join("");
+  return (rows?`<table class="ctable"><thead><tr><th>Grade</th><th class="n">Sales</th><th class="n">Middle</th><th class="n">Low</th><th class="n">High</th>${psa?'<th class="n">Latest</th>':""}</tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No sales found for this card.</div>`)
+    +(sales?`<details><summary class="note">Newest sales</summary><table class="ctable"><tbody>${sales}</tbody></table></details>`:"");
+}
+async function loadSold(id){
+  const box=()=>$("sold");
+  let s;try{s=await api("/api/auctions?sold="+encodeURIComponent(id))}catch(e){if(box())box().innerHTML=`<h3 style="margin-top:18px">Sold</h3><p class="note">${esc(e.message)}</p>`;return}
+  if(!box())return;
+  box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>
+  <p class="note">${esc(s.grade==="Raw"?"Raw":s.grade)} sales only, like this listing. Sold eBay listings for “${esc(s.keyword)}”${s.match==="similar"?" (no exact match, so these are the closest)":""}; grades are read from the titles.</p>
+  ${soldTable(s)}${leftNote(s)}
+  ${tokenKey===OWNER_KEY&&(s.grade==="Raw"||/^PSA /.test(s.grade||""))?`<div id="deep"><button type="button" class="ghost" id="goDeep">Go deeper: this exact card's ${esc(s.grade==="Raw"?"raw":s.grade)} sales</button> <span class="note">Uses 1 more lookup</span></div>`:""}`;
+  if($("goDeep"))$("goDeep").onclick=()=>loadDeep(id);
+}
+async function loadDeep(id){
+  const d=$("deep");if(!d)return;
+  d.innerHTML=`<p class="note">Finding the exact card and its PSA sales…</p>`;
+  let s;try{s=await api("/api/auctions?sold="+encodeURIComponent(id)+"&deep=1")}catch(e){d.innerHTML=`<p class="note">${esc(e.message)}</p>`;return}
+  if(!$("deep"))return;
+  if(s.source!=="psa"){d.innerHTML=`<p class="note">${esc(s.note||"No exact card match.")}</p>${leftNote(s)}`;return}
+  d.innerHTML=`<h3 style="margin-top:14px">Exact card</h3>
+  <p class="note">${esc((s.card.set+" "+s.card.name).trim())} · ${esc(s.grade==="Raw"?"raw sales among the card's newest 50":s.grade+" sales, last "+s.months+" months")}.</p>
+  ${soldTable(s)}${leftNote(s)}`;
 }
 
 start();

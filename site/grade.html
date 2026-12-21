@@ -337,18 +337,20 @@ list();
 const live=t=>{const p=String(t||'').split('.');const exp=+(p[0]==='f'||p[0]==='g'?p[2]:p[0]);return exp>Date.now()?t:null};
 let token=null;
 try{token=live(localStorage.getItem('heritage-owner-token'))||live(localStorage.getItem('gg-friend-token'))}catch(e){}
+try{var isOwner=!!live(localStorage.getItem('heritage-owner-token'))}catch(e){var isOwner=false}
 let busy=null;
 const st=(t,html)=>{$('sstat')[html?'innerHTML':'textContent']=t};
 const SIGN='Look up is for signed-in friends. <a href="/signin">Sign in</a>, or type the numbers in yourself.';
 if(!token)st(SIGN,1);
 
-async function search(q,id){
-  q=(q||'').trim();if(!q&&!id)return;
+let lastQ='';
+async function search(q,id,deep){
+  q=(q||'').trim();if(!q&&!id)return;lastQ=q;
   if(!token){st(SIGN,1);return}
   busy?.abort();busy=new AbortController();
   $('go').disabled=true;st(/^https?:/i.test(q)?'Reading the eBay listing and finding sold prices…':'Finding sold prices for “'+q+'”…');
   try{
-    const r=await fetch('/api/grade?'+(id?'id='+encodeURIComponent(id):'q='+encodeURIComponent(q)),{headers:{Authorization:'Bearer '+token},signal:busy.signal});
+    const r=await fetch('/api/grade?'+(id?'id='+encodeURIComponent(id):'q='+encodeURIComponent(q)+(deep?'&deep=1':'')),{headers:{Authorization:'Bearer '+token},signal:busy.signal});
     const j=await r.json().catch(()=>({}));
     if(r.status===401){token=null;st('Your sign-in has run out. <a href="/signin">Sign in again</a>.',1);return}
     if(!r.ok)throw new Error(j.error||('Look up failed ('+r.status+')'));
@@ -373,22 +375,25 @@ function show(r,q){
   $('m-name').textContent=C?o.card:(L?L.title:r.query||q);
   $('m-meta').textContent=[C&&C.set,pop&&pop.total?`PSA pop ${pop.total.toLocaleString()}: ${pop.gemRate}% PSA 10s, ${pop.nineRate}% 9s`:'',r.volume?r.volume.toLocaleString()+' sales a year':'',r.source==='ebay'&&r.found?r.found+' matching eBay listings':''].filter(Boolean).join(' · ');
   const cl=$('m-conf');
-  if(C&&any){cl.textContent='Sold prices';cl.className='tag t-g'}
+  if(r.quick&&any){cl.textContent='Quick comps';cl.className='tag t-g'}
+  else if(C&&any){cl.textContent='Sold prices';cl.className='tag t-g'}
   else if(any){cl.textContent='eBay asks only';cl.className='tag t-b'}
   else{cl.textContent='No prices';cl.className='tag t-s'}
-  const N=r.counts||{},SRC={compsniper:'Sold prices, last 12 months',sportscardspro:'SportsCardsPro sold prices',ebay:'Middle asking prices'};
+  const N=r.counts||{},SRC={compsniper:r.quick?'Sold eBay listings, grades read from the titles':'Sold prices, last 12 months',sportscardspro:'SportsCardsPro sold prices',ebay:'Middle asking prices'};
   const have=[['raw','raw'],['psa10','PSA 10'],['psa9','PSA 9'],['psa8',r.source==='compsniper'?'PSA 8':'grade 8']].map(([k,l])=>P[k]!=null?`${l} ${usd(P[k])}${N[k]?` (${N[k]} sale${N[k]==1?'':'s'})`:''}`:`no ${l} price`).join(', ');
   $('m-notes').textContent=(any?(SRC[r.source]||'Prices')+': '+have+'. ':'')+(r.note?r.note+' ':'')+(any?'Empty ones kept their old numbers.':'')+(pop&&pop.total?' Odds come from the PSA pop report.':' Odds are still your guess.');
   $('m-cert').innerHTML=L?`From the listing <a href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.title)}</a>${L.price!=null?' · '+usd(L.price)+' went in as what you paid':''}${L.grade?' · already a '+esc(L.grade)+', so this is about regrading or cracking':''}`
     :(C&&C.url?`<a href="${esc(C.url)}" target="_blank" rel="noopener">${r.source==='compsniper'?'PSA pop report':'See it on SportsCardsPro'}</a>`:'');
   const alts=(r.alternatives||[]).filter(a=>a&&a.id);
   $('m-alts').innerHTML=alts.length?'<span class="sub" style="margin:0">'+(C?'Not it? Try:':'Closest cards:')+'</span>'+alts.map(a=>`<button type="button" class="ghost" data-alt="${esc(a.id)}" style="text-transform:none;letter-spacing:0;font:500 15px Barlow,sans-serif;text-align:left;justify-self:start">${esc((a.set.replace(/^\w+ Cards /i,'')+' '+a.name).trim())}</button>`).join(''):'';
+  if(r.quick&&isOwner)$('m-alts').innerHTML='<span class="sub" style="margin:0">Want the exact card, PSA prices and the pop report for the odds?</span><button type="button" class="ghost" id="goDeep" style="justify-self:start">Go deeper (1 more lookup)</button>';
   const src=(r.soldLinks||[]).filter(x=>/^https:\/\//.test(x.url));
   $('m-src').innerHTML=src.length?'Check the sales yourself: '+src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
-  st(any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.');
+  const u=r.usage,left=u&&u.limit!=null?` ${u.left} of ${u.limit} lookups left today.`:'';
+  st((any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.')+left);
 }
 $('sf').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
-$('m-alts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)search($('q').value,b.dataset.alt)});
+$('m-alts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)search($('q').value,b.dataset.alt);if(e.target.closest('#goDeep'))search(lastQ,null,true)});
 }
 </script>
 </body>
