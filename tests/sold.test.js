@@ -10,13 +10,14 @@ function fakeDb() {
     first: async () => (/FROM docs/.test(sql) && docs.has(a[0]) ? { v: docs.get(a[0]) } : null), all: async () => ({ results: [] }) }; return st; } };
 }
 const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
-function net(calls, { guide }) {
+function net(calls, { guide, graded = false }) {
   return async (url) => {
     url = String(url); calls.push(url); const u = new URL(url);
     if (url.includes("oauth2/token")) return ok({ access_token: "t", expires_in: 7200 });
     if (u.hostname === "api.ebay.com") return ok({ title: "2024 Bowman Chrome Prospects Gold Refractor Jane Doe #BCP-1 /50 Auto",
       localizedAspects: [{ name: "Season", value: "2024" }, { name: "Set", value: "Bowman Chrome Prospects" }, { name: "Player/Athlete", value: "Jane Doe" },
-        { name: "Card Number", value: "BCP-1" }, { name: "Parallel/Variety", value: "Gold Refractor" }, { name: "Autographed", value: "Yes" }] });
+        { name: "Card Number", value: "BCP-1" }, { name: "Parallel/Variety", value: "Gold Refractor" }, { name: "Autographed", value: "Yes" },
+        ...(graded ? [{ name: "Professional Grader", value: "Professional Sports Authenticator (PSA)" }, { name: "Grade", value: "10" }] : [])] });
     if (u.pathname === "/v1/items/details") return ok({ title: "x", priceGuide: guide ? { psa: { specId: "77" }, card: {} } : null });
     if (u.pathname === "/v1/psa/card") return ok({ timeRangeMonths: 12, card: { subject: "JANE DOE", cardNumber: "#BCP-1", setName: "BOWMAN CHROME PROSPECTS", year: "2024" },
       priceByGrade: [{ grade: "9", sales: 4, averagePrice: 100, minPrice: 80, maxPrice: 120, latestPrice: 90 }, { grade: "10", sales: 6, averagePrice: 300, minPrice: 250, maxPrice: 400, latestPrice: 310 }],
@@ -35,11 +36,10 @@ test("sold, deep: eBay's card match -> PSA sales by grade, raw from ungraded sal
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
   const s = await soldFor(e, "v1|123456789012|0", { role: "owner" }, { deep: true });
   assert.equal(s.source, "psa");
-  assert.deepEqual(s.rows.map((r) => r.grade), ["Raw", "PSA 10", "PSA 9"]);
+  assert.equal(s.grade, "Raw");
+  assert.deepEqual(s.rows.map((r) => r.grade), ["Raw"]);   // a raw listing only sees raw sales
   assert.equal(s.rows[0].median, 45);
-  assert.equal(s.rows[1].median, 300);      // 3 recent PSA 10s
-  assert.equal(s.rows[2].median, null);     // too few recent 9s: the page shows the average
-  assert.equal(s.rows[2].average, 100);
+  assert.ok(s.sales.every((x) => x.grade === "Raw"));
   assert.equal(s.card.name, "Jane Doe #BCP-1");
   assert.deepEqual(s.pop, { total: 40, gemRate: 25 });
   assert.ok(calls.some((u) => u.includes("itemId=123456789012")));
@@ -52,7 +52,7 @@ test("sold, quick: sold eBay listings for the card's words, grouped by grade, 1 
   assert.equal(calls.filter((u) => u.includes("compsniper")).length, 1);
   assert.equal(s.source, "ebay");
   assert.equal(s.keyword, "2024 Bowman Chrome Prospects Jane Doe #BCP-1 Gold Refractor auto");
-  assert.deepEqual(s.rows.map((r) => [r.grade, r.n, r.median]), [["Raw", 2, 70], ["PSA 10", 1, 300], ["BGS 9.5", 1, 200]]);
+  assert.deepEqual(s.rows.map((r) => [r.grade, r.n, r.median]), [["Raw", 2, 70]]);
 });
 
 test("sold: not a listing number", async () => {
@@ -87,4 +87,15 @@ test("daily limit defaults to 20", async () => {
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
   const a = await soldFor(e, "v1|123456789012|0", { role: "friend", id: "x" });
   assert.equal(a.usage.limit, 20);
+});
+
+test("sold: a PSA 10 listing sees only PSA 10 sales, quick and deep", async () => {
+  const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true, graded: true });
+  const q = await soldFor(e, "v1|123456789012|0");
+  assert.equal(q.grade, "PSA 10");
+  assert.ok(calls.some((u) => u.includes("/v1/scrape") && (new URL(u).searchParams.get("keyword") || "").endsWith("PSA 10")));
+  assert.deepEqual(q.rows.map((r) => [r.grade, r.median]), [["PSA 10", 300]]);
+  const d = await soldFor(e, "v1|123456789012|0", { role: "owner" }, { deep: true });
+  assert.deepEqual(d.rows.map((r) => [r.grade, r.median]), [["PSA 10", 300]]);
+  assert.ok(d.sales.length && d.sales.every((x) => x.grade === "PSA 10"));
 });

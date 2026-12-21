@@ -5,6 +5,8 @@
 //   for that exact card by grade, its ungraded sales, its 50 newest sales and its PSA population. 2 requests.
 //   When eBay has no card match, it says so and the quick answer stands (1 request spent).
 // Each counts as one lookup against the person's day. Answers are kept a day per listing.
+// Only the listing's own grade is shown: a raw listing gets raw sales, a PSA 10 gets PSA 10 sales
+// (Nolan, 2026-12-21: what a raw card would bring graded belongs on /grade, not here).
 import { getDoc, putDoc } from "./auth.js";
 import { ebayGet } from "./ebay.js";
 import { gradeOf, parallelOf } from "./comps.js";
@@ -36,9 +38,37 @@ export async function soldFor(env, itemId, who = { role: "owner" }, { deep = fal
   const key = "aw/sold/" + (deep ? "deep/" : "quick/") + legacy;
   const c = await getDoc(env, key);
   if (c && c.at > Date.now() - FRESH) return { ...c.v, saved: true, usage: await usage(env, who) };
-  const out = await metered(env, who, (e) => (deep ? deepPull(e, legacy) : quickPull(e, itemId)));
+  const item = await ebayGet(env, "/buy/browse/v1/item/" + encodeURIComponent(itemId)).catch(() => null);
+  const grade = listingGrade(item);
+  let out;
+  if (deep && grade !== "Raw" && !/^PSA /.test(grade)) {
+    out = { source: "none", grade, note: "Going deeper uses PSA's sales, so it only covers raw and PSA-graded cards." };
+  } else {
+    out = await metered(env, who, (e) => (deep ? deepPull(e, legacy) : quickPull(e, item, grade)));
+    out = onlyGrade(out, grade);
+  }
   await putDoc(env, key, { v: out, at: Date.now() });
   return { ...out, usage: await usage(env, who) };
+}
+
+// The listing's grade: eBay's grader and grade item specifics, else the title. "Raw" when ungraded.
+const GRADERS = [[/psa|professional sports authenticator/i, "PSA"], [/bgs|beckett/i, "BGS"], [/sgc/i, "SGC"], [/cgc|csg/i, "CGC"], [/tag/i, "TAG"]];
+export function listingGrade(item) {
+  if (!item) return "Raw";
+  const who = aspect(item, "Professional Grader"), g = aspect(item, "Grade");
+  const name = (GRADERS.find(([re]) => re.test(who)) || [])[1];
+  if (name && /^\d+(\.5)?$/.test(g.trim())) return name + " " + g.trim();
+  const t = gradeOf(item.title);
+  if (t) return t;
+  const m = String(item.title || "").match(/\b(PSA|BGS|SGC|CGC|TAG)\s?(\d+(?:\.5)?)\b/i);
+  if (m) return m[1].toUpperCase() + " " + m[2];
+  return /^yes/i.test(aspect(item, "Graded")) || GRADED.test(item.title || "") ? "Graded" : "Raw";
+}
+// Keep only the rows and sales at the listing's grade.
+function onlyGrade(out, grade) {
+  if (!out || !out.rows) return { ...out, grade };
+  const same = (g) => String(g || "").toLowerCase() === grade.toLowerCase();
+  return { ...out, grade, rows: out.rows.filter((r) => same(r.grade)), sales: (out.sales || []).filter((x) => same(x.grade)) };
 }
 
 async function deepPull(env, legacy) {
@@ -74,15 +104,14 @@ async function deepPull(env, legacy) {
   return out || { source: "none", note: "eBay has no exact card match for this listing, so there's no PSA breakdown. The quick comps above are the best there is." };
 }
 
-async function quickPull(env, itemId) {
+async function quickPull(env, item, grade) {
   let out = null;
   {
-    // Sold listings for the card's own words, this parallel included.
-    const item = await ebayGet(env, "/buy/browse/v1/item/" + encodeURIComponent(itemId)).catch(() => null);
+    // Sold listings for the card's own words, this parallel included, and the grade when it's graded.
     const season = item ? aspect(item, "Season", "Year Manufactured") : "", set = item ? aspect(item, "Set") : "";
     const par = item ? aspect(item, "Parallel/Variety") || parallelOf(item.title) : "";
     const words = item ? [set.includes(season) ? "" : season, set, aspect(item, "Player/Athlete", "Player"), aspect(item, "Card Number") && "#" + aspect(item, "Card Number").replace(/^#/, ""),
-      par && !/^base$/i.test(par) ? par : "", /^yes/i.test(aspect(item, "Autographed")) ? "auto" : ""].filter(Boolean).join(" ") : "";
+      par && !/^base$/i.test(par) ? par : "", /^yes/i.test(aspect(item, "Autographed")) ? "auto" : "", /^[A-Z]+ \d/.test(grade) ? grade : ""].filter(Boolean).join(" ") : "";
     const keyword = (words.split(/\s+/).length >= 3 ? words : item?.title || words).slice(0, 100);
     if (!keyword.trim()) throw new Error("Couldn't read this listing from eBay to search its sales.");
     const j = await cs(env, "/scrape", { keyword, ebaySite: "ebay.com" });

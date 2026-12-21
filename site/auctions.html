@@ -380,10 +380,10 @@ async function loadSold(id){
   let s;try{s=await api("/api/auctions?sold="+encodeURIComponent(id))}catch(e){if(box())box().innerHTML=`<h3 style="margin-top:18px">Sold</h3><p class="note">${esc(e.message)}</p>`;return}
   if(!box())return;
   box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>
-  <p class="note">Sold eBay listings for “${esc(s.keyword)}”${s.match==="similar"?" (no exact match, so these are the closest)":""}. Grades are read from the titles.</p>
+  <p class="note">${esc(s.grade==="Raw"?"Raw":s.grade)} sales only, like this listing. Sold eBay listings for “${esc(s.keyword)}”${s.match==="similar"?" (no exact match, so these are the closest)":""}; grades are read from the titles.</p>
   ${soldTable(s)}${leftNote(s)}
-  <div id="deep"><button type="button" class="ghost" id="goDeep">Go deeper: exact card, PSA prices and pop</button> <span class="note">Uses 1 more lookup</span></div>`;
-  $("goDeep").onclick=()=>loadDeep(id);
+  ${s.grade==="Raw"||/^PSA /.test(s.grade||"")?`<div id="deep"><button type="button" class="ghost" id="goDeep">Go deeper: this exact card's ${esc(s.grade==="Raw"?"raw":s.grade)} sales</button> <span class="note">Uses 1 more lookup</span></div>`:""}`;
+  if($("goDeep"))$("goDeep").onclick=()=>loadDeep(id);
 }
 async function loadDeep(id){
   const d=$("deep");if(!d)return;
@@ -392,7 +392,7 @@ async function loadDeep(id){
   if(!$("deep"))return;
   if(s.source!=="psa"){d.innerHTML=`<p class="note">${esc(s.note||"No exact card match.")}</p>${leftNote(s)}`;return}
   d.innerHTML=`<h3 style="margin-top:14px">Exact card</h3>
-  <p class="note">${esc((s.card.set+" "+s.card.name).trim())} · last ${s.months} months${s.pop?` · PSA pop ${s.pop.total.toLocaleString()}, ${s.pop.gemRate}% PSA 10s`:""}. Raw counts only the newest 50 sales.</p>
+  <p class="note">${esc((s.card.set+" "+s.card.name).trim())} · ${esc(s.grade==="Raw"?"raw sales among the card's newest 50":s.grade+" sales, last "+s.months+" months")}.</p>
   ${soldTable(s)}${leftNote(s)}`;
 }
 
