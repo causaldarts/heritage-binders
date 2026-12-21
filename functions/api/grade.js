@@ -1,17 +1,22 @@
 // "Grade or skip" card lookup, for the /grade calculator. Signed-in only (owner, friends, guests),
-// because SportsCardsPro and eBay both limit how many calls the site may make.
+// because the price sources charge or limit by the request.
 //
 // GET /api/grade?q=<eBay link or card name>   (or ?id=<SportsCardsPro product id> to pick another match) ->
 //   { query, listing: { title, price, url, grade } | null, card: { id, name, set, url } | null, alternatives: [...],
-//     prices: { raw, psa10, psa9, psa8, bgs10, sgc10 }, volume, source: "sportscardspro" | "ebay", note, soldLinks }
+//     prices: { raw, psa10, psa9, psa8 }, counts (sales behind each price), pop: { total, gemRate, nineRate },
+//     volume, source: "compsniper" | "sportscardspro" | "ebay", note, soldLinks }
 //
-// Prices come from SportsCardsPro, whose numbers are built from sold eBay sales: ungraded, grade 8, grade 9
-// and PSA 10. It needs a paid SportsCardsPro subscription; its API token goes in the Cloudflare secret
-// SPORTSCARDSPRO_TOKEN and is only ever sent from here. Without it, the page falls back to the middle
-// asking price of live eBay listings (asks, not sales).
+// Where prices come from, first one that's set up wins:
+//  1. CompSniper (Cloudflare secret COMPSNIPER_API_KEY): the card's PSA spec, its sold prices at PSA 10, 9 and 8
+//     over the last 12 months, PSA's population with the gem rate, and sold eBay comps for the raw card.
+//     About 3 requests a lookup (free plan: 100 requests a month).
+//  2. SportsCardsPro (secret SPORTSCARDSPRO_TOKEN, paid subscription): sold-based raw, grade 8, 9 and PSA 10 prices.
+//  3. Neither: the middle asking price of live eBay listings (asks, not sales).
+// Keys are only ever sent from here, never to the browser.
 //
 // An eBay link is read with the Browse API: its item specifics (or title) become the search, and its
-// price is offered as the purchase price.
+// price is offered as the purchase price. With CompSniper, eBay's own card match for the listing gives
+// the exact PSA spec.
 import { json, getDoc, putDoc, whoIs } from "../_lib/auth.js";
 import { SPORTS_CARD_SINGLES, ebayGet, ebayProblem } from "../_lib/ebay.js";
 import { gradeOf } from "../_lib/comps.js";
@@ -118,7 +123,75 @@ async function fromScp(env, q, id) {
   return { card: scpCard(full), prices: scpPrices(full), volume: +full["sales-volume"] || null, alternatives: list.slice(1, 5).map((x) => scpCard(x.p)) };
 }
 
-// ---------- eBay asks (when there's no SportsCardsPro token) ----------
+// ---------- CompSniper ----------
+const CS = "https://api.compsniper.com/v1";
+async function cs(env, path, params) {
+  const url = CS + path + "?" + new URLSearchParams(params);
+  for (let tries = 0; ; tries++) {
+    const r = await fetch(url, { headers: { authorization: "Bearer " + env.COMPSNIPER_API_KEY, accept: "application/json" } });
+    // Busy: wait as asked, once, if it's a short wait. Failed requests aren't charged.
+    if ((r.status === 429 || r.status === 503) && tries === 0) {
+      const wait = +r.headers.get("retry-after") || 2;
+      const body = await r.clone().json().catch(() => ({}));
+      if (wait <= 5 && body.code !== "quota_exceeded") { await new Promise((ok) => setTimeout(ok, wait * 1000)); continue; }
+    }
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 404) return null;
+    if (!r.ok) {
+      const why = j.code === "quota_exceeded" ? "this month's CompSniper requests are used up" : j.error || "";
+      throw new Error("CompSniper said no (" + r.status + ")" + (why ? ": " + why : ""));
+    }
+    return j;
+  }
+}
+const gradeNum = (g) => { const m = String(g ?? "").match(/(\d+(?:\.5)?)(?!.*\d)/); return m ? +m[1] : null; };
+const listOf = (j) => (j && (j.items || j.listings || j.results || j.sales)) || [];
+const csCard = (c, specId) => ({
+  id: String(specId || c?.specId || ""), name: [c?.subject, c?.cardNumber && "#" + c.cardNumber, c?.variety].filter(Boolean).join(" "),
+  set: [c?.year, c?.setName || c?.brand].filter(Boolean).join(" "),
+  url: specId || c?.specId ? "https://www.psacard.com/pop/" + encodeURIComponent(specId || c.specId) : "",
+});
+// The raw card: sold eBay comps for the card's words, without the graded sales.
+async function csRaw(env, words) {
+  const j = await cs(env, "/scrape", { keyword: words.slice(0, 100), ebaySite: "ebay.com" });
+  const sold = listOf(j).filter((l) => !GRADED.test(l.title || "")).map((l) => +(l.soldPrice ?? l.price) || 0).filter((v) => v > 0);
+  return { median: sold.length ? round(median(sold)) : null, n: sold.length };
+}
+async function fromCompSniper(env, q, id, itemNumber) {
+  let specId = id || null, guide = null;
+  if (!specId && itemNumber) {
+    const d = await cs(env, "/items/details", { itemId: itemNumber, priceGuide: "true" });
+    guide = d?.priceGuide || null;
+    specId = guide?.psa?.specId || null;
+  }
+  let alternatives = [];
+  if (!specId) {
+    const s = await cs(env, "/psa/search", { keyword: q.slice(0, 100), count: "5" });
+    const items = (s?.items || []).map((it) => ({ it, fit: fitOf(q, { "product-name": [it.subject, it.cardNumber && "#" + it.cardNumber].filter(Boolean).join(" "), "console-name": [it.year, it.setName].join(" ") }) }))
+      .sort((a, b) => b.fit - a.fit);
+    if (!items.length || items[0].fit < 0.5) return { card: null, prices: null, alternatives: items.map((x) => csCard(x.it)) };
+    specId = items[0].it.specId;
+    alternatives = items.slice(1).map((x) => csCard(x.it));
+  }
+  const c = await cs(env, "/psa/card", { specId: String(specId), timeRange: "12", count: "0" });
+  if (!c) return { card: null, prices: null, alternatives };
+  const card = csCard(c.card || guide?.card, specId);
+  const at = (g) => (c.priceByGrade || []).find((x) => gradeNum(x.grade) === g && (x.sales ?? 1) > 0);
+  const price = (g) => { const x = at(g); return x ? round(+(x.averagePrice ?? x.latestPrice) || null) : null; };
+  const sales = (g) => at(g)?.sales ?? 0;
+  const pop = c.population || null;
+  const total = +pop?.total || 0;
+  const nines = (pop?.grades || []).filter((x) => gradeNum(x.grade) === 9).reduce((s, x) => s + (+x.count || 0), 0);
+  const raw = await csRaw(env, (card.set + " " + card.name).trim() || q);
+  return {
+    card, alternatives,
+    prices: { raw: raw.median, psa10: price(10), psa9: price(9), psa8: price(8) },
+    counts: { raw: raw.n, psa10: sales(10), psa9: sales(9), psa8: sales(8) },
+    pop: total ? { total, gemRate: pop.gemRate != null ? round(+pop.gemRate) : null, nineRate: round((nines / total) * 100) } : null,
+  };
+}
+
+// ---------- eBay asks (when no price source is set up) ----------
 async function fromEbayAsks(env, q) {
   const need = words(q).filter((w) => !LOOSE.has(w));
   const j = await ebayGet(env, "/buy/browse/v1/item_summary/search?" + new URLSearchParams({
@@ -161,14 +234,17 @@ export async function onRequestGet({ request, env }) {
     if (!id && words(q).length < 2) return json({ error: "Type a bit more: the year, set and player at least." }, 400);
 
     let out;
-    if (env.SPORTSCARDSPRO_TOKEN) {
+    if (env.COMPSNIPER_API_KEY) {
+      out = { source: "compsniper", ...(await fromCompSniper(env, q, id, number)) };
+      if (!out.card) out.note = "No PSA match for that card. Pick one below or type it a different way.";
+    } else if (env.SPORTSCARDSPRO_TOKEN) {
       out = { source: "sportscardspro", ...(await fromScp(env, q, id)) };
       if (!out.card) out.note = "SportsCardsPro has no close match. Pick one below or type the card a different way.";
     } else {
       const problem = ebayProblem(env);
       if (problem) return json({ error: problem }, 503);
       out = { source: "ebay", card: null, alternatives: [], ...(await fromEbayAsks(env, q)),
-        note: "No SportsCardsPro token on the site yet, so these are the middle asking prices on live eBay listings, which run above sales." };
+        note: "No price source is set up on the site yet (CompSniper or SportsCardsPro), so these are the middle asking prices on live eBay listings, which run above sales." };
     }
     const sq = encodeURIComponent(out.card ? out.card.set.replace(/^\w+ Cards /i, "") + " " + out.card.name : q);
     out = { query: q, listing, ...out,

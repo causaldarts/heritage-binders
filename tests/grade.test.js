@@ -115,3 +115,62 @@ test("a non-eBay link is turned away", async () => {
   const r = await call(env, "q=" + encodeURIComponent("https://example.com/card"), await makeToken(env));
   assert.equal(r.status, 400);
 });
+
+// ---------- CompSniper ----------
+function fakeCs(calls, { guide = true } = {}) {
+  const base = fakeNet(calls);
+  return async (url, opt = {}) => {
+    url = String(url);
+    if (!url.startsWith("https://api.compsniper.com/")) return base(url, opt);
+    calls.push(url + " auth=" + opt.headers?.authorization);
+    const ok = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
+    const u = new URL(url);
+    if (u.pathname === "/v1/items/details") return ok({ itemId: u.searchParams.get("itemId"), priceGuide: guide ? { source: "ebay_price_guide", psa: { specId: "5217539" }, card: { cardName: "Dylan Sampson" } } : null });
+    if (u.pathname === "/v1/psa/search") return ok({ items: [
+      { specId: "999", subject: "Dylan Sampson", cardNumber: "45", setName: "Topps Chrome", year: "2025" },
+      { specId: "5217539", subject: "Dylan Sampson", cardNumber: "308", setName: "Topps Chrome", year: "2025" } ] });
+    if (u.pathname === "/v1/psa/card") return ok({
+      card: { specId: u.searchParams.get("specId"), subject: "Dylan Sampson", cardNumber: "308", setName: "Topps Chrome", year: "2025" },
+      priceByGrade: [{ grade: "10", sales: 12, averagePrice: 58.5, latestPrice: 60 }, { grade: "9", sales: 7, averagePrice: 19 }, { grade: "8", sales: 0, averagePrice: null }],
+      population: { total: 200, gemRate: 30.5, grades: [{ grade: "10", count: 61 }, { grade: "9", count: 90 }, { grade: "8", count: 49 }] } });
+    if (u.pathname === "/v1/scrape") return ok({ summary: { count: 4, median: 20 }, items: [
+      { title: "2025 Topps Chrome Dylan Sampson #308", soldPrice: 5 }, { title: "2025 Topps Chrome Dylan Sampson #308 RC", soldPrice: 7 },
+      { title: "2025 Topps Chrome Dylan Sampson #308 PSA 10", soldPrice: 60 }, { title: "Dylan Sampson 308", soldPrice: 6 } ] });
+    return ok({ error: "nope" }, 400);
+  };
+}
+const csEnv = () => ({ ...baseEnv(), COMPSNIPER_API_KEY: "cs_live_secret" });
+
+test("CompSniper: eBay link -> eBay's PSA spec -> prices by grade, pop odds, raw sold comps", async () => {
+  const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls);
+  const r = await call(env, "q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
+  assert.equal(r.status, 200);
+  const b = r.body;
+  assert.equal(b.source, "compsniper");
+  assert.equal(b.card.id, "5217539");
+  assert.equal(b.card.name, "Dylan Sampson #308");
+  assert.deepEqual(b.prices, { raw: 6, psa10: 58.5, psa9: 19, psa8: null });   // the PSA 10 sale is kept out of raw
+  assert.deepEqual(b.counts, { raw: 3, psa10: 12, psa9: 7, psa8: 0 });
+  assert.deepEqual(b.pop, { total: 200, gemRate: 30.5, nineRate: 45 });
+  assert.equal(b.listing.price, 4.5);
+  const cs = calls.filter((u) => u.includes("compsniper"));
+  assert.equal(cs.length, 3);                                                  // details, card, scrape
+  for (const u of cs) assert.ok(u.endsWith("auth=Bearer cs_live_secret"));
+  assert.ok(!calls.some((u) => !u.includes("compsniper") && u.includes("cs_live_secret")));
+  assert.ok(!JSON.stringify(b).includes("cs_live_secret"));
+});
+
+test("CompSniper: typed card is matched through PSA search, right card number first", async () => {
+  const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls);
+  const r = await call(env, "q=" + encodeURIComponent("2025 Topps Chrome Dylan Sampson #308"), await makeToken(env));
+  assert.equal(r.body.card.id, "5217539");
+  assert.deepEqual(r.body.alternatives.map((a) => a.id), ["999"]);
+  assert.ok(!calls.some((u) => u.includes("sportscardspro")));                // CompSniper wins over SportsCardsPro
+});
+
+test("CompSniper: listing without eBay's card match falls back to PSA search", async () => {
+  const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls, { guide: false });
+  const r = await call(env, "q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
+  assert.equal(r.body.card.id, "5217539");
+  assert.ok(calls.some((u) => u.includes("/v1/psa/search")));
+});

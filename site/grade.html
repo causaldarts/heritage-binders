@@ -224,7 +224,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
         <div><h3>Weighted by the odds</h3><p>Each outcome counts by how likely you think the grade is. The total is what you'd expect to make per card you send in, over what you paid.</p></div>
         <div><h3>Grade, borderline or skip</h3><p>Skip when selling raw beats grading. Grade when grading wins and the expected profit clears your "worth it" number. Borderline when grading wins but the profit is smaller than that.</p></div>
       </div>
-      <p class="sub" style="margin-top:18px">Look up fills the raw, PSA 10, PSA 9 and grade 8 prices from SportsCardsPro, which tracks sold eBay sales. An eBay link also fills what you paid from the listing price. Check the sold links before you send a card in. PSA prices as of December 2026: Value Bulk $31.99 per card, Value $39.99.</p>
+      <p class="sub" style="margin-top:18px">Look up fills the PSA 10, PSA 9 and PSA 8 prices from the last 12 months of sales, the raw price from sold eBay listings, and the odds from the PSA pop report. An eBay link also fills what you paid from the listing price. Check the sold links before you send a card in. PSA prices as of December 2026: Value Bulk $31.99 per card, Value $39.99.</p>
     </div>
   </div>
 </section>
@@ -368,17 +368,19 @@ function show(r,q){
   if(L&&L.price!=null)o.buy=n0(L.price);
   const set=(k,v)=>{const x=n0(v);if(x!=='')o[k]=x};
   set('raw',P.raw);set('p10',P.psa10);set('p9',P.psa9);o.p8=n0(P.psa8);
+  const pop=r.pop;if(pop&&pop.total){set('gem',pop.gemRate);set('nine',pop.nineRate)}
   fill(o);
   $('m-name').textContent=C?o.card:(L?L.title:r.query||q);
-  $('m-meta').textContent=[C&&C.set,r.volume?r.volume.toLocaleString()+' sales a year':'',r.source==='ebay'&&r.found?r.found+' matching eBay listings':''].filter(Boolean).join(' · ');
+  $('m-meta').textContent=[C&&C.set,pop&&pop.total?`PSA pop ${pop.total.toLocaleString()}: ${pop.gemRate}% PSA 10s, ${pop.nineRate}% 9s`:'',r.volume?r.volume.toLocaleString()+' sales a year':'',r.source==='ebay'&&r.found?r.found+' matching eBay listings':''].filter(Boolean).join(' · ');
   const cl=$('m-conf');
   if(C&&any){cl.textContent='Sold prices';cl.className='tag t-g'}
   else if(any){cl.textContent='eBay asks only';cl.className='tag t-b'}
   else{cl.textContent='No prices';cl.className='tag t-s'}
-  const have=[['raw','raw'],['psa10','PSA 10'],['psa9','PSA 9'],['psa8','grade 8']].map(([k,l])=>P[k]!=null?`${l} ${usd(P[k])}`:`no ${l} price`).join(', ');
-  $('m-notes').textContent=(any?(C?'SportsCardsPro sold prices: ':'Middle asking prices: ')+have+'. ':'')+(r.note?r.note+' ':'')+(any?'Empty ones kept their old numbers.':'');
+  const N=r.counts||{},SRC={compsniper:'Sold prices, last 12 months',sportscardspro:'SportsCardsPro sold prices',ebay:'Middle asking prices'};
+  const have=[['raw','raw'],['psa10','PSA 10'],['psa9','PSA 9'],['psa8',r.source==='compsniper'?'PSA 8':'grade 8']].map(([k,l])=>P[k]!=null?`${l} ${usd(P[k])}${N[k]?` (${N[k]} sale${N[k]==1?'':'s'})`:''}`:`no ${l} price`).join(', ');
+  $('m-notes').textContent=(any?(SRC[r.source]||'Prices')+': '+have+'. ':'')+(r.note?r.note+' ':'')+(any?'Empty ones kept their old numbers.':'')+(pop&&pop.total?' Odds come from the PSA pop report.':' Odds are still your guess.');
   $('m-cert').innerHTML=L?`From the listing <a href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.title)}</a>${L.price!=null?' · '+usd(L.price)+' went in as what you paid':''}${L.grade?' · already a '+esc(L.grade)+', so this is about regrading or cracking':''}`
-    :(C?`<a href="${esc(C.url)}" target="_blank" rel="noopener">See it on SportsCardsPro</a>`:'');
+    :(C&&C.url?`<a href="${esc(C.url)}" target="_blank" rel="noopener">${r.source==='compsniper'?'PSA pop report':'See it on SportsCardsPro'}</a>`:'');
   const alts=(r.alternatives||[]).filter(a=>a&&a.id);
   $('m-alts').innerHTML=alts.length?'<span class="sub" style="margin:0">'+(C?'Not it? Try:':'Closest cards:')+'</span>'+alts.map(a=>`<button type="button" class="ghost" data-alt="${esc(a.id)}" style="text-transform:none;letter-spacing:0;font:500 15px Barlow,sans-serif;text-align:left;justify-self:start">${esc((a.set.replace(/^\w+ Cards /i,'')+' '+a.name).trim())}</button>`).join(''):'';
   const src=(r.soldLinks||[]).filter(x=>/^https:\/\//.test(x.url));
