@@ -185,8 +185,8 @@ async function openGuests(list){
   <div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;
   const post=async b=>{try{openGuests((await api("/api/guests",{method:"POST",body:JSON.stringify(b)})).guests)}catch(e){$("gmsg").textContent=e.message}};
   $("gadd").onsubmit=e=>{e.preventDefault();post({action:"add",name:new FormData(e.target).get("name")})};
-  document.querySelectorAll("[data-greset]").forEach(b=>b.onclick=()=>post({action:"reset",id:b.dataset.greset}));
-  document.querySelectorAll("[data-gdel]").forEach(b=>b.onclick=()=>post({action:"remove",id:b.dataset.gdel}));
+  document.querySelectorAll("[data-greset]").forEach(b=>b.onclick=()=>confirm("Make a new code for this guest? Their current code stops working.")&&post({action:"reset",id:b.dataset.greset}));
+  document.querySelectorAll("[data-gdel]").forEach(b=>b.onclick=()=>confirm("Remove this guest? Their code stops working right away.")&&post({action:"remove",id:b.dataset.gdel}));
   document.querySelectorAll("[data-gcopy]").forEach(b=>b.onclick=async()=>{
     const g=list.find(x=>x.id===b.dataset.gcopy);
     const msg=`Here's your Gavel & Glove Auction Watch sign-in: ${location.origin}/signin  Code: ${fmtCode(g.login)}  Please keep the code to yourself.`;

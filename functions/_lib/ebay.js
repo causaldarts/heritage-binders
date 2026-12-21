@@ -221,18 +221,22 @@ export async function getAspects(env, q, filters) {
 // Everything one seller has live in Sports Mem, Cards & Fan Shop (category 64482), for the public For sale page.
 // Browse API: up to 200 a page; stops at 1,000 listings.
 export const SPORTS_MEM = "64482";
+// Every result is checked against the seller name: if eBay ignores the seller filter (it has, returning all
+// 140 million listings in the category), the other sellers' items are dropped and `ignored` comes back true.
 export async function sellerListings(env, seller) {
   const out = [];
-  let total = 0;
+  const mine = (it) => (it.seller?.username || "").toLowerCase() === String(seller).toLowerCase();
+  let ignored = false;
   for (let offset = 0; offset < 1000; offset += 200) {
     const j = await browse(env, { category_ids: SPORTS_MEM, filter: "sellers:{" + seller + "}", sort: "newlyListed", limit: "200", offset: String(offset) });
-    const list = j.itemSummaries || [];
-    total = j.total ?? out.length + list.length;
+    const all = j.itemSummaries || [];
+    const list = all.filter(mine);
+    if (list.length < all.length) { ignored = true; if (!list.length) break; }
     await fillMissingImages(env, list);
     out.push(...list.map(summarize));
-    if (!j.next || !list.length) break;
+    if (!j.next || !all.length || ignored) break;
   }
-  return { items: out, total };
+  return { items: out, total: out.length, ignored };
 }
 
 // ---------- sport of each listing, for the For Sale filter ----------

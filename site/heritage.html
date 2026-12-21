@@ -1351,7 +1351,9 @@ $("shareBtn").onclick=async()=>{
 };
 function route(){
   const m=/^#y(\d{4})$/.exec(location.hash);
-  if(m&&READY[+m[1]]){hideHome(); if(!SET||SET.year!==+m[1])openSet(+m[1]); else{document.title=`${SET.year} Heritage Binder · Gavel & Glove`; render()} return}
+  // Opening a binder from the Heritage home always shows the binder itself, whatever view was used last
+  // (the saved view used to leave the Binder tab lit over an empty panel).
+  if(m&&READY[+m[1]]){const fromHome=atHome; hideHome(); if(!SET||SET.year!==+m[1])openSet(+m[1]).then(ok=>{if(ok!==false&&fromHome)setView("binder")}); else{if(fromHome&&view!=="binder"){setView("binder")}document.title=`${SET.year} Heritage Binder · Gavel & Glove`; render()} return}
   showHome();
 }
 function allCounts(){const o=Object.assign({},ALL||{}); if(SET&&SIZES[SET.year])o[SET.year]=owned.size; return o}
