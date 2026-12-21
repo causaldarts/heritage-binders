@@ -18,7 +18,7 @@
 // price is offered as the purchase price. With CompSniper, eBay's own card match for the listing gives
 // the exact PSA spec.
 import { json, getDoc, putDoc, whoIs } from "../_lib/auth.js";
-import { SPORTS_CARD_SINGLES, ebayGet, ebayProblem } from "../_lib/ebay.js";
+import { SPORTS_CARD_SINGLES, ebayGet, ebayProblemFor } from "../_lib/ebay.js";
 import { gradeOf } from "../_lib/comps.js";
 import { norm, words } from "../_lib/typos.js";
 import { useEbay, ONE } from "../_lib/ebayuse.js";
@@ -236,7 +236,7 @@ export async function onRequestGet({ request, env }) {
     let listing = null, q = raw;
     const number = id ? null : await itemNumberFrom(raw);
     if (number) {
-      const problem = ebayProblem(env);
+      const problem = ebayProblemFor(env, who);
       if (problem) return json({ error: problem }, 503);
       await useEbay(env, who, ONE);
       listing = await listingFor(env, number);
@@ -254,7 +254,7 @@ export async function onRequestGet({ request, env }) {
       out = { source: "sportscardspro", ...(await fromScp(env, q, id)) };
       if (!out.card) out.note = "SportsCardsPro has no close match. Pick one below or type the card a different way.";
     } else {
-      const problem = ebayProblem(env);
+      const problem = ebayProblemFor(env, who);
       if (problem) return json({ error: problem }, 503);
       await useEbay(env, who, ONE);
       out = { source: "ebay", card: null, alternatives: [], ...(await fromEbayAsks(env, q)),

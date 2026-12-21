@@ -88,6 +88,22 @@ footer b{color:var(--mustard)}
 .taxsum td.n{min-width:110px}
 .taxsum tr.big td{font-size:1.05rem}
 .tax-head{display:none}
+.btn{display:inline-block;font:700 1rem var(--cond);letter-spacing:.06em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border-radius:2px;padding:10px 18px;text-decoration:none}
+/* Phone: the yearly sales table becomes one small card per sale, so "Nolan" and "You" never fall off the side. */
+@media (max-width:620px){
+  table.stack,table.stack tbody,table.stack tr,table.stack td{display:block;width:100%}
+  table.stack tr:first-child{display:none}
+  table.stack tr{padding:8px 12px;border-bottom:1px solid var(--line)}
+  table.stack td{border:0;padding:1px 0;text-align:left!important;display:flex;justify-content:space-between;gap:10px}
+  table.stack td.card{font-weight:600;display:block}
+  table.stack td[data-l]::before{content:attr(data-l);color:var(--muted);font-weight:400}
+  table.stack td.you{font-size:1.05rem}
+}
+/* Same printed card-shop look as the public pages: flat paper, square corners, offset shadow. */
+html{background:var(--paper)}
+body{background:var(--paper)}
+.tot div,.c,.pay,.agree,.empty,.how,.c .ph,.f,.nav a,.nav button,.tools input,.tools select,.yr select,.yr button,.agree input,.agree button,.st{border-radius:2px}
+.tot div,.c,.agree{box-shadow:3px 3px 0 rgba(31,58,95,.12)}
 @media print{
   html,body{background:#fff}
   .wrap{max-width:none;padding:0}
@@ -100,6 +116,7 @@ footer b{color:var(--mustard)}
 }
 @media (max-width:620px){header{flex-wrap:wrap}.nav{margin-left:0;flex-basis:100%}.tot{grid-template-columns:1fr 1fr}.c{grid-template-columns:60px 1fr}.c .ph{width:60px;height:60px}.c .num{grid-column:2;text-align:left;display:flex;gap:8px;align-items:baseline}}
 </style>
+<script src="/gg-bar.js" defer></script>
 </head>
 <body>
 <div class="wrap">
@@ -121,13 +138,16 @@ const link=(location.pathname.match(/^\/c\/([\w-]+)/)||[])[1]||new URLSearchPara
 // Without a private link, this page shows the cards of the friend signed in with their code (see /signin).
 const FRIEND_KEY="gg-friend-token";
 let token=null;try{token=localStorage.getItem(FRIEND_KEY)}catch(e){}
-if(!link&&token){$("nav").hidden=false;$("out").onclick=()=>{try{localStorage.removeItem(FRIEND_KEY);localStorage.removeItem("gg-friend-name")}catch(e){}location.href="/signin"}}
+// Signed-in friends get Auction Watch and Sign out from the shared bar (/gg-bar.js), so #nav stays hidden.
 
 async function load(){
-  if(!link&&!token){location.replace("/signin");return}
+  if(!link&&!token){location.replace("/signin?next=/friend");return}
+  // A guest code opens Auction Watch only: say so, and keep them signed in.
+  if(!link&&String(token).startsWith("g.")){$("who").textContent="Auction Watch only";
+    $("main").innerHTML=`<p class="empty" style="margin-top:24px">Your sign-in code opens Auction Watch. Consigned cards show here only for friends who leave cards with Nolan.</p><p><a class="btn" href="/auctions">Go to Auction Watch</a></p>`;return}
   try{
     const r=await fetch("/api/consign/friend"+(link?"?l="+encodeURIComponent(link):""),{cache:"no-store",headers:link?{}:{Authorization:"Bearer "+token}});
-    if(r.status===401){try{localStorage.removeItem(FRIEND_KEY)}catch(e){}location.replace("/signin");return}
+    if(r.status===401){try{localStorage.removeItem(FRIEND_KEY);sessionStorage.setItem("gg-signin-note","code-ended")}catch(e){}location.replace("/signin?next=/friend");return}
     if(!r.ok)throw new Error(r.status===404?(link?"This link doesn't work any more. Ask Nolan for a new one.":"Your sign-in isn't linked to any cards. Ask Nolan."):"Couldn't load your cards. Try again in a minute.");
     data=await r.json();render();
   }catch(e){$("main").innerHTML=`<p class="empty" style="margin-top:24px">${esc(e.message)}</p>`}
@@ -178,8 +198,8 @@ function taxHtml(){
     ${line("Paid to you in "+taxYear,t.paid)}
   </table>
   <p class="muted">"Your share" counts cards by the day they sold. "Paid to you" counts payments by the day Nolan sent them, so a late-December sale paid in January lands in the next year. Keep this for your records and ask a tax preparer how to report it. It isn't an IRS form.</p>
-  ${rows.length?`<div style="overflow-x:auto"><table class="pay"><tr><th>Sold</th><th>Card</th><th>Where</th><th style="text-align:right">Sold for</th><th style="text-align:right">Fees</th><th style="text-align:right">Nolan</th><th style="text-align:right">You</th></tr>
-  ${rows.map(r=>`<tr><td>${new Date(r.soldAt).toLocaleDateString([], {month:"short",day:"numeric"})}</td><td>${esc(r.title)}</td><td>${PLAT[r.platform]||""}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees||0)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td></tr>`).join("")}</table></div>`:`<p class="empty">No sales in ${taxYear}.</p>`}</section>`;
+  ${rows.length?`<div style="overflow-x:auto"><table class="pay stack"><tr><th>Sold</th><th>Card</th><th>Where</th><th style="text-align:right">Sold for</th><th style="text-align:right">Fees</th><th style="text-align:right">Nolan</th><th style="text-align:right">You</th></tr>
+  ${rows.map(r=>`<tr><td data-l="Sold">${new Date(r.soldAt).toLocaleDateString([], {month:"short",day:"numeric"})}</td><td class="card">${esc(r.title)}</td><td data-l="Where">${PLAT[r.platform]||""}</td><td class="n" data-l="Sold for">${$$(r.sale)}</td><td class="n" data-l="Fees">${$$(r.fees||0)}</td><td class="n" data-l="Nolan">${$$(r.cut)}</td><td class="n you" data-l="You">${$$(r.payout)}</td></tr>`).join("")}</table></div>`:`<p class="empty">No sales in ${taxYear}.</p>`}</section>`;
 }
 function taxCsv(){
   const {rows,t,paid}=taxData(taxYear);

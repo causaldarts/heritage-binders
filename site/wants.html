@@ -57,7 +57,24 @@ footer{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:36px;padding-top:12px
 footer a{color:var(--navy);text-decoration:none}
 :focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
 @media (max-width:560px){.home b{font-size:1.2rem}}
+/* Each year folds up, so the page isn't one endless list on a phone. */
+details.set>summary{list-style:none;cursor:pointer}
+details.set>summary::-webkit-details-marker{display:none}
+details.set>summary h2::before{content:"▸";margin-right:4px;transition:transform .15s}
+details.set[open]>summary h2::before{transform:rotate(90deg)}
+details.set:not([open]){padding-bottom:0}
+details.set:not([open])>summary h2{margin-bottom:0}
+.rc-tag{font-style:normal;font:700 .68rem var(--cond);letter-spacing:.08em;background:var(--navy);color:#fff8ec;padding:0 4px;margin-left:4px;vertical-align:1px}
+.list li label{display:contents;cursor:pointer}
+.list li input{position:absolute;opacity:0;width:1px;height:1px}
+.list li:has(input:checked){background:rgba(212,165,58,.25)}
+.list li:has(input:focus-visible){outline:3px solid var(--mustard)}
+.have{position:sticky;bottom:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:var(--navy);color:#fff8ec;padding:10px 12px;border:2px solid var(--navy);box-shadow:0 0 0 3px var(--paper);margin-top:10px;z-index:4}
+.have .btn{background:var(--mustard);color:#2a1f05}
+.top{position:fixed;right:14px;bottom:14px;z-index:5}
+@media print{.have,.top{display:none}}
 </style>
+<script src="/gg-bar.js" defer></script>
 </head>
 <body>
 <header>
@@ -76,15 +93,20 @@ footer a{color:var(--navy);text-decoration:none}
   <div class="tools" role="search">
     <input id="q" type="search" placeholder="Search number, player or team…" aria-label="Search the want list" autocomplete="off">
     <div id="years" role="group" aria-label="Year" style="display:flex;flex-wrap:wrap;gap:6px"></div>
+    <div id="kinds" role="group" aria-label="Show" style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="chip" data-k="all" aria-pressed="true">Every card</button><button type="button" class="chip" data-k="sp" aria-pressed="false">SPs</button><button type="button" class="chip" data-k="rc" aria-pressed="false">Rookies</button></div>
   </div>
+  <p class="note" style="padding:0 0 10px;text-align:left">Have some? Tap the cards you have, then <b>I have these</b> to copy a message for Instagram.</p>
   <div id="out" aria-live="polite"><p class="note">Loading the want list…</p></div>
+  <div class="have" id="have" hidden><span id="haveN"></span><button class="btn" type="button" id="haveGo">I have these: copy a message</button><button class="btn ghost" type="button" id="haveClear" style="color:#fff8ec;border-color:#fff8ec">Clear</button></div>
+  <a class="btn ghost top" href="#" id="toTop" hidden aria-label="Back to top">↑ Top</a>
   <footer><a href="/">Home</a> · <a href="/heritage">Binders</a> · <a href="/shop">For sale</a> · <a href="https://www.instagram.com/gavel_and_glove/" rel="noopener">Instagram</a></footer>
 </main>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 window.HERITAGE_SETS=window.HERITAGE_SETS||{};
-let SETS=[], year="all";
+let SETS=[], year="all", kind="all", openYears=null;
+const picked=new Set();   // "year#number" the visitor says they have
 const load=src=>new Promise((ok,no)=>{const t=document.createElement("script");t.src=src;t.onload=ok;t.onerror=no;document.head.append(t)});
 async function start(){
   try{
@@ -110,16 +132,33 @@ function years(){
 }
 function shown(){
   const words=$("#q").value.toLowerCase().split(/\s+/).filter(Boolean);
-  return SETS.filter(s=>year==="all"||String(s.y)===year).map(s=>({...s,miss:s.miss.filter(c=>{const t=(c[0]+" "+c[1]+" "+(s.teams[c[2]]||"")).toLowerCase();return words.every(w=>t.includes(w))})})).filter(s=>s.miss.length);
+  return SETS.filter(s=>year==="all"||String(s.y)===year).map(s=>({...s,miss:s.miss.filter(c=>{if(kind==="sp"&&!c[3])return false;if(kind==="rc"&&!c[4])return false;const t=(c[0]+" "+c[1]+" "+(s.teams[c[2]]||"")).toLowerCase();return words.every(w=>t.includes(w))})})).filter(s=>s.miss.length);
 }
 function draw(){
   if(!SETS.length){$("#out").innerHTML=`<p class="note">Nothing needed right now.</p>`;return}
-  const list=shown();
-  $("#out").innerHTML=list.length?list.map(s=>`<section class="set"><h2>${s.y} Topps Heritage <small>${s.miss.length} needed of ${s.total}</small><a href="/heritage#y${s.y}">Open binder ›</a></h2>
-    <ul class="list">${s.miss.map(c=>`<li><b>#${c[0]}</b><div>${esc(c[1])}${c[3]?'<i class="sp-tag">SP</i>':""}<span>${esc(s.teams[c[2]]||"")}</span></div></li>`).join("")}</ul></section>`).join("")
+  const list=shown(), narrowed=year!=="all"||kind!=="all"||$("#q").value.trim();
+  // Only the newest year starts open (all of them once you search or filter); the rest fold up.
+  if(!openYears)openYears=new Set(list.slice(0,1).map(s=>s.y));
+  $("#out").innerHTML=list.length?list.map(s=>`<details class="set" data-set="${s.y}"${narrowed||openYears.has(s.y)?" open":""}><summary><h2>${s.y} Topps Heritage <small>${s.miss.length} needed of ${s.total}</small><a href="/heritage#y${s.y}">Open binder ›</a></h2></summary>
+    <ul class="list">${s.miss.map(c=>{const id=s.y+"#"+c[0];return `<li><label><input type="checkbox" data-have="${id}"${picked.has(id)?" checked":""} aria-label="I have #${c[0]} ${esc(c[1])}"><b>#${c[0]}</b><div>${esc(c[1])}${c[3]?'<i class="sp-tag">SP</i>':""}${c[4]?'<i class="rc-tag">RC</i>':""}<span>${esc(s.teams[c[2]]||"")}</span></div></label></li>`}).join("")}</ul></details>`).join("")
     :`<p class="note">Nothing matches that.</p>`;
+  haveBar();
 }
 $("#q").addEventListener("input",draw);
+$("#kinds").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;kind=b.dataset.k;document.querySelectorAll("#kinds .chip").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));draw()});
+$("#out").addEventListener("toggle",e=>{const d=e.target.closest&&e.target.closest("details.set");if(d&&openYears)d.open?openYears.add(+d.dataset.set):openYears.delete(+d.dataset.set)},true);
+$("#out").addEventListener("change",e=>{const c=e.target.closest("[data-have]");if(!c)return;c.checked?picked.add(c.dataset.have):picked.delete(c.dataset.have);haveBar()});
+function haveBar(){$("#have").hidden=!picked.size;$("#haveN").textContent=picked.size+" card"+(picked.size===1?"":"s")+" ticked"}
+$("#haveClear").addEventListener("click",()=>{picked.clear();draw()});
+$("#haveGo").addEventListener("click",async()=>{
+  const by={};for(const id of picked){const [y,n]=id.split("#");(by[y]=by[y]||[]).push(+n)}
+  const lines=Object.keys(by).sort((a,b)=>b-a).map(y=>{const S=SETS.find(s=>String(s.y)===y);return y+" Heritage: "+by[y].sort((a,b)=>a-b).map(n=>{const c=S&&S.miss.find(c=>c[0]===n);return "#"+n+(c?" "+c[1]:"")}).join(", ")});
+  const txt="Hi Nolan! I have these from your want list:\n"+lines.join("\n")+"\nWant to trade or buy?";
+  try{await navigator.clipboard.writeText(txt);$("#haveGo").textContent="Copied! Opening Instagram…";setTimeout(()=>{location.href="https://ig.me/m/gavel_and_glove"},900)}
+  catch(e){prompt("Copy this message, then send it on Instagram:",txt)}
+});
+addEventListener("scroll",()=>{$("#toTop").hidden=scrollY<1200},{passive:true});
+$("#toTop").addEventListener("click",e=>{e.preventDefault();scrollTo({top:0,behavior:"smooth"})});
 $("#years").addEventListener("click",e=>{const b=e.target.closest("[data-y]");if(!b)return;year=b.dataset.y;years();draw()});
 $("#copy").addEventListener("click",async()=>{
   const txt="Gavel & Glove want list\n\n"+shown().map(s=>`${s.y} Topps Heritage (${s.miss.length} needed)\n`+s.miss.map(c=>`#${c[0]} ${c[1]}${c[3]?" (SP)":""}`).join("\n")).join("\n\n")+"\n\ngavelandglove.com/wants";

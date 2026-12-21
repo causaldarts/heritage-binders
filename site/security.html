@@ -51,6 +51,7 @@ dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);p
 <main id="main"><p class="note">Loading…</p></main>
 <dialog id="dlg"><form id="pf"><h2 id="dT"></h2><p class="note" id="dP"></p><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password" required><p class="err" id="dE" style="margin:10px 0 0" hidden></p><div class="row"><button id="dGo">Continue</button><button type="button" class="ghost" id="dNo">Cancel</button></div></form></dialog>
 <script src="/login.js"></script>
+<script src="/gg-bar.js" defer></script>
 <script>
 // Owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in (functions/api/security.js).
 const KEY="heritage-owner-token",$=id=>document.getElementById(id);
