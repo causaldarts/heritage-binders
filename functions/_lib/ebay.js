@@ -103,15 +103,17 @@ export function searchPieces(f) {
   const filter = ["buyingOptions:{" + type + "}"];
   const max = f.max !== "" && f.max != null && isFinite(+f.max) ? Math.max(0, +f.max) : null;
   if (max != null) filter.push("price:[.." + max + "]", "priceCurrency:USD");
-  const sorts = { ending: "endingSoonest", new: "newlyListed", low: "price", high: "-price", fit: "", glove: "" };   // fit: eBay's best match, then ours
+  const sorts = { ending: "endingSoonest", bids: "endingSoonest", new: "newlyListed", low: "price", high: "-price", fit: "", glove: "" };   // fit: eBay's best match, then ours
   const drop = String(f.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
   // Several players: "Michael Young, Jackson Chourio" (up to 5).
   const players = String(f.player || "").split(/[,;\n]+/).map(cleanBox).filter(Boolean).slice(0, 5);
-  const keep = (it) => !drop.some((w) => (it.title || "").toLowerCase().includes(w))
+  // "Ending soonest with bids": auctions somebody has already bid on. eBay can't filter on bid count, so we do.
+  const bidsOnly = f.sort === "bids";
+  const keep = (it) => (!bidsOnly || it.bids > 0) && !drop.some((w) => (it.title || "").toLowerCase().includes(w))
     && (f.parallel !== "numbered" || isNumbered(it.title));
   const net = f.net === "narrow" ? "narrow" : "broad";
   const fit = (it, player) => Object.assign(it, fitScore(it.title, { player, want, auto: f.auto, finds: it.finds || [] }), gloveScore(it.title, it.finds || [], { autoFormat: it.autoFormat || "" }));
-  return { filters, extra, want, net, type, filter: filter.join(","), sort: f.sort in sorts ? sorts[f.sort] : "endingSoonest", players, keep, drop, fit };
+  return { filters, extra, want, net, type, filter: filter.join(","), sort: f.sort in sorts ? sorts[f.sort] : "endingSoonest", players, keep, drop, fit, bidsOnly };
 }
 // "/25", "/199", "#'d to 50"; not years like "/2024".
 export const isNumbered = (t) => /(\/\s?\d{1,4}\b(?<!\/(19|20)\d\d))|#'?d\b|\bnumbered\b/i.test(t || "");
@@ -121,15 +123,17 @@ export const aspectFilterFor = aspectFilter;
 export async function searchBoxes(env, f) {
   const p = searchPieces(f);
   const offset = Math.max(0, +f.offset || 0);
+  // With bids only, read a bigger page: many auctions ending soon have no bids yet and get dropped.
+  const limit = p.bidsOnly ? 200 : 50;
   const runs = (p.players.length ? p.players : [""]).map(async (player) => {
-    const params = { category_ids: SPORTS_CARD_SINGLES, limit: "50", offset: String(offset), filter: p.filter };
+    const params = { category_ids: SPORTS_CARD_SINGLES, limit: String(limit), offset: String(offset), filter: p.filter };
     if (p.sort) params.sort = p.sort;
     const q = p.net === "broad" ? broadQuery(player, p.extra) : [player, p.extra].filter(Boolean).join(" ");
     if (q) params.q = q;
     const af = aspectFilter(p.filters); if (af) params.aspect_filter = af;
     params.fieldgroups = "MATCHING_ITEMS,ASPECT_REFINEMENTS";
     const j = await browse(env, params);
-    const list = j.itemSummaries || [];
+    const list = (j.itemSummaries || []).filter((it) => !p.bidsOnly || (it.bidCount ?? 0) > 0);
     await Promise.all([fillMissingImages(env, list), readAutoFormat(env, params, p.filters, j, list)]);
     return { player, list, total: j.total ?? list.length, next: !!j.next };
   });
@@ -144,8 +148,8 @@ export async function searchBoxes(env, f) {
     items.push(p.fit(it, r.player));
   }
   if (done.length > 1 || f.sort === "fit" || f.sort === "glove") items.sort(sorter(f.sort));
-  return { items, total: done.reduce((a, r) => a + r.total, 0), next: done.some((r) => r.next) ? offset + 50 : null,
-    query: { players: p.players, extra: p.extra, filters: p.filters, type: p.type, net: p.net } };
+  return { items, total: done.reduce((a, r) => a + r.total, 0), next: done.some((r) => r.next) ? offset + limit : null,
+    withBids: p.bidsOnly, query: { players: p.players, extra: p.extra, filters: p.filters, type: p.type, net: p.net } };
 }
 // On-card vs sticker: search results don't carry item specifics, but the same search filtered by eBay's
 // "Autograph Format" values says which listings sellers marked hard signed or sticker. At most two more

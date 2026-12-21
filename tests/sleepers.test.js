@@ -164,3 +164,16 @@ test("eBay's Autograph Format marks on-card listings in the plain search", async
   assert.match(b.gloveWhy.join(), /Sticker/);
   assert.equal(seen.length, 3);
 });
+
+test("ending soonest with bids drops no-bid listings and reads 200 at a time", async () => {
+  const seen = fakeEbay(() => ({ itemSummaries: [
+    item(20, "Michael Young Bowman Chrome", { bidCount: 0, itemEndDate: "2026-12-21T06:00:00Z" }),
+    item(21, "Michael Young Bowman Chrome Auto", { bidCount: 4, itemEndDate: "2026-12-21T06:05:00Z" }),
+    item(22, "Michael Young Bowman", { itemEndDate: "2026-12-21T06:10:00Z" }),
+  ], total: 3, next: "x" }));
+  const r = await searchBoxes(env, { player: "Michael Young", sort: "bids", exclude: "" });
+  assert.deepEqual(r.items.map((x) => x.bids), [4]);
+  assert.equal(r.withBids, true);
+  assert.equal(r.next, 200);
+  assert.ok(seen.some((p) => p.limit === "200" && p.sort === "endingSoonest"));
+});
