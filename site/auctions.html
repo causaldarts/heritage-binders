@@ -376,7 +376,8 @@ async function loadSold(id){
   const head=s.source==="psa"
     ?`<p class="note">${esc((s.card.set+" "+s.card.name).trim())} · last ${s.months} months${s.pop?` · PSA pop ${s.pop.total.toLocaleString()}, ${s.pop.gemRate}% PSA 10s`:""}. Raw counts only the newest 50 sales.</p>`
     :`<p class="note">Sold eBay listings for “${esc(s.keyword)}”${s.match==="similar"?" (no exact match, so these are the closest)":""}.</p>`;
-  box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>${head}
+  const u=s.usage,left=u&&u.limit!=null?`<p class="note">${s.saved?"Saved from earlier today, so this one was free. ":""}${u.left} of ${u.limit} sold-price pulls left today.</p>`:(s.saved?`<p class="note">Saved from earlier today, so this one was free.</p>`:"");
+  box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>${head}${left}
   ${rows?`<table class="ctable"><thead><tr><th>Grade</th><th class="n">Sales</th><th class="n">Middle</th><th class="n">Low</th><th class="n">High</th>${s.source==="psa"?'<th class="n">Latest</th>':""}</tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No sales found for this card.</div>`}
   ${sales?`<details><summary class="note">Newest sales</summary><table class="ctable"><tbody>${sales}</tbody></table></details>`:""}`;
 }

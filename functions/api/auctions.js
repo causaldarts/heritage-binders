@@ -13,12 +13,13 @@ import { sleeperSearch } from "../_lib/sleepers.js";
 export async function onRequestGet({ request, env }) {
   const problem = ebayProblem(env);
   if (problem) return json({ error: problem }, 500);
-  if (!(await whoIs(request, env))) return json({ error: "sign in first" }, 401);
+  const who = await whoIs(request, env);
+  if (!who) return json({ error: "sign in first" }, 401);
   const url = new URL(request.url);
   try {
     if (url.searchParams.get("sold")) {
       if (soldProblem(env)) return json({ error: soldProblem(env) }, 503);
-      return json(await soldFor(env, url.searchParams.get("sold")));
+      return json(await soldFor(env, url.searchParams.get("sold"), who));
     }
     if (url.searchParams.get("comps")) return json(await compsFor(env, url.searchParams.get("comps")));
     if (url.searchParams.get("aspects")) {
@@ -27,7 +28,7 @@ export async function onRequestGet({ request, env }) {
     }
     if (url.searchParams.get("sleepers")) return json(await sleeperSearch(env, boxes(url)));
     if (url.searchParams.get("find")) return json(await searchBoxes(env, Object.fromEntries(url.searchParams)));
-  } catch (e) { return json({ error: e.message }, 502); }
+  } catch (e) { return json({ error: e.message, usage: e.usage }, e.status || 502); }
   return json({ error: "unknown request" }, 400);
 }
 

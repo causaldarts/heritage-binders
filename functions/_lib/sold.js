@@ -8,7 +8,7 @@
 import { getDoc, putDoc } from "./auth.js";
 import { ebayGet } from "./ebay.js";
 import { gradeOf, parallelOf } from "./comps.js";
-import { cs, csCard, gradeNum, listOf } from "./compsniper.js";
+import { cs, csCard, gradeNum, listOf, metered, usage } from "./compsniper.js";
 
 const FRESH = 24 * 3600e3;
 const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
@@ -29,13 +29,19 @@ export function soldProblem(env) {
   return env.COMPSNIPER_API_KEY ? "" : "Sold prices need the COMPSNIPER_API_KEY secret in Cloudflare.";
 }
 
-export async function soldFor(env, itemId) {
+// who: the signed-in person (whoIs); their daily pull limit applies, except to saved answers.
+export async function soldFor(env, itemId, who = { role: "owner" }) {
   const legacy = String(itemId).split("|")[1] || String(itemId).replace(/\D/g, "");
   if (!/^\d{9,15}$/.test(legacy)) throw new Error("That isn't an eBay listing number.");
   const key = "aw/sold/" + legacy;
   const c = await getDoc(env, key);
-  if (c && c.at > Date.now() - FRESH) return c.v;
+  if (c && c.at > Date.now() - FRESH) return { ...c.v, saved: true, usage: await usage(env, who) };
+  const out = await metered(env, who, 2, (e) => pull(e, itemId, legacy));
+  await putDoc(env, key, { v: out, at: Date.now() });
+  return { ...out, usage: await usage(env, who) };
+}
 
+async function pull(env, itemId, legacy) {
   let out = null;
   const d = await cs(env, "/items/details", { itemId: legacy, priceGuide: "true" });
   const specId = d?.priceGuide?.psa?.specId;
@@ -84,6 +90,5 @@ export async function soldFor(env, itemId) {
       sales: list.slice(0, 30).map(({ title, ...x }) => ({ ...x, title })),
     };
   }
-  await putDoc(env, key, { v: out, at: Date.now() });
   return out;
 }

@@ -57,3 +57,18 @@ test("sold: no card match -> sold eBay listings for the card's words, grouped by
 test("sold: not a listing number", async () => {
   await assert.rejects(() => soldFor(env(), "abc"), /eBay listing/);
 });
+
+test("daily limit: counts answered requests per person, owner unlimited, saved answers free", async () => {
+  const e = { ...env(), COMPSNIPER_DAILY_LIMIT: "3" }, calls = []; globalThis.fetch = net(calls, { guide: true });
+  const nick = { role: "friend", id: "nick1", name: "Nick" };
+  const a = await soldFor(e, "v1|123456789012|0", nick);
+  assert.deepEqual(a.usage, { used: 2, limit: 3, left: 1 });
+  const again = await soldFor(e, "v1|123456789012|0", nick);         // saved: free
+  assert.equal(again.saved, true);
+  assert.equal(again.usage.used, 2);
+  await assert.rejects(() => soldFor(e, "v1|223456789012|0", nick), (err) => err.status === 429 && /used today's 3/.test(err.message));
+  const ryan = await soldFor(e, "v1|223456789012|0", { role: "guest", id: "ryan1" });   // someone else's day is separate
+  assert.equal(ryan.usage.used, 2);
+  const owner = await soldFor(e, "v1|323456789012|0", { role: "owner" });
+  assert.equal(owner.usage.limit, null);
+});

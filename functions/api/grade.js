@@ -21,7 +21,7 @@ import { json, getDoc, putDoc, whoIs } from "../_lib/auth.js";
 import { SPORTS_CARD_SINGLES, ebayGet, ebayProblem } from "../_lib/ebay.js";
 import { gradeOf } from "../_lib/comps.js";
 import { norm, words } from "../_lib/typos.js";
-import { cs, csCard, gradeNum, listOf } from "../_lib/compsniper.js";
+import { cs, csCard, gradeNum, listOf, metered, usage } from "../_lib/compsniper.js";
 
 const SCP = "https://www.sportscardspro.com/api";
 const FRESH = 12 * 3600e3;                  // a lookup is reused for 12 hours
@@ -204,14 +204,15 @@ async function fromEbayAsks(env, q) {
 }
 
 export async function onRequestGet({ request, env }) {
-  if (!(await whoIs(request, env))) return json({ error: "Sign in to look cards up. You can still type the numbers in yourself." }, 401);
+  const who = await whoIs(request, env);
+  if (!who) return json({ error: "Sign in to look cards up. You can still type the numbers in yourself." }, 401);
   const url = new URL(request.url);
   const raw = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 400);
   const id = String(url.searchParams.get("id") || "").replace(/\D/g, "").slice(0, 12);
   try {
     const key = "grade/v2/" + (id ? "id/" + id : norm(raw).slice(0, 200));
     const c = await getDoc(env, key);
-    if (c && c.at > Date.now() - FRESH) return json(c.v);
+    if (c && c.at > Date.now() - FRESH) return json({ ...c.v, usage: env.COMPSNIPER_API_KEY ? await usage(env, who) : null });
 
     let listing = null, q = raw;
     const number = id ? null : await itemNumberFrom(raw);
@@ -227,7 +228,7 @@ export async function onRequestGet({ request, env }) {
 
     let out;
     if (env.COMPSNIPER_API_KEY) {
-      out = { source: "compsniper", ...(await fromCompSniper(env, q, id, number)) };
+      out = { source: "compsniper", ...(await metered(env, who, 2, (e) => fromCompSniper(e, q, id, number))) };
       if (!out.card) out.note = "No PSA match for that card. Pick one below or type it a different way.";
     } else if (env.SPORTSCARDSPRO_TOKEN) {
       out = { source: "sportscardspro", ...(await fromScp(env, q, id)) };
@@ -246,8 +247,8 @@ export async function onRequestGet({ request, env }) {
         { title: "130point", url: `https://130point.com/sales/?search=${sq}` },
       ] };
     await putDoc(env, key, { v: out, at: Date.now() });
-    return json(out);
+    return json({ ...out, usage: env.COMPSNIPER_API_KEY ? await usage(env, who) : null });
   } catch (e) {
-    return json({ error: e.message || "Lookup failed" }, 502);
+    return json({ error: e.message || "Lookup failed", usage: e.usage }, e.status || 502);
   }
 }

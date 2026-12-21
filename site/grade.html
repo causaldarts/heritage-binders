@@ -385,7 +385,8 @@ function show(r,q){
   $('m-alts').innerHTML=alts.length?'<span class="sub" style="margin:0">'+(C?'Not it? Try:':'Closest cards:')+'</span>'+alts.map(a=>`<button type="button" class="ghost" data-alt="${esc(a.id)}" style="text-transform:none;letter-spacing:0;font:500 15px Barlow,sans-serif;text-align:left;justify-self:start">${esc((a.set.replace(/^\w+ Cards /i,'')+' '+a.name).trim())}</button>`).join(''):'';
   const src=(r.soldLinks||[]).filter(x=>/^https:\/\//.test(x.url));
   $('m-src').innerHTML=src.length?'Check the sales yourself: '+src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
-  st(any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.');
+  const u=r.usage,left=u&&u.limit!=null?` ${u.left} of ${u.limit} pulls left today.`:'';
+  st((any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.')+left);
 }
 $('sf').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
 $('m-alts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)search($('q').value,b.dataset.alt)});
