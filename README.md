@@ -16,7 +16,15 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
   (`functions/heritage/[year].js`).
 - `404.html`, `robots.txt` (keeps the private pages out of search) and `sitemap.xml`.
 
-Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `site/cards*/`.
+Checklists are in `site/sets/<year>.js`; card photos are packed into WebP strips of 10 cards in `site/photos/<year>/`, so a
+binder page only downloads the cards on it.
+
+## Keeping it fast
+- Fonts are served from `site/fonts/`. Every page's `<head>` links `/fonts/fonts.css`.
+- `site/_routes.json` lets photos, fonts, brand art and checklists skip `functions/`. Their headers go in `site/_headers`.
+- Browsers keep photos for 30 days and fonts for a year. When you replace one, give the new file a new name.
+- `/api/shop` answers from its saved list and reads eBay again in the background once the list is 10 minutes old.
+- `/consign` shows what's recorded first (`/api/consign?saved=1`), then checks eBay.
 
 ## Hosting on Cloudflare Pages
 - **Build settings:** framework preset *None*, build command empty, build output directory `site`.
@@ -72,7 +80,8 @@ Graded / Autos / Numbered / Rookies (read from the title and condition), price r
 Public page for Instagram followers: everything live in the eBay account, as a cream-and-navy grid with
 search, Auctions / Buy It Now and sort. Each card opens the eBay listing. Linked first on the homepage.
 `/api/shop` reads eBay's Browse API (Sports Mem, Cards & Fan Shop, one seller) and keeps the list for
-10 minutes, so visitors never hit eBay directly; if eBay is down it shows the last good list.
+10 minutes. After that, visitors still get the saved list at once while it refreshes, and the page swaps in the new one;
+if eBay is down it shows the last good list.
 
 **Featured cards.** Signed in as the owner (same sign-in as `/consign`), open `/shop` and tap *Edit featured*,
 then tap cards in the list to add or remove them (up to 12) and use the arrows to reorder. *Save* shows them at

@@ -263,35 +263,38 @@ const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-
 
 // All of Nolan's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.
 async function activeListings(env, token) {
+  const first = await activePage(token, 1);          // says how many pages there are; the rest load side by side
+  const rest = await Promise.all(Array.from({ length: Math.min(first.pages, 10) - 1 }, (_, i) => activePage(token, i + 2)));
+  return [first, ...rest].flatMap((p) => p.list);
+}
+async function activePage(token, page) {
   const out = [];
-  for (let page = 1, pages = 1; page <= pages && page <= 10; page++) {
-    const body = `<?xml version="1.0" encoding="utf-8"?><GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
+  const body = `<?xml version="1.0" encoding="utf-8"?><GetMyeBaySellingRequest xmlns="urn:ebay:apis:eBLBaseComponents">
 <ActiveList><Include>true</Include><Pagination><EntriesPerPage>200</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination></ActiveList>
 <DetailLevel>ReturnAll</DetailLevel></GetMyeBaySellingRequest>`;
-    const r = await fetch("https://api.ebay.com/ws/api.dll", {
-      method: "POST", body,
-      headers: { "content-type": "text/xml", "X-EBAY-API-SITEID": "0", "X-EBAY-API-COMPATIBILITY-LEVEL": "1349",
-        "X-EBAY-API-CALL-NAME": "GetMyeBaySelling", "X-EBAY-API-IAF-TOKEN": token },
+  const r = await fetch("https://api.ebay.com/ws/api.dll", {
+    method: "POST", body,
+    headers: { "content-type": "text/xml", "X-EBAY-API-SITEID": "0", "X-EBAY-API-COMPATIBILITY-LEVEL": "1349",
+      "X-EBAY-API-CALL-NAME": "GetMyeBaySelling", "X-EBAY-API-IAF-TOKEN": token },
+  });
+  const xml = await r.text();
+  if (!r.ok || /<Ack>Failure<\/Ack>/.test(xml)) throw new Error("eBay listings: " + (unxml(tag(xml, "LongMessage")) || "HTTP " + r.status));
+  const list = tag(xml, "ActiveList");
+  const pages = +tag(tag(list, "PaginationResult"), "TotalNumberOfPages") || 1;
+  for (const m of list.matchAll(/<Item>([\s\S]*?)<\/Item>/g)) {
+    const x = m[1];
+    const price = tag(tag(x, "SellingStatus"), "CurrentPrice") || tag(x, "BuyItNowPrice") || tag(x, "StartPrice");
+    out.push({
+      item_id: tag(x, "ItemID"), title: unxml(tag(x, "Title")), sku: unxml(tag(x, "SKU")),
+      price: cents(price), image: bigImage(unxml(tag(tag(x, "PictureDetails"), "GalleryURL"))),
+      url: unxml(tag(tag(x, "ListingDetails"), "ViewItemURL")) || "https://www.ebay.com/itm/" + tag(x, "ItemID"),
+      // For the public For Sale page when it reads straight from the account (see ownShopListings).
+      auction: tag(x, "ListingType") === "Chinese", bids: +tag(tag(x, "SellingStatus"), "BidCount") || 0,
+      bin: cents(tag(x, "BuyItNowPrice")), bestOffer: tag(tag(x, "BestOfferDetails"), "BestOfferEnabled") === "true",
+      endsAt: tag(tag(x, "ListingDetails"), "EndTime") || null, listedAt: tag(tag(x, "ListingDetails"), "StartTime") || null,
     });
-    const xml = await r.text();
-    if (!r.ok || /<Ack>Failure<\/Ack>/.test(xml)) throw new Error("eBay listings: " + (unxml(tag(xml, "LongMessage")) || "HTTP " + r.status));
-    const list = tag(xml, "ActiveList");
-    pages = +tag(tag(list, "PaginationResult"), "TotalNumberOfPages") || 1;
-    for (const m of list.matchAll(/<Item>([\s\S]*?)<\/Item>/g)) {
-      const x = m[1];
-      const price = tag(tag(x, "SellingStatus"), "CurrentPrice") || tag(x, "BuyItNowPrice") || tag(x, "StartPrice");
-      out.push({
-        item_id: tag(x, "ItemID"), title: unxml(tag(x, "Title")), sku: unxml(tag(x, "SKU")),
-        price: cents(price), image: bigImage(unxml(tag(tag(x, "PictureDetails"), "GalleryURL"))),
-        url: unxml(tag(tag(x, "ListingDetails"), "ViewItemURL")) || "https://www.ebay.com/itm/" + tag(x, "ItemID"),
-        // For the public For Sale page when it reads straight from the account (see ownShopListings).
-        auction: tag(x, "ListingType") === "Chinese", bids: +tag(tag(x, "SellingStatus"), "BidCount") || 0,
-        bin: cents(tag(x, "BuyItNowPrice")), bestOffer: tag(tag(x, "BestOfferDetails"), "BestOfferEnabled") === "true",
-        endsAt: tag(tag(x, "ListingDetails"), "EndTime") || null, listedAt: tag(tag(x, "ListingDetails"), "StartTime") || null,
-      });
-    }
   }
-  return out;
+  return { list: out, pages };
 }
 
 // Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price.
