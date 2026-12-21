@@ -44,10 +44,11 @@ button:disabled{opacity:.5;cursor:default}
 </head>
 <body>
 <main class="box" id="main"></main>
+<script src="/login.js"></script>
 <script>
 // Friends sign in here with the 8-character code Nolan gives them (set on /consign).
 // A friend can use Auction Watch and see their own consignment page. Nothing else.
-// A guest code (friends who don't consign, made on /auctions) opens Auction Watch only.
+// A guest code (friends who don't consign, made on /auctions) opens Auction Watch and Grade or skip only.
 const FRIEND_KEY="gg-friend-token",NAME_KEY="gg-friend-name";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -62,7 +63,7 @@ const OWNER_KEY="heritage-owner-token";
 const ownerLive=()=>+String(get(OWNER_KEY)||"").split(".")[0]>Date.now();
 // A note left by another page when a saved sign-in stopped working (see /gg-bar.js).
 const NOTES={expired:"Your sign-in timed out. Sign in again to carry on.",
-  "owner-ended":"You were signed out because the owner password changed. Sign in again.",
+  "owner-ended":"You were signed out: the owner password changed, or you chose Sign out everywhere. Sign in again.",
   "code-ended":"That sign-in code doesn't work any more. Nolan may have made you a new one."};
 let note="";try{note=NOTES[sessionStorage.getItem("gg-signin-note")]||"";sessionStorage.removeItem("gg-signin-note")}catch(e){}
 function signOut(){try{[FRIEND_KEY,NAME_KEY,OWNER_KEY].forEach(k=>localStorage.removeItem(k))}catch(e){}form()}
@@ -74,7 +75,7 @@ function ownerIn(){
 function signedIn(){
   const name=get(NAME_KEY)||"";
   $("main").innerHTML=`${HEAD}<h1>${name?"Hi, "+esc(name.split(" ")[0]):"You're signed in"}</h1>
-  <a class="btn" href="/auctions">Auction Watch</a>${guest()?"":`<a class="btn alt" href="/friend">Your consigned cards</a>`}<button class="ghost" id="out">Sign out</button>`;
+  <a class="btn" href="/auctions">Auction Watch</a><a class="btn" href="/grade">Grade or skip</a>${guest()?"":`<a class="btn alt" href="/friend">Your consigned cards</a>`}<button class="ghost" id="out">Sign out</button>`;
   $("out").onclick=signOut;
 }
 function form(msg,typed){
@@ -90,7 +91,7 @@ function form(msg,typed){
   $("f").onsubmit=async e=>{
     e.preventDefault();$("go").disabled=true;const typedNow=$("code").value;
     try{
-      const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:typedNow,friends:true})});
+      const r=await ggLogin({password:typedNow,friends:true});
       const j=await r.json().catch(()=>({}));
       if(!r.ok)return form(j.error||"Couldn't sign in. Try again.",typedNow);
       try{sessionStorage.removeItem("gg-signin-checked")}catch(e){}

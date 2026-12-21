@@ -1,9 +1,10 @@
 // CompSniper (api.compsniper.com): sold eBay comps, PSA prices by grade and PSA population.
 // The key is the Cloudflare secret COMPSNIPER_API_KEY and is only ever sent from the server.
 // Failed requests aren't charged; each answered call counts against the plan (free: 100 a month).
-import { getDoc, putDoc } from "./auth.js";
+import { giveBack, take, used } from "./guard.js";
 
 export const CS = "https://api.compsniper.com/v1";
+
 export async function cs(env, path, params) {
   const url = CS + path + "?" + new URLSearchParams(params);
   for (let tries = 0; ; tries++) {
@@ -16,7 +17,10 @@ export async function cs(env, path, params) {
     }
     const j = await r.json().catch(() => ({}));
     if (r.status === 404) return null;
-    if (r.ok && env._csMeter) env._csMeter.n += 1;   // an answered request: counts against the person's day
+    if (r.ok) {                                      // an answered request: charged by CompSniper
+      if (env._csMeter) env._csMeter.n += 1;         // so the lookup counts against the person's day
+      await take(env, "cs", "site", 1e9);            // and shows on /security
+    }
     if (!r.ok) {
       const why = j.code === "quota_exceeded" ? "this month's CompSniper requests are used up" : j.error || "";
       throw new Error("CompSniper said no (" + r.status + ")" + (why ? ": " + why : ""));
@@ -34,30 +38,33 @@ export const csCard = (c, specId) => ({
   url: /^https:\/\/www\.psacard\.com\//.test(c?.populationUrl || "") ? c.populationUrl : "",
 });
 
-// ---------- daily limit per person ----------
-// Everyone but the owner gets COMPSNIPER_DAILY_LIMIT lookups a day (default 20), counted per sign-in and
-// reset at midnight Central. A lookup is one press of Comps, Look up or "Go deeper" that reached CompSniper;
-// saved answers cost nothing and don't count. A quick lookup is 1 CompSniper request, a deep one 2.
-const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
-export const whoKey = (who) => (who.role === "owner" ? "owner" : who.role[0] + ":" + who.id);
-export const dailyLimit = (env) => Math.max(0, parseInt(env.COMPSNIPER_DAILY_LIMIT || "20", 10) || 0);
-const useKey = (who) => "cs/use/" + today() + "/" + whoKey(who);
+// ---------- daily limits (Nolan, 2026-12-21) ----------
+// Owner: no limit. A consignment friend: COMPSNIPER_FRIEND_DAILY lookups (50) each. Guests: COMPSNIPER_GUEST_DAILY
+// (100) in one pool shared by everyone on every guest code. Days turn over at midnight Central.
+// A lookup is one press of Comps, Look up or "Go deeper" that reached CompSniper; saved answers cost nothing and
+// don't count. A quick lookup is 1 CompSniper request, a deep one 2.
+const wholeNumber = (v, d) => Math.max(0, parseInt(v || d, 10) || 0);
+export const GUESTS = "g:all";
+export const whoKey = (who) => (who.role === "owner" ? "owner" : who.role === "guest" ? GUESTS : "f:" + who.id);
+export const friendDaily = (env) => wholeNumber(env.COMPSNIPER_FRIEND_DAILY, "50");
+export const guestDaily = (env) => wholeNumber(env.COMPSNIPER_GUEST_DAILY, "100");
+const limitFor = (env, who) => (who.role === "owner" ? null : who.role === "guest" ? guestDaily(env) : friendDaily(env));
 export async function usage(env, who) {
-  const used = ((await getDoc(env, useKey(who))) || {}).n || 0;
-  const limit = who.role === "owner" ? null : dailyLimit(env);
-  return { used, limit, left: limit == null ? null : Math.max(0, limit - used) };
+  const n = await used(env, "look", whoKey(who)), limit = limitFor(env, who);
+  return { used: n, limit, left: limit == null ? null : Math.max(0, limit - n) };
 }
-// Runs fn with a metered copy of env, refusing first when the person has no lookups left today.
+// Runs fn with a metered copy of env, refusing first when there are no lookups left today. The lookup is
+// taken before fn runs and handed back if nothing was charged.
 export async function metered(env, who, fn) {
-  const u = await usage(env, who);
-  if (u.limit != null && u.left < 1) {
-    const err = new Error(`You've used today's ${u.limit} sold-price lookups. They reset at midnight Central.`);
+  const key = whoKey(who);
+  if (!(await take(env, "look", key, limitFor(env, who) ?? 1e9))) {
+    const u = await usage(env, who);
+    const err = new Error((who.role === "guest" ? `Everyone with a guest code shares ${u.limit} sold-price lookups a day, and today's are used.`
+      : `You've used today's ${u.limit} sold-price lookups.`) + " They reset at midnight Central.");
     err.status = 429; err.usage = u; throw err;
   }
   const e = Object.create(env);
   e._csMeter = { n: 0 };
   try { return await fn(e); }
-  finally {
-    if (e._csMeter.n) await putDoc(env, useKey(who), { n: u.used + 1, requests: (((await getDoc(env, useKey(who))) || {}).requests || 0) + e._csMeter.n, at: Date.now() });
-  }
+  finally { if (!e._csMeter.n) await giveBack(env, "look", key); }
 }

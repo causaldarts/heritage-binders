@@ -2,24 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { onRequestGet, itemNumberFrom, fitOf, cleanTitle } from "../functions/api/grade.js";
+import { d1 } from "./_d1.js";
 import { makeToken } from "../functions/_lib/auth.js";
-
-// A tiny in-memory stand-in for the D1 "docs" table.
-function fakeDb() {
-  const docs = new Map();
-  return {
-    prepare(sql) {
-      let args = [];
-      const st = {
-        bind: (...a) => { args = a; return st; },
-        run: async () => { if (/^INSERT INTO docs/.test(sql)) docs.set(args[0], args[1]); return {}; },
-        first: async () => (/FROM docs/.test(sql) && docs.has(args[0]) ? { v: docs.get(args[0]) } : null),
-        all: async () => ({ results: [] }),
-      };
-      return st;
-    },
-  };
-}
 
 const SAMPSON = { id: 111, "product-name": "Dylan Sampson #308", "console-name": "Football Cards 2025 Topps Chrome",
   "loose-price": 700, "graded-price": 2000, "new-price": 900, "manual-only-price": 6200, "bgs-10-price": 8000, "sales-volume": 140 };
@@ -50,7 +34,7 @@ async function call(env, qs, token) {
   const r = await onRequestGet({ request, env });
   return { status: r.status, body: await r.json() };
 }
-const baseEnv = () => ({ ADMIN_PASSWORD: "pw", EBAY_CLIENT_ID: "id", EBAY_CLIENT_SECRET: "s", SPORTSCARDSPRO_TOKEN: "scp-secret", DB: fakeDb() });
+const baseEnv = () => ({ ADMIN_PASSWORD: "pw", EBAY_CLIENT_ID: "id", EBAY_CLIENT_SECRET: "s", SPORTSCARDSPRO_TOKEN: "scp-secret", DB: d1() });
 
 test("eBay link formats", async () => {
   const calls = []; globalThis.fetch = fakeNet(calls);

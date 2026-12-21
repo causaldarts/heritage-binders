@@ -9,6 +9,7 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
+- `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
 - `/heritage/<year>`: share link for one binder. Link previews show that binder's progress; visitors go straight to `/heritage#y<year>`
@@ -35,7 +36,20 @@ binder page only downloads the cards on it.
   - KV namespace bound as `PHOTOS` (photos uploaded from the site)
 - **Variables and secrets:** `ADMIN_PASSWORD` (Secret; changing it signs every device out, friends included),
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
-- **Sign-in safety:** after 10 wrong passwords or codes from one address in 15 minutes, that address waits 15 minutes.
+  Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_FRIEND_DAILY` (lookups a day for each consignment friend, 50),
+  `COMPSNIPER_GUEST_DAILY` (lookups a day shared by everyone with a guest code, 100), `OWNER_2FA` = `off` (see below).
+
+## Sign-in safety and spending limits (`/security`, owner only)
+- **Tries.** One address gets 10 in 15 minutes. After 100 failed tries on the whole site in an hour, the owner password only
+  works on a device that has signed in as owner before (a signed cookie); friends' codes keep working.
+- **Two-step sign-in** (optional): the owner password plus a 6-digit authenticator code. Lost the phone? Set `OWNER_2FA`
+  to `off` in Cloudflare, sign in, and set it up again.
+- **Sign out everywhere** ends every owner sign-in. Changing `ADMIN_PASSWORD` ends everyone's.
+- Sign-ins are signed with a random key made on first use (D1 doc `auth/key`) plus the password. Older ones, signed with
+  the password alone, are accepted until they run out (`OLD_UNTIL` in `functions/_lib/auth.js`).
+- **Paid lookups.** The owner has no limit; friends get 50 a day each and all guest codes share 100, taken before the request
+  is sent. eBay searches are free but capped by eBay, so friends and guests have a daily limit there too (`ebayuse.js`).
+- `site/_headers` sets a content policy: a new outside script, font or API host has to be added there.
 
 ## Duplicates, parallels and TCDB (`/heritage`, Extras tab)
 - **Versions.** Every copy is Base or a named parallel (Chrome, Black Border, Flip Stock…). Each binder record keeps
@@ -115,8 +129,9 @@ hundreds of Sleepers runs. Tests: `node --test tests/*.test.js` (eBay is faked, 
 
 
 **Guest codes** (owner: *Guest codes* button on `/auctions`). For friends who don't consign: an 8-character code that
-signs in at `/signin` or `/auctions` and opens Auction Watch only, never a consignment page. Table `aw_guests`;
-*New code* or *Remove* signs that guest out everywhere.
+signs in at `/signin` or `/auctions` and opens Auction Watch and Grade or skip, never a consignment page. Table `aw_guests`;
+*New code* or *Remove* signs that guest out everywhere. *Friends without consignment* (id `shared`) is one code for any
+number of people. All guest codes share one pool of lookups a day.
 
 ## Consignments (`/consign`, friends at `/c/<link>`)
 
@@ -138,7 +153,7 @@ Nothing on the public site links to it.
   payments sent, and downloads them as a CSV.
 - **Payouts.** Friend's share = (sale − fees) − your cut. *Paid* records
   a Venmo payment; it marks their sold cards paid, oldest first, as far as the amount goes.
-- **Private links.** `/c/<random code>`: not indexed, no referrer. *Settings → New private link*
+- **Private links.** `/c/<random code>`: view only (accepting the agreement takes the friend's sign-in code), not indexed, no referrer. *Settings → New private link*
   retires the old one.
 - **Friend sign-in codes.** Each friend also gets an 8-character code (like `K7QM-3XPA`), shown on their card.
   *Copy sign-in* copies a message with `/signin` and the code. Signed in, a friend can use Auction Watch and

@@ -21,22 +21,16 @@ export async function onRequestGet({ request, env, waitUntil }) {
   return json(v);
 }
 
-// POST /api/consign/friend { l?: link, action: "agree", name } -> the friend accepts the consignment agreement.
+// POST /api/consign/friend { action: "agree", name } + friend sign-in -> the friend accepts the consignment agreement.
+// The private link only shows things: it can be forwarded, and the owner opens it with "View as".
 export async function onRequestPost({ request, env }) {
   if (!env.DB) return json({ error: "not found" }, 404);
-  let b = {}; try { b = await request.json(); } catch {}
+  let b = {}; try { b = (await request.json()) || {}; } catch {}
   if (b.action !== "agree") return json({ error: "unknown action" }, 400);
-  let who;
-  if (b.l) {
-    if (!/^[\w-]{20,40}$/.test(b.l)) return json({ error: "not found" }, 404);
-    who = { link: b.l };
-  } else {
-    const w = await whoIs(request, env);
-    if (!w || w.role !== "friend") return json({ error: "sign in first" }, 401);
-    who = { id: w.id };
-  }
+  const w = await whoIs(request, env);
+  if (!w || w.role !== "friend") return json({ error: "Sign in with your code to accept." }, 401);
   try {
-    if (!(await acceptAgreement(env, who, b.name, b.l ? "link" : "signin"))) return json({ error: "not found" }, 404);
+    if (!(await acceptAgreement(env, w.id, b.name))) return json({ error: "not found" }, 404);
   } catch (e) { return json({ error: e.message }, 400); }
-  return json(await friendView(env, who));
+  return json(await friendView(env, { id: w.id }));
 }

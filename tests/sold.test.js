@@ -1,14 +1,9 @@
 // node --test tests/*.test.js  (CompSniper and eBay are faked)
 import test from "node:test";
 import assert from "node:assert/strict";
+import { d1 } from "./_d1.js";
 import { soldFor } from "../functions/_lib/sold.js";
 
-function fakeDb() {
-  const docs = new Map();
-  return { prepare(sql) { let a = []; const st = { bind: (...x) => { a = x; return st; },
-    run: async () => { if (/^INSERT INTO docs/.test(sql)) docs.set(a[0], a[1]); return {}; },
-    first: async () => (/FROM docs/.test(sql) && docs.has(a[0]) ? { v: docs.get(a[0]) } : null), all: async () => ({ results: [] }) }; return st; } };
-}
 const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
 function net(calls, { guide, graded = false }) {
   return async (url) => {
@@ -30,7 +25,7 @@ function net(calls, { guide, graded = false }) {
     return new Response("{}", { status: 404 });
   };
 }
-const env = () => ({ DB: fakeDb(), COMPSNIPER_API_KEY: "k", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" });
+const env = () => ({ DB: d1(), COMPSNIPER_API_KEY: "k", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" });
 
 test("sold, deep: eBay's card match -> PSA sales by grade, raw from ungraded sales, kept a day", async () => {
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
@@ -67,7 +62,7 @@ test("sold, deep with no eBay card match says so", async () => {
 });
 
 test("daily limit: lookups per person, owner unlimited, saved answers free", async () => {
-  const e = { ...env(), COMPSNIPER_DAILY_LIMIT: "2" }, calls = []; globalThis.fetch = net(calls, { guide: true });
+  const e = { ...env(), COMPSNIPER_FRIEND_DAILY: "2" }, calls = []; globalThis.fetch = net(calls, { guide: true });
   const nick = { role: "friend", id: "nick1", name: "Nick" };
   const a = await soldFor(e, "v1|123456789012|0", nick);                       // quick: 1 lookup
   assert.deepEqual(a.usage, { used: 1, limit: 2, left: 1 });
@@ -83,10 +78,12 @@ test("daily limit: lookups per person, owner unlimited, saved answers free", asy
   assert.equal(owner.usage.limit, null);
 });
 
-test("daily limit defaults to 20", async () => {
+test("daily limits default to 50 a friend, 100 for all guests", async () => {
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
   const a = await soldFor(e, "v1|123456789012|0", { role: "friend", id: "x" });
-  assert.equal(a.usage.limit, 20);
+  assert.equal(a.usage.limit, 50);
+  const g = await soldFor(e, "v1|223456789012|0", { role: "guest", id: "y" });
+  assert.equal(g.usage.limit, 100);
 });
 
 test("sold: a PSA 10 listing sees only PSA 10 sales, quick and deep", async () => {

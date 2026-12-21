@@ -256,7 +256,7 @@ function render(){
   const terms=`<ol>${(ag.terms||[]).map(t=>`<li>${esc(t)}</li>`).join("")}</ol>`;
   const agreeBox=ag.terms&&!(acc&&acc.current)?`<section class="agree"><h2>Consignment agreement</h2>
     <p class="muted" style="margin:0">${acc?"The wording changed since you last accepted. Please read it and accept again.":"Before your cards sell, please read this and accept. It takes a few seconds."}</p>${terms}
-    <form id="agreeF"><input id="agreeName" placeholder="Type your full name" autocomplete="name" required minlength="2"><button>I agree</button></form><p class="err" id="agreeErr" hidden></p></section>`:"";
+    ${link?`<p style="margin:0">To accept, <a href="/signin?next=/friend">sign in with your code</a>. This link only shows your cards.</p>`:`<form id="agreeF"><input id="agreeName" placeholder="Type your full name" autocomplete="name" required minlength="2"><button>I agree</button></form><p class="err" id="agreeErr" hidden></p>`}</section>`:"";
   $("main").innerHTML=agreeBox+`
   <div class="tot">
     <div><b>${t.cards}</b><span>Cards</span></div>
@@ -284,7 +284,7 @@ function render(){
   if($("agreeF"))$("agreeF").onsubmit=async e=>{
     e.preventDefault();const btn=e.target.querySelector("button");btn.disabled=true;
     try{
-      const r=await fetch("/api/consign/friend",{method:"POST",headers:Object.assign({"Content-Type":"application/json"},link?{}:{Authorization:"Bearer "+token}),body:JSON.stringify({action:"agree",name:$("agreeName").value,l:link||undefined})});
+      const r=await fetch("/api/consign/friend",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+token},body:JSON.stringify({action:"agree",name:$("agreeName").value})});
       const j=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(j.error||"Couldn't save that. Try again.");
       data=j;render();
