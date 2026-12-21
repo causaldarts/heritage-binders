@@ -14,8 +14,9 @@
 <meta property="og:description" content="Sports cards &amp; collectibles: modern baseball and more, plus every Topps Heritage set in a virtual binder.">
 <meta property="og:image" content="https://gavelandglove.com/brand/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 :root{
   /* Layout idea: a binder lying open on a felt desk. Header = set progress, centre = the open spread, footer = page controls. One dark world, by choice. */
@@ -817,18 +818,18 @@ function applySet(def){
   cards=def.cards.map(r=>({n:r[0],name:r[1],team:TEAMS[r[2]],sp:!!r[3],rc:!!r[4],par:r[5]||""}));
   byN=new Map(cards.map(c=>[c.n,c])); idxOf=new Map(cards.map((c,i)=>[c.n,i]));
   BASELINE=def.cards.filter(r=>r[6]).map(r=>r[0]);
-  /* card-front photos, packed into sheets: 10 x 5 upright cards per sheet, 5 across for sideways cards */
+  /* card-front photos, packed into strips of 10 so a page only loads the cards on it: 10 upright cards across; sideways cards 5 across in one sheet */
   SHOT=new Map(); const dir=def.photoDir, port=def.port||[], land=def.land||[], lr=Math.max(1,Math.ceil(land.length/5));
-  port.forEach((n,k)=>SHOT.set(n,`background-image:url(${dir}/p${Math.floor(k/50)}.jpg);background-size:1000% 500%;background-position:${(k%10)/9*100}% ${Math.floor(k%50/10)/4*100}%`));
-  land.forEach((n,k)=>SHOT.set(n,`background-image:url(${dir}/land.jpg);background-size:500% ${lr*100}%;background-position:${(k%5)/4*100}% ${lr>1?Math.floor(k/5)/(lr-1)*100:0}%`));
+  port.forEach((n,k)=>SHOT.set(n,`background-image:url(${dir}/p${Math.floor(k/10)}.webp);background-size:1000% 100%;background-position:${(k%10)/9*100}% 0%`));
+  land.forEach((n,k)=>SHOT.set(n,`background-image:url(${dir}/land.webp);background-size:500% ${lr*100}%;background-position:${(k%5)/4*100}% ${lr>1?Math.floor(k/5)/(lr-1)*100:0}%`));
   LANDSET=new Set(land);
-  /* card-back photos (sideways cards): 5 x 10 per sheet */
+  /* card-back photos (sideways cards): 5 x 2 per strip */
   SHOTB=new Map();
-  (def.backs||[]).forEach((n,k)=>SHOTB.set(n,`background-image:url(${dir}/bk${Math.floor(k/50)}.jpg);background-size:500% 1000%;background-position:${(k%5)/4*100}% ${Math.floor(k%50/5)/9*100}%`));
+  (def.backs||[]).forEach((n,k)=>SHOTB.set(n,`background-image:url(${dir}/bk${Math.floor(k/10)}.webp);background-size:500% 200%;background-position:${(k%5)/4*100}% ${Math.floor(k%10/5)*100}%`));
   const bu=def.backUp||[];   // the few backs printed upright, packed side by side
-  bu.forEach((n,k)=>SHOTB.set(n,`background-image:url(${dir}/bkup.jpg);background-size:${bu.length*100}% 100%;background-position:${bu.length>1?k/(bu.length-1)*100:0}% 0%`));
-  const bs=def.backUpSheets||[];   // many upright backs: 10 x 5 per sheet, like the fronts
-  bs.forEach((n,k)=>SHOTB.set(n,`background-image:url(${dir}/bu${Math.floor(k/50)}.jpg);background-size:1000% 500%;background-position:${(k%10)/9*100}% ${Math.floor(k%50/10)/4*100}%`));
+  bu.forEach((n,k)=>SHOTB.set(n,`background-image:url(${dir}/bkup.webp);background-size:${bu.length*100}% 100%;background-position:${bu.length>1?k/(bu.length-1)*100:0}% 0%`));
+  const bs=def.backUpSheets||[];   // many upright backs: strips of 10, like the fronts
+  bs.forEach((n,k)=>SHOTB.set(n,`background-image:url(${dir}/bu${Math.floor(k/10)}.webp);background-size:1000% 100%;background-position:${(k%10)/9*100}% 0%`));
   BACKUP=new Set([...bu,...bs]);
   /* a spread is two pages: the back of one sheet on the left and the front of the next on the right, as in a real binder */
   SHEETS=Math.ceil(cards.length/9);
@@ -1299,7 +1300,7 @@ async function drawRecent(){
   try{
     if(!RECENT){const r=await fetch("/api/recent");if(!r.ok)return;RECENT=(await r.json()).list||[]}
     const list=RECENT.filter(e=>READY[e.y]).slice(0,12); if(!list.length)return;
-    for(const y of new Set(list.map(e=>e.y)))if(!window.HERITAGE_SETS[y])await loadScript(READY[y]).catch(()=>{});
+    await Promise.all([...new Set(list.map(e=>e.y))].filter(y=>!window.HERITAGE_SETS[y]).map(y=>loadScript(READY[y]).catch(()=>{})));
     const ago=t=>{const m=Math.floor((Date.now()-t)/6e4);return m<60?(m<2?"just now":m+" min ago"):m<1440?Math.floor(m/60)+" hr ago":Math.floor(m/1440)===1?"yesterday":Math.floor(m/1440)<30?Math.floor(m/1440)+" days ago":new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
     $("homeRecentList").innerHTML=`<ul class="rlist">${list.map(e=>{
       const S=window.HERITAGE_SETS[e.y], c=S&&S.cards.find(x=>x[0]===e.n);
@@ -1470,7 +1471,8 @@ async function tcdbAction(kind){
   if(kind==="all"){
     toast("Gathering every binder…");
     const all=[]; let failed=0;
-    for(const y of YEARS){if(!READY[y])continue;try{const {def,st}=await yearState(y);if(st.owned.size||Object.keys(st.ex).length)all.push(...tcdbGroups(def,st))}catch(e){failed++}}
+    const read=await Promise.all(YEARS.filter(y=>READY[y]).map(y=>yearState(y).catch(()=>null)));
+    for(const r of read){if(!r)failed++;else if(r.st.owned.size||Object.keys(r.st.ex).length)all.push(...tcdbGroups(r.def,r.st))}
     if(!all.length){toast(failed?"The binders could not be read. Try again in a moment.":"No cards in any binder yet.");return}
     download("heritage-tcdb-all-binders.csv",tcdbCSV(all),"text/csv");
     toast(`Downloaded ${all.length} TCDB set${all.length===1?"":"s"}${failed?` (${failed} binder${failed===1?"":"s"} could not be read)`:""}.`);
