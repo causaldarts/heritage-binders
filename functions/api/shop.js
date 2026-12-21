@@ -2,15 +2,26 @@
 // GET /api/shop -> { items: [...], total, at, seller, sold, featured: [eBay item numbers] }
 // POST /api/shop { featured: [...] } (owner) sets the Featured cards shown above the rest.
 // Whose listings: the EBAY_SELLER setting (an eBay user name) if set; otherwise the eBay account
-// connected on /consign (looked up once and remembered). Results are kept for 10 minutes so
-// visitors never hit eBay directly.
+// connected on /consign (looked up once and remembered). Results are kept for 10 minutes; after that the
+// saved list still answers at once (refreshing: true) while one request reads eBay again in the background.
 import { json, getDoc, putDoc, isOwner } from "../_lib/auth.js";
 import { ebayProblem, sellerListings, sellerSports, sportFromTitle } from "../_lib/ebay.js";
 import { ebayUserId, ownShopListings } from "../_lib/consign.js";
 
 const CACHE_KEY = "shop/listings";
 const SELLER_KEY = "shop/seller";
+const LOCK_KEY = "shop/refreshing";
 const FRESH = 10 * 60e3;
+const USABLE = 24 * 36e5;   // a list older than this is too old to show while refreshing: wait for eBay instead
+const LOCK = 60e3;
+
+// True for one caller a minute, so a busy moment starts one eBay refresh and not one per visitor.
+async function claimRefresh(env) {
+  const now = Date.now();
+  const r = await env.DB.prepare(`INSERT INTO docs (k, v, updated) VALUES (?, '{}', ?)
+    ON CONFLICT(k) DO UPDATE SET updated = excluded.updated WHERE docs.updated < ?`).bind(LOCK_KEY, now, now - LOCK).run();
+  return r.meta.changes > 0;
+}
 
 async function sellerName(env) {
   if (env.EBAY_SELLER) return String(env.EBAY_SELLER).trim();
@@ -47,8 +58,8 @@ const FEATURED_KEY = "shop/featured";
 const MAX_FEATURED = 12;
 const featuredIds = async (env) => ((await getDoc(env, FEATURED_KEY)) || {}).ids || [];
 
-const reply = (body, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "public, max-age=120" } });
+const reply = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json",
+  "cache-control": body.refreshing ? "no-store" : "public, max-age=120" } });
 
 // POST /api/shop { featured: ["<eBay item number>", ...] }  (owner only) -> { featured }
 export async function onRequestPost({ request, env }) {
@@ -60,22 +71,29 @@ export async function onRequestPost({ request, env }) {
 }
 
 export async function onRequestGet(ctx) {
-  const res = await listings(ctx);
-  if (res.status !== 200) return res;
-  const doc = await res.json();
+  if (ebayProblem(ctx.env)) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
+  const [doc, featured] = await Promise.all([listings(ctx), featuredIds(ctx.env)]);
+  if (doc.error) return json({ error: doc.error, items: [] }, doc.status);
   const live = new Set((doc.items || []).map((it) => legacyId(it.id)));
-  doc.featured = (await featuredIds(ctx.env)).filter((id) => live.has(id));
-  return new Response(JSON.stringify(doc), { status: 200, headers: res.headers });
+  return reply({ ...doc, featured: featured.filter((id) => live.has(id)) });
 }
 
-async function listings({ env }) {
-  const problem = ebayProblem(env);
-  if (problem) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
+async function listings({ env, waitUntil }) {
   const cached = await getDoc(env, CACHE_KEY);
-  if (cached && Date.now() - cached.at < FRESH) return reply(cached);
+  const age = cached ? Date.now() - cached.at : Infinity;
+  if (age < FRESH) return cached;
+  if (age < USABLE) {
+    if (await claimRefresh(env).catch(() => false)) waitUntil(refresh(env, cached));
+    return { ...cached, refreshing: true };
+  }
+  return refresh(env, cached);
+}
+
+// Reads eBay and saves the list. Returns the list, or { error, status } when there is nothing to show.
+async function refresh(env, cached) {
   try {
     const seller = await sellerName(env);
-    if (!seller) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
+    if (!seller) return { error: "The shop isn't set up yet.", status: 503 };
     let { items, total, ignored } = await sellerListings(env, seller);
     // eBay's search wouldn't narrow to this seller: read the live listings from the connected account instead.
     if (ignored) {
@@ -89,10 +107,10 @@ async function listings({ env }) {
     const doc = { at: Date.now(), seller, total, sold,
       items: items.map((it) => ({ ...publicItem(it), sport: sports[legacyId(it.id)] || sportFromTitle(it.title) || "other" })) };
     await putDoc(env, CACHE_KEY, doc);
-    return reply(doc);
+    return doc;
   } catch (e) {
     // eBay hiccup: show the last good list rather than an empty shop.
-    if (cached) return reply({ ...cached, stale: true });
-    return json({ error: "Couldn't reach eBay just now.", items: [] }, 502);
+    if (cached) return { ...cached, stale: true };
+    return { error: "Couldn't reach eBay just now.", status: 502 };
   }
 }

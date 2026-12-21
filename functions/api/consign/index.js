@@ -1,5 +1,5 @@
 // Owner-only consignment tracker.
-// GET  /api/consign[?sync=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
+// GET  /api/consign[?sync=1 | ?saved=1]  -> friends with totals, their cards, payouts, eBay listings not linked to anyone yet
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json, getDoc, putDoc } from "../../_lib/auth.js";
 import { lotSplit, cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS, importYear, importStatus, TRACKER_FROM, TIERS_FROM } from "../../_lib/consign.js";
@@ -51,7 +51,9 @@ async function state(env) {
 
 export async function onRequestGet({ request, env }) {
   const bad = await guard(request, env); if (bad) return bad;
-  const want = new URL(request.url).searchParams.get("sync");
+  const q = new URL(request.url).searchParams, want = q.get("sync");
+  // ?saved=1: what's already recorded, without waiting on eBay. The page shows this first, then asks again.
+  if (q.get("saved")) return json({ ...(await state(env)), synced: null });
   const s = await ebayStatus(env);
   let synced = null;
   if (!s.setup && s.connected) synced = want ? await sync(env) : await syncIfStale(env, 3);

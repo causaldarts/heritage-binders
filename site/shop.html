@@ -15,8 +15,9 @@
 <meta property="og:image" content="https://gavelandglove.com/brand/og-image.png">
 <meta property="og:url" content="https://gavelandglove.com/shop">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 :root{
   --paper:#f3ebda;--stock:#ecdfc1;--surface:#fffdf7;--line:#d3c39f;--line-2:#b9a77f;
@@ -260,7 +261,16 @@ fetch("/api/shop",OWNER?{cache:"no-store"}:{}).then(r=>r.json()).then(d=>{
   grid.setAttribute("aria-busy","false");
   if(d.error&&!(d.items||[]).length)return trouble();
   all=d.items||[]; featured=d.featured||[]; chips(); draw(); soldList(d.sold||[]); drawFeat();
+  if(d.refreshing)freshen(d.at,2);
 }).catch(()=>{grid.setAttribute("aria-busy","false");trouble()});
+
+// The saved list shows at once while the server reads eBay again; swap the new one in when it's ready.
+function freshen(at,tries){
+  setTimeout(()=>fetch("/api/shop",{cache:"no-store"}).then(r=>r.json()).then(d=>{
+    if(!d.items||d.at===at){if(tries>1)freshen(at,tries-1);return}
+    all=d.items; if(!picks)featured=d.featured||[]; chips(); draw(); soldList(d.sold||[]); drawFeat();
+  }).catch(()=>{}),12000);
+}
 
 function chips(){
   const n={}; for(const it of all){const s=sportOf(it);n[s]=(n[s]||0)+1}
