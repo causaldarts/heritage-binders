@@ -140,6 +140,7 @@ dialog::backdrop{background:rgba(22,43,71,.45)}
 </header>
 <main id="main"></main>
 <datalist id="teams"></datalist>
+<script src="/login.js"></script>
 <dialog id="cdlg"><div class="dlg" id="cbody"></div></dialog>
 <script>
 // Owner sign-in (shared with the binders) or a friend's sign-in code (from /signin or this page).
@@ -171,33 +172,38 @@ function header(name){
 $("out").onclick=()=>{setToken(null);header();showSignin()};
 $("guests").onclick=()=>openGuests();
 
-// Owner: guest codes for friends who don't consign. A guest code opens Auction Watch only, at /signin or here.
+// Owner: guest codes for friends who don't consign. A guest code opens Auction Watch and Grade or skip, at /signin or here.
 const fmtCode=c=>String(c||"").replace(/^(.{4})(.{4})$/,"$1-$2");
 async function openGuests(list){
   $("cdlg").open||$("cdlg").showModal();
   if(!list){$("cbody").innerHTML=`<h3>Guest codes</h3><p class="note">Loading…</p>`;try{list=(await api("/api/guests")).guests}catch(e){$("cbody").innerHTML=`<h3>Guest codes</h3><p class="err">${esc(e.message)}</p>`;return}}
-  const rows=list.map(g=>`<tr><td>${esc(g.name)}</td><td><b style="font:700 15px var(--cond);letter-spacing:.12em">${esc(fmtCode(g.login))}</b></td><td class="n"><button type="button" class="sm" data-gcopy="${esc(g.id)}">Copy sign-in</button> <button type="button" class="ghost sm" data-greset="${esc(g.id)}">New code</button> <button type="button" class="ghost sm" data-gdel="${esc(g.id)}">Remove</button></td></tr>`).join("");
+  const shared=list.find(g=>g.shared),rows=list.filter(g=>!g.shared).map(g=>`<tr><td>${esc(g.name)}</td><td><b style="font:700 15px var(--cond);letter-spacing:.12em">${esc(fmtCode(g.login))}</b></td><td class="n"><button type="button" class="sm" data-gcopy="${esc(g.id)}">Copy sign-in</button> <button type="button" class="ghost sm" data-greset="${esc(g.id)}">New code</button> <button type="button" class="ghost sm" data-gdel="${esc(g.id)}">Remove</button></td></tr>`).join("");
   $("cbody").innerHTML=`<h3>Guest codes</h3>
-  <p class="note">For friends who don't consign. A guest code opens Auction Watch and nothing else. New code or Remove signs them out everywhere.</p>
-  ${rows?`<table class="ctable"><thead><tr><th>Name</th><th>Code</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty" style="margin:10px 0">No guests yet.</div>`}
+  <p class="note">For friends who don't consign. A guest code opens Auction Watch and Grade or skip, never a consignment page.</p>
+  ${shared?`<div style="border:1px solid var(--line-2);background:#fffdf6;padding:12px 14px;margin:10px 0"><b>Friends without consignment</b>
+    <p style="margin:6px 0;font:700 24px var(--cond);letter-spacing:.12em">${esc(fmtCode(shared.login))}</p>
+    <p class="note" style="margin:0 0 8px">One code for as many people as you like. Everyone on it shares the same 20 price lookups a day. A new code signs all of them out.</p>
+    <button type="button" class="sm" data-gcopy="${esc(shared.id)}">Copy sign-in</button> <button type="button" class="ghost sm" data-greset="${esc(shared.id)}" data-shared>New code</button></div>`:""}
+  <p class="note" style="margin-top:16px"><b>Codes for one person</b>, each with their own 20 lookups a day. New code or Remove signs them out everywhere.</p>
+  ${rows?`<table class="ctable"><thead><tr><th>Name</th><th>Code</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty" style="margin:10px 0">None yet.</div>`}
   <form id="gadd" style="display:flex;gap:8px;margin-top:12px"><input name="name" placeholder="Friend's name" required style="flex:1"><button>Add guest</button></form>
   <p class="note" id="gmsg"></p>
   <div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;
   const post=async b=>{try{openGuests((await api("/api/guests",{method:"POST",body:JSON.stringify(b)})).guests)}catch(e){$("gmsg").textContent=e.message}};
   $("gadd").onsubmit=e=>{e.preventDefault();post({action:"add",name:new FormData(e.target).get("name")})};
-  document.querySelectorAll("[data-greset]").forEach(b=>b.onclick=()=>confirm("Make a new code for this guest? Their current code stops working.")&&post({action:"reset",id:b.dataset.greset}));
+  document.querySelectorAll("[data-greset]").forEach(b=>b.onclick=()=>confirm("shared" in b.dataset?"Make a new shared code? Everyone using the current one is signed out.":"Make a new code for this guest? Their current code stops working.")&&post({action:"reset",id:b.dataset.greset}));
   document.querySelectorAll("[data-gdel]").forEach(b=>b.onclick=()=>confirm("Remove this guest? Their code stops working right away.")&&post({action:"remove",id:b.dataset.gdel}));
   document.querySelectorAll("[data-gcopy]").forEach(b=>b.onclick=async()=>{
     const g=list.find(x=>x.id===b.dataset.gcopy);
-    const msg=`Here's your Gavel & Glove Auction Watch sign-in: ${location.origin}/signin  Code: ${fmtCode(g.login)}  Please keep the code to yourself.`;
-    try{await navigator.clipboard.writeText(msg);$("gmsg").textContent="Copied. Paste it in a text to "+g.name+"."}catch(e){$("gmsg").textContent=msg}
+    const msg=`Here's your Gavel & Glove sign-in: ${location.origin}/signin  Code: ${fmtCode(g.login)}  Please keep the code to yourself.`;
+    try{await navigator.clipboard.writeText(msg);$("gmsg").textContent="Copied. Paste it in a text"+(g.shared?".":" to "+g.name+".")}catch(e){$("gmsg").textContent=msg}
   });
 }
 
 function showSignin(msg){
   header();
   $("main").innerHTML=`<form class="signin" id="si"><img src="/brand/mark.svg" width="56" height="56" alt=""><h2>Sign in</h2><p class="note">Enter the sign-in code Nolan gave you.</p>${msg?`<p class="err">${esc(msg)}</p>`:""}<input type="password" id="pw" placeholder="Sign-in code" autocomplete="current-password" autocapitalize="characters" required><button>Sign in</button></form>`;
-  $("si").onsubmit=async e=>{e.preventDefault();try{const j=await api("/api/login",{method:"POST",body:JSON.stringify({password:$("pw").value,friends:true})});setToken(j.token,j.role==="owner"?OWNER_KEY:FRIEND_KEY);try{if(j.name)localStorage.setItem("gg-friend-name",j.name)}catch(e){}start()}catch(err){showSignin(err.message)}};
+  $("si").onsubmit=async e=>{e.preventDefault();try{const r=await ggLogin({password:$("pw").value,friends:true}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't sign in. Try again.");setToken(j.token,j.role==="owner"?OWNER_KEY:FRIEND_KEY);try{if(j.name)localStorage.setItem("gg-friend-name",j.name)}catch(e){}start()}catch(err){showSignin(err.message)}};
   $("pw").focus();
 }
 

@@ -1,11 +1,18 @@
-// Owner-only: Auction Watch guest codes, for friends who don't consign. A guest code opens /auctions only.
-// GET  /api/guests                      -> { guests: [{ id, name, login, created }] }
+// Owner-only: guest codes, for friends who don't consign. A guest code opens /auctions and /grade only.
+// The one with shared: true is a single code to hand to anyone; it is made the first time this is opened.
+// GET  /api/guests                      -> { guests: [{ id, name, login, created, shared }] }
 // POST /api/guests {action: "add", name} | {action: "reset", id} | {action: "remove", id}
-import { isOwner, json, guestDb } from "../_lib/auth.js";
+import { isOwner, json, guestDb, SHARED_GUEST } from "../_lib/auth.js";
 import { newId, newLogin } from "../_lib/consign.js";
 
 async function list(DB) {
-  return { guests: (await DB.prepare("SELECT id, name, login, created FROM aw_guests ORDER BY name COLLATE NOCASE").all()).results };
+  const read = async () => (await DB.prepare("SELECT id, name, login, created FROM aw_guests ORDER BY id = ? DESC, name COLLATE NOCASE").bind(SHARED_GUEST).all()).results;
+  let rows = await read();
+  if (!rows.some((g) => g.id === SHARED_GUEST)) {
+    await DB.prepare("INSERT INTO aw_guests (id, name, login, created) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING").bind(SHARED_GUEST, "Friends without consignment", newLogin(), Date.now()).run();
+    rows = await read();
+  }
+  return { guests: rows.map((g) => ({ ...g, shared: g.id === SHARED_GUEST })) };
 }
 export async function onRequestGet({ request, env }) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);

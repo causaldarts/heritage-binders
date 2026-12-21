@@ -772,6 +772,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="site-config.js"></script>
+<script src="/login.js"></script>
 <script>
 /* ===== binders: one per Topps Heritage set. Each set that is set up lives in its own file under sets/ ===== */
 const YEARS=Array.from({length:26},(_,i)=>2026-i);
@@ -1836,8 +1837,8 @@ $("ownerForm").addEventListener("submit",async e=>{
   e.preventDefault();
   $("ownerMsg").textContent="Signing in…";
   try{
-    const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password:$("ownerPass").value})});
-    if(r.status===401){$("ownerMsg").textContent="That password did not work. Check it and try again.";return}
+    const r=await ggLogin({password:$("ownerPass").value});
+    if(r.status===401||r.status===429){const j=await r.json().catch(()=>({}));$("ownerMsg").textContent=r.status===429||j.needCode?j.error:"That password did not work. Check it and try again.";return}
     if(!r.ok)throw new Error("login");
     $("ownerPass").value=""; setOwner((await r.json()).token);
   }catch(err){$("ownerMsg").textContent="Sign-in is not reachable right now. Try again in a moment."}

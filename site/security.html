@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Security</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#f3ebda;--surface:#fbf6ea;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--body);line-height:1.45}
+header{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:3px solid var(--navy);background:var(--surface)}
+header img{width:44px;height:44px;display:block}
+h1{margin:0;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+main{max-width:720px;margin:0 auto;padding:20px 16px 48px}
+section{border:1px solid var(--line-2);background:var(--surface);padding:18px;margin:0 0 16px}
+h2{margin:0 0 6px;font:700 1.25rem var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}
+.big{font:700 2.2rem/1 var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
+.bar{height:10px;background:#e6d6b4;margin:10px 0}.bar i{display:block;height:100%;background:var(--green)}.bar i.hot{background:var(--red)}
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+td{padding:8px 6px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border:0}td.n{text-align:right;white-space:nowrap;padding-right:0}
+label{display:block;font-weight:600;margin-top:10px}
+input{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);padding:10px;margin-top:4px;min-height:44px}
+button,.btn{font:600 1.05rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:10px 16px;min-height:44px;cursor:pointer;margin-top:10px;text-decoration:none;display:inline-flex;align-items:center}
+button.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button:disabled{opacity:.5;cursor:default}
+.key{font:600 1.15rem ui-monospace,Menlo,monospace;letter-spacing:.06em;overflow-wrap:anywhere;background:#fffdf6;border:1px solid var(--line);padding:10px}
+.err,.ok{padding:9px 11px;margin:0 0 14px;border:1px solid #d79b8f;background:#f6d9d2;color:#7a2219}.ok{border-color:#9dbba9;background:#e2eee5;color:#234a37}
+dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);padding:20px;max-width:380px;width:calc(100% - 32px)}dialog::backdrop{background:rgba(22,43,71,.45)}
+.row{display:flex;gap:8px;flex-wrap:wrap}a{color:var(--navy)}a.btn{color:#fff8ec}
+</style>
+</head>
+<body>
+<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Security</h1></header>
+<main id="main"><p class="note">Loading…</p></main>
+<dialog id="dlg"><form id="pf"><h2 id="dT"></h2><p class="note" id="dP"></p><label for="pw">Owner password</label><input id="pw" type="password" autocomplete="current-password" required><p class="err" id="dE" style="margin:10px 0 0" hidden></p><div class="row"><button id="dGo">Continue</button><button type="button" class="ghost" id="dNo">Cancel</button></div></form></dialog>
+<script src="/login.js"></script>
+<script>
+// Owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in (functions/api/security.js).
+const KEY="heritage-owner-token",$=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let token=null;try{token=localStorage.getItem(KEY)}catch(e){}
+let D=null,setup=null;
+const when=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+function signin(){$("main").innerHTML=`<section><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/security">Sign in</a></section>`}
+
+async function load(){
+  if(!token)return signin();
+  try{
+    const r=await fetch("/api/security",{cache:"no-store",headers:{Authorization:"Bearer "+token}}),j=await r.json().catch(()=>({}));
+    if(r.status===401)return signin();
+    if(!r.ok)throw new Error(j.error||"Couldn't load this page. Try again.");
+    D=j;render();
+  }catch(e){$("main").innerHTML=`<p class="err">${esc(e.message)}</p>`}
+}
+// Asks for the password, then runs the action. Every change here needs it, even when signed in.
+function confirmThen(title,text,action,msg){
+  $("dT").textContent=title;$("dP").textContent=text;$("pw").value="";$("dE").hidden=true;$("dlg").showModal();$("pw").focus();
+  $("dNo").onclick=()=>$("dlg").close();
+  $("pf").onsubmit=async e=>{
+    e.preventDefault();$("dGo").disabled=true;
+    const err=await run({action,password:$("pw").value},msg);
+    $("dGo").disabled=false;
+    if(err){$("dE").textContent=err;$("dE").hidden=false}else $("dlg").close();
+  };
+}
+async function run(body,msg){
+  try{
+    const r=await ggConfirm("/api/security",body,{Authorization:"Bearer "+token}),j=await r.json().catch(()=>({}));
+    if(r.status===401){signin();return ""}
+    if(!r.ok)return j.error||"That didn't work. Try again.";
+    if(j.token){token=j.token;try{localStorage.setItem(KEY,token)}catch(e){}}
+    setup=j.secret?{secret:j.secret,uri:j.uri,password:body.password}:null;
+    D=j;render(msg);return "";
+  }catch(e){return "Couldn't reach the site. Try again."}
+}
+function render(msg){
+  const l=D.lookups,pct=l.limit?Math.min(100,100*l.today/l.limit):100;
+  $("main").innerHTML=`${msg?`<p class="ok" role="status">${esc(msg)}</p>`:""}
+  <section><h2>Paid lookups today</h2>
+    <p><span class="big">${l.today}</span> of ${l.limit} requests</p><div class="bar"><i class="${pct>=80?"hot":""}" style="width:${pct}%"></i></div>
+    <p class="note">Everyone's lookups come out of this limit, yours included, so a stolen sign-in can't run through the month. Resets at midnight Central. A quick lookup is 1 request and Go deeper is 2 or 3. This month: ${l.month}.</p>
+    ${l.people.length?`<table>${l.people.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.n} lookup${p.n===1?"":"s"}</td></tr>`).join("")}</table>`:""}
+    <button class="ghost" id="more">Allow ${D.more} more today</button></section>
+  <section><h2>Two-step sign-in: ${D.twoStep?"on":"off"}</h2>
+    ${D.twoStep?`<p>Signing in as owner takes your password and a 6-digit code from your phone.</p><button class="ghost" id="off">Turn off</button>`
+    :setup?`<p>1. On your phone, tap the button to add Gavel &amp; Glove to your passwords or authenticator app. On a computer, type this key into the app instead.</p><p class="key">${esc(setup.secret.replace(/(.{4})(?=.)/g,"$1 "))}</p><a class="btn" href="${esc(setup.uri)}">Add to my app</a>
+      <form id="cf"><label for="nc">2. Type the 6-digit code it shows</label><input id="nc" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required><p class="err" id="cE" style="margin:10px 0 0" hidden></p><button>Turn on</button></form>`
+    :`<p>With this on, someone who gets your password still can't sign in without your phone. Friends' codes don't change.</p><button id="on">Set up</button>`}</section>
+  <section><h2>Recent sign-ins</h2>
+    <p class="note">${D.fails?`${D.fails} failed ${D.fails===1?"try":"tries"} in the last day.`:"No failed tries in the last day."} Locations are approximate.</p>
+    ${D.signIns.length?`<table>${D.signIns.map(s=>`<tr><td><b>${s.role==="owner"?"You (owner)":esc(s.name||"Friend")}</b><br><span class="note">${esc([s.device,s.place].filter(Boolean).join(" · "))}</span></td><td class="n">${esc(when(s.at))}</td></tr>`).join("")}</table>`:`<p>None recorded yet. New sign-ins show up here.</p>`}</section>
+  <section><h2>Sign out everywhere</h2><p>Lost a phone, or see a sign-in that isn't yours? This ends every owner sign-in except this one. Friends stay signed in.</p><button class="ghost" id="all">Sign out everywhere else</button>
+    <p class="note">If you think someone has your password, change ADMIN_PASSWORD in Cloudflare too. That signs everyone out, friends included.</p></section>`;
+  $("more").onclick=()=>confirmThen(`Allow ${D.more} more`,"Adds to today's limit only.","more","Limit raised for today.");
+  $("all").onclick=()=>confirmThen("Sign out everywhere else","Your other devices will need the password again.","signout","Every other owner sign-in has ended.");
+  if($("off"))$("off").onclick=()=>confirmThen("Turn off two-step sign-in","Your password alone will sign you in.","otp-off","Two-step sign-in is off.");
+  if($("on"))$("on").onclick=()=>confirmThen("Set up two-step sign-in","You'll add a key to an app on your phone.","otp-start","");
+  if($("cf"))$("cf").onsubmit=async e=>{
+    e.preventDefault();
+    const err=await run({action:"otp-on",password:setup.password,newCode:$("nc").value},"Two-step sign-in is on.");
+    if(err){$("cE").textContent=err;$("cE").hidden=false}
+  };
+}
+load();
+</script>
+</body>
+</html>

@@ -7,10 +7,9 @@
 //   EBAY_CLIENT_ID, EBAY_CLIENT_SECRET  (already set for Auction Watch)
 //   EBAY_RUNAME                         (the "RuName" from developer.ebay.com > User Tokens; not a secret)
 // The refresh token eBay hands back is kept in the private D1 database, never in this repo.
-import { getDoc, putDoc } from "./auth.js";
+import { getDoc, putDoc, same, sign } from "./auth.js";
 import { browse, SPORTS_CARD_SINGLES } from "./ebay.js";
 
-const enc = new TextEncoder();
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
 export const newLink = () => newId(18);             // 144 random bits: the friend's private link
@@ -181,18 +180,14 @@ export function ebaySetupProblem(env) {
   const m = ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "EBAY_RUNAME"].filter((k) => !env[k]);
   return m.length ? "eBay sync needs these Cloudflare settings: " + m.join(", ") : "";
 }
-async function hmac(key, msg) {
-  const k = await crypto.subtle.importKey("raw", enc.encode(key), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return b64url(await crypto.subtle.sign("HMAC", k, enc.encode(msg)));
-}
 // "state" sent to eBay and checked on the way back, so only a sign-in Nolan started is accepted.
 export async function makeState(env) {
   const exp = String(Date.now() + 15 * 60e3);
-  return exp + "." + (await hmac("consign-state:" + env.ADMIN_PASSWORD, exp));
+  return exp + "." + (await sign(env, "consign-state|" + exp));
 }
 export async function stateOk(env, s) {
   const m = /^(\d+)\.([\w-]+)$/.exec(s || "");
-  return !!m && +m[1] > Date.now() && m[2] === (await hmac("consign-state:" + env.ADMIN_PASSWORD, m[1]));
+  return !!m && +m[1] > Date.now() && same(m[2], await sign(env, "consign-state|" + m[1]));
 }
 export function authUrl(env, state) {
   return "https://auth.ebay.com/oauth2/authorize?client_id=" + encodeURIComponent(env.EBAY_CLIENT_ID) +
@@ -674,15 +669,21 @@ export function agreementTerms(friendName, rate) {
 async function agreementOf(DB, friendId) {
   return DB.prepare("SELECT version, name, accepted_at, terms FROM cs_agreements WHERE friend_id = ? ORDER BY accepted_at DESC LIMIT 1").bind(friendId).first();
 }
-export async function acceptAgreement(env, { link, id }, typedName, via) {
+// The typed name has to share a word with the friend's name ("Nick" and "Nicholas Williamson" both pass for Nick Williamson).
+export function nameFits(typed, name) {
+  const ws = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  const a = ws(typed), b = ws(name);
+  return !b.length || a.some((x) => b.some((y) => x === y || (x.length > 2 && y.length > 2 && x.slice(0, 3) === y.slice(0, 3))));
+}
+export async function acceptAgreement(env, id, typedName) {
   const DB = await cdb(env);
-  const f = link ? await DB.prepare("SELECT * FROM cs_friends WHERE link = ?").bind(link).first()
-    : await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(id).first();
+  const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(id).first();
   if (!f) return null;
   const name = String(typedName || "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (name.length < 2) throw new Error("Type your full name to accept");
+  if (!nameFits(name, f.name)) throw new Error("Type your own full name. This page is for " + f.name + ".");
   await DB.prepare("INSERT INTO cs_agreements (id, friend_id, version, terms, name, accepted_at, via) VALUES (?, ?, ?, ?, ?, ?, ?)")
-    .bind(newId(), f.id, AGREEMENT_VERSION, agreementTerms(f.name, f.rate).join("\n"), name, Date.now(), via).run();
+    .bind(newId(), f.id, AGREEMENT_VERSION, agreementTerms(f.name, f.rate).join("\n"), name, Date.now(), "signin").run();
   return true;
 }
 

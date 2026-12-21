@@ -21,6 +21,7 @@ import { json, getDoc, putDoc, whoIs } from "../_lib/auth.js";
 import { SPORTS_CARD_SINGLES, ebayGet, ebayProblem } from "../_lib/ebay.js";
 import { gradeOf } from "../_lib/comps.js";
 import { norm, words } from "../_lib/typos.js";
+import { useEbay, ONE } from "../_lib/ebayuse.js";
 import { cs, csCard, gradeNum, listOf, metered, usage } from "../_lib/compsniper.js";
 
 const SCP = "https://www.sportscardspro.com/api";
@@ -237,6 +238,7 @@ export async function onRequestGet({ request, env }) {
     if (number) {
       const problem = ebayProblem(env);
       if (problem) return json({ error: problem }, 503);
+      await useEbay(env, who, ONE);
       listing = await listingFor(env, number);
       q = listing.search;
     } else if (/^https?:\/\//i.test(raw)) {
@@ -254,6 +256,7 @@ export async function onRequestGet({ request, env }) {
     } else {
       const problem = ebayProblem(env);
       if (problem) return json({ error: problem }, 503);
+      await useEbay(env, who, ONE);
       out = { source: "ebay", card: null, alternatives: [], ...(await fromEbayAsks(env, q)),
         note: "No price source is set up on the site yet (CompSniper or SportsCardsPro), so these are the middle asking prices on live eBay listings, which run above sales." };
     }

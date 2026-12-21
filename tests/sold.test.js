@@ -1,14 +1,9 @@
 // node --test tests/*.test.js  (CompSniper and eBay are faked)
 import test from "node:test";
 import assert from "node:assert/strict";
+import { d1 } from "./_d1.js";
 import { soldFor } from "../functions/_lib/sold.js";
 
-function fakeDb() {
-  const docs = new Map();
-  return { prepare(sql) { let a = []; const st = { bind: (...x) => { a = x; return st; },
-    run: async () => { if (/^INSERT INTO docs/.test(sql)) docs.set(a[0], a[1]); return {}; },
-    first: async () => (/FROM docs/.test(sql) && docs.has(a[0]) ? { v: docs.get(a[0]) } : null), all: async () => ({ results: [] }) }; return st; } };
-}
 const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
 function net(calls, { guide, graded = false }) {
   return async (url) => {
@@ -30,7 +25,7 @@ function net(calls, { guide, graded = false }) {
     return new Response("{}", { status: 404 });
   };
 }
-const env = () => ({ DB: fakeDb(), COMPSNIPER_API_KEY: "k", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" });
+const env = () => ({ DB: d1(), COMPSNIPER_API_KEY: "k", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" });
 
 test("sold, deep: eBay's card match -> PSA sales by grade, raw from ungraded sales, kept a day", async () => {
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
