@@ -179,12 +179,12 @@ async function openGuests(list){
   if(!list){$("cbody").innerHTML=`<h3>Guest codes</h3><p class="note">Loading…</p>`;try{list=(await api("/api/guests")).guests}catch(e){$("cbody").innerHTML=`<h3>Guest codes</h3><p class="err">${esc(e.message)}</p>`;return}}
   const shared=list.find(g=>g.shared),rows=list.filter(g=>!g.shared).map(g=>`<tr><td>${esc(g.name)}</td><td><b style="font:700 15px var(--cond);letter-spacing:.12em">${esc(fmtCode(g.login))}</b></td><td class="n"><button type="button" class="sm" data-gcopy="${esc(g.id)}">Copy sign-in</button> <button type="button" class="ghost sm" data-greset="${esc(g.id)}">New code</button> <button type="button" class="ghost sm" data-gdel="${esc(g.id)}">Remove</button></td></tr>`).join("");
   $("cbody").innerHTML=`<h3>Guest codes</h3>
-  <p class="note">For friends who don't consign. A guest code opens Auction Watch and Grade or skip, never a consignment page.</p>
+  <p class="note">For friends who don't consign. A guest code opens Auction Watch and Grade or skip, never a consignment page. Everyone with a guest code shares 100 price lookups a day.</p>
   ${shared?`<div style="border:1px solid var(--line-2);background:#fffdf6;padding:12px 14px;margin:10px 0"><b>Friends without consignment</b>
     <p style="margin:6px 0;font:700 24px var(--cond);letter-spacing:.12em">${esc(fmtCode(shared.login))}</p>
-    <p class="note" style="margin:0 0 8px">One code for as many people as you like. Everyone on it shares the same 20 price lookups a day. A new code signs all of them out.</p>
+    <p class="note" style="margin:0 0 8px">One code for as many people as you like. A new code signs all of them out.</p>
     <button type="button" class="sm" data-gcopy="${esc(shared.id)}">Copy sign-in</button> <button type="button" class="ghost sm" data-greset="${esc(shared.id)}" data-shared>New code</button></div>`:""}
-  <p class="note" style="margin-top:16px"><b>Codes for one person</b>, each with their own 20 lookups a day. New code or Remove signs them out everywhere.</p>
+  <p class="note" style="margin-top:16px"><b>Codes for one person</b>, if you want to turn someone off on their own. New code or Remove signs them out everywhere.</p>
   ${rows?`<table class="ctable"><thead><tr><th>Name</th><th>Code</th><th></th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty" style="margin:10px 0">None yet.</div>`}
   <form id="gadd" style="display:flex;gap:8px;margin-top:12px"><input name="name" placeholder="Friend's name" required style="flex:1"><button>Add guest</button></form>
   <p class="note" id="gmsg"></p>

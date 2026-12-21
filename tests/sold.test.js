@@ -62,7 +62,7 @@ test("sold, deep with no eBay card match says so", async () => {
 });
 
 test("daily limit: lookups per person, owner unlimited, saved answers free", async () => {
-  const e = { ...env(), COMPSNIPER_DAILY_LIMIT: "2" }, calls = []; globalThis.fetch = net(calls, { guide: true });
+  const e = { ...env(), COMPSNIPER_FRIEND_DAILY: "2" }, calls = []; globalThis.fetch = net(calls, { guide: true });
   const nick = { role: "friend", id: "nick1", name: "Nick" };
   const a = await soldFor(e, "v1|123456789012|0", nick);                       // quick: 1 lookup
   assert.deepEqual(a.usage, { used: 1, limit: 2, left: 1 });
@@ -78,10 +78,12 @@ test("daily limit: lookups per person, owner unlimited, saved answers free", asy
   assert.equal(owner.usage.limit, null);
 });
 
-test("daily limit defaults to 20", async () => {
+test("daily limits default to 50 a friend, 100 for all guests", async () => {
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
   const a = await soldFor(e, "v1|123456789012|0", { role: "friend", id: "x" });
-  assert.equal(a.usage.limit, 20);
+  assert.equal(a.usage.limit, 50);
+  const g = await soldFor(e, "v1|223456789012|0", { role: "guest", id: "y" });
+  assert.equal(g.usage.limit, 100);
 });
 
 test("sold: a PSA 10 listing sees only PSA 10 sales, quick and deep", async () => {

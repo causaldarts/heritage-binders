@@ -28,8 +28,8 @@ Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `
   - KV namespace bound as `PHOTOS` (photos uploaded from the site)
 - **Variables and secrets:** `ADMIN_PASSWORD` (Secret; changing it signs every device out, friends included),
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
-  Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_DAILY_LIMIT` (lookups per friend or guest code, 20),
-  `COMPSNIPER_SITE_DAILY` (paid requests a day for the whole site, owner included, 200), `OWNER_2FA` = `off` (see below).
+  Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_FRIEND_DAILY` (lookups a day for each consignment friend, 50),
+  `COMPSNIPER_GUEST_DAILY` (lookups a day shared by everyone with a guest code, 100), `OWNER_2FA` = `off` (see below).
 
 ## Sign-in safety and spending limits (`/security`, owner only)
 - **Tries.** One address gets 10 in 15 minutes. After 100 failed tries on the whole site in an hour, the owner password only
@@ -39,8 +39,8 @@ Checklists are in `site/sets/<year>.js`; card photos are packed into sheets in `
 - **Sign out everywhere** ends every owner sign-in. Changing `ADMIN_PASSWORD` ends everyone's.
 - Sign-ins are signed with a random key made on first use (D1 doc `auth/key`) plus the password. Older ones, signed with
   the password alone, are accepted until they run out (`OLD_UNTIL` in `functions/_lib/auth.js`).
-- **Paid lookups.** Each CompSniper request is taken from the day's site limit before it is sent. *Allow 100 more today* asks
-  for the password again. eBay searches are free but capped by eBay, so Auction Watch has a daily limit too (`ebayuse.js`).
+- **Paid lookups.** The owner has no limit; friends get 50 a day each and all guest codes share 100, taken before the request
+  is sent. eBay searches are free but capped by eBay, so friends and guests have a daily limit there too (`ebayuse.js`).
 - `site/_headers` sets a content policy: a new outside script, font or API host has to be added there.
 
 ## Duplicates, parallels and TCDB (`/heritage`, Extras tab)
@@ -122,7 +122,7 @@ hundreds of Sleepers runs. Tests: `node --test tests/*.test.js` (eBay is faked, 
 **Guest codes** (owner: *Guest codes* button on `/auctions`). For friends who don't consign: an 8-character code that
 signs in at `/signin` or `/auctions` and opens Auction Watch and Grade or skip, never a consignment page. Table `aw_guests`;
 *New code* or *Remove* signs that guest out everywhere. *Friends without consignment* (id `shared`) is one code for any
-number of people, who share one pool of 20 lookups a day.
+number of people. All guest codes share one pool of lookups a day.
 
 ## Consignments (`/consign`, friends at `/c/<link>`)
 

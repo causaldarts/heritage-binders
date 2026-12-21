@@ -1,18 +1,18 @@
 // eBay gives the site 5,000 Browse calls a day, shared by Auction Watch, For Sale and the consignment sync.
-// Auction Watch and /grade stop at 4,000 so one busy (or stolen) sign-in can't take the other pages down:
-// 1,000 a day for a friend or guest (300-odd searches), 2,000 for the shared code, 3,000 for the owner. Counts are estimates per request.
-import { SHARED_GUEST } from "./auth.js";
+// Friends and guests together stop at 3,000 so a busy (or stolen) code can't take the rest of the site down:
+// 1,000 a day for each friend (300-odd searches) and 2,000 shared by all guest codes. The owner has no limit here.
+// Counts are estimates per request.
 import { giveBack, take } from "./guard.js";
 import { whoKey } from "./compsniper.js";
 
-export const EBAY_SITE_DAILY = 4000;
-const PERSON = { owner: 3000, friend: 1000, guest: 1000 }, SHARED = 2000;
+const ALL = 3000, FRIEND = 1000, GUESTS = 2000;
 export const SEARCH = 3, SLEEPERS = 9, COMPS = 2, ONE = 1;   // calls each kind of request makes, about
 
 export async function useEbay(env, who, calls) {
+  if (who.role === "owner") return;
   const key = whoKey(who);
-  let ok = await take(env, "ebay", key, who.id === SHARED_GUEST ? SHARED : PERSON[who.role], calls);
-  if (ok && !(await take(env, "ebay", "site", EBAY_SITE_DAILY, calls))) { await giveBack(env, "ebay", key, calls); ok = false; }
+  let ok = await take(env, "ebay", key, who.role === "guest" ? GUESTS : FRIEND, calls);
+  if (ok && !(await take(env, "ebay", "site", ALL, calls))) { await giveBack(env, "ebay", key, calls); ok = false; }
   if (ok) return;
   const err = new Error("That's all the eBay searches for today. They're back after midnight Central.");
   err.status = 429; throw err;

@@ -84,8 +84,8 @@ export async function makeFriendToken(env, f) {
 }
 // ---------- Auction Watch guests ----------
 // Friends who don't consign get a code that opens Auction Watch and Grade or skip (no consignment page).
-// One guest, SHARED_GUEST, is a single code for any number of people. Limits count per code, so everyone on it
-// draws on the same 20 lookups a day.
+// One guest, SHARED_GUEST, is a single code for any number of people. All guest codes
+// draw on one pool of lookups a day (compsniper.js).
 export const SHARED_GUEST = "shared";
 // Made, reset and removed by the owner on /auctions. Token: g.<guest id>.<expiry>.<signature>; the
 // signature covers the guest's current code, so a new code (or removing them) signs them out everywhere.

@@ -1,37 +1,30 @@
 // Owner-only: the /security page.
-// GET  /api/security -> paid lookups used today and this month, eBay calls, recent sign-ins, failed tries, two-step status
+// GET  /api/security -> paid lookups used today and this month, recent sign-ins, failed tries, two-step status
 // POST /api/security { action, password, code? }. Every action asks for the password again (and the 6-digit code when
-//   two-step sign-in is on), so a stolen sign-in can't raise the limit or lock the owner out:
+//   two-step sign-in is on), so a stolen sign-in can't lock the owner out:
 //   "check"     -> nothing changes; confirms the password
-//   "more"      -> 100 more paid requests today
 //   "signout"   -> ends every owner sign-in, returns a new one for this device
 //   "otp-start" -> { secret, uri } to add to an authenticator app; not on yet
 //   "otp-on"    -> { newCode } from the app turns it on
 //   "otp-off"   -> turns it off
 import { isOwner, json, checkOwner, startTry, failedTry, ownerSettings, saveOwnerSettings, twoStepOn, useCode, makeToken, deviceCookie, recentSignIns, DAY } from "../_lib/auth.js";
-import { today, triesIn, useSince, used, take } from "../_lib/guard.js";
-import { siteLimit, siteDaily, dailyLimit } from "../_lib/compsniper.js";
-import { EBAY_SITE_DAILY } from "../_lib/ebayuse.js";
+import { today, triesIn, useSince } from "../_lib/guard.js";
+import { friendDaily, guestDaily, GUESTS } from "../_lib/compsniper.js";
 import { newSecret } from "../_lib/totp.js";
 
-const MORE = 100;
-
 async function names(env) {
-  const out = { owner: "You" };
-  for (const [table, p] of [["cs_friends", "f:"], ["aw_guests", "g:"]]) {
-    try { for (const r of (await env.DB.prepare("SELECT id, name FROM " + table).all()).results) out[p + r.id] = r.name; } catch {}   // table not made yet
-  }
+  const out = { owner: "You", [GUESTS]: "All guest codes" };
+  try { for (const r of (await env.DB.prepare("SELECT id, name FROM cs_friends").all()).results) out["f:" + r.id] = r.name; } catch {}   // table not made yet
   return out;
 }
 async function status(env) {
   const day = today(), month = day.slice(0, 8) + "01";
-  const [settings, limit, cs, look, ebay, signIns, fails, who] = await Promise.all([ownerSettings(env), siteLimit(env), useSince(env, "cs", month),
-    useSince(env, "look", day), used(env, "ebay", "site"), recentSignIns(env), triesIn(env, "day", DAY), names(env)]);
+  const [settings, cs, look, signIns, fails, who] = await Promise.all([ownerSettings(env), useSince(env, "cs", month),
+    useSince(env, "look", day), recentSignIns(env), triesIn(env, "day", DAY), names(env)]);
   return {
-    lookups: { today: cs.find((r) => r.day === day)?.n || 0, limit, usual: siteDaily(env), month: cs.reduce((s, r) => s + r.n, 0), perFriend: dailyLimit(env),
-      people: look.map((r) => ({ name: who[r.who] || "Removed", n: r.n })) },
-    ebay: { today: ebay, limit: EBAY_SITE_DAILY },
-    signIns, fails, twoStep: twoStepOn(env, settings), more: MORE,
+    lookups: { today: cs.find((r) => r.day === day)?.n || 0, month: cs.reduce((s, r) => s + r.n, 0), friendLimit: friendDaily(env), guestLimit: guestDaily(env),
+      people: look.map((r) => ({ name: who[r.who] || "Removed", n: r.n, limit: r.who === "owner" ? null : r.who === GUESTS ? guestDaily(env) : friendDaily(env) })) },
+    signIns, fails, twoStep: twoStepOn(env, settings),
   };
 }
 
@@ -66,7 +59,6 @@ export async function onRequestPost({ request, env }) {
 
 const ACTIONS = {
   async check() {},
-  async more(env) { await take(env, "cs-extra", "site", 1e6, MORE); },
   async signout(env) {
     const s = await ownerSettings(env);
     await saveOwnerSettings(env, { ...s, epoch: (s.epoch || 0) + 1 });

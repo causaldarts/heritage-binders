@@ -33,7 +33,6 @@ section{border:1px solid var(--line-2);background:var(--surface);padding:18px;ma
 h2{margin:0 0 6px;font:700 1.25rem var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
 p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}
 .big{font:700 2.2rem/1 var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}
-.bar{height:10px;background:#e6d6b4;margin:10px 0}.bar i{display:block;height:100%;background:var(--green)}.bar i.hot{background:var(--red)}
 table{width:100%;border-collapse:collapse;font-size:.95rem}
 td{padding:8px 6px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}tr:last-child td{border:0}td.n{text-align:right;white-space:nowrap;padding-right:0}
 label{display:block;font-weight:600;margin-top:10px}
@@ -91,13 +90,12 @@ async function run(body,msg){
   }catch(e){return "Couldn't reach the site. Try again."}
 }
 function render(msg){
-  const l=D.lookups,pct=l.limit?Math.min(100,100*l.today/l.limit):100;
+  const l=D.lookups;
   $("main").innerHTML=`${msg?`<p class="ok" role="status">${esc(msg)}</p>`:""}
   <section><h2>Paid lookups today</h2>
-    <p><span class="big">${l.today}</span> of ${l.limit} requests</p><div class="bar"><i class="${pct>=80?"hot":""}" style="width:${pct}%"></i></div>
-    <p class="note">Everyone's lookups come out of this limit, yours included, so a stolen sign-in can't run through the month. Resets at midnight Central. A quick lookup is 1 request and Go deeper is 2 or 3. This month: ${l.month}.</p>
-    ${l.people.length?`<table>${l.people.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.n} lookup${p.n===1?"":"s"}</td></tr>`).join("")}</table>`:""}
-    <button class="ghost" id="more">Allow ${D.more} more today</button></section>
+    <p><span class="big">${l.today}</span> request${l.today===1?"":"s"}, ${l.month} this month</p>
+    <p class="note">You have no limit. Each friend gets ${l.friendLimit} lookups a day, and everyone with a guest code shares ${l.guestLimit}. A quick lookup is 1 request and Go deeper is 2 or 3. Days reset at midnight Central.</p>
+    ${l.people.length?`<table>${l.people.map(p=>`<tr><td>${esc(p.name)}</td><td class="n">${p.limit==null?`${p.n} lookup${p.n===1?"":"s"}`:`${p.n} of ${p.limit} lookups`}</td></tr>`).join("")}</table>`:""}</section>
   <section><h2>Two-step sign-in: ${D.twoStep?"on":"off"}</h2>
     ${D.twoStep?`<p>Signing in as owner takes your password and a 6-digit code from your phone.</p><button class="ghost" id="off">Turn off</button>`
     :setup?`<p>1. On your phone, tap the button to add Gavel &amp; Glove to your passwords or authenticator app. On a computer, type this key into the app instead.</p><p class="key">${esc(setup.secret.replace(/(.{4})(?=.)/g,"$1 "))}</p><a class="btn" href="${esc(setup.uri)}">Add to my app</a>
@@ -108,7 +106,6 @@ function render(msg){
     ${D.signIns.length?`<table>${D.signIns.map(s=>`<tr><td><b>${s.role==="owner"?"You (owner)":esc(s.name||"Friend")}</b><br><span class="note">${esc([s.device,s.place].filter(Boolean).join(" · "))}</span></td><td class="n">${esc(when(s.at))}</td></tr>`).join("")}</table>`:`<p>None recorded yet. New sign-ins show up here.</p>`}</section>
   <section><h2>Sign out everywhere</h2><p>Lost a phone, or see a sign-in that isn't yours? This ends every owner sign-in except this one. Friends stay signed in.</p><button class="ghost" id="all">Sign out everywhere else</button>
     <p class="note">If you think someone has your password, change ADMIN_PASSWORD in Cloudflare too. That signs everyone out, friends included.</p></section>`;
-  $("more").onclick=()=>confirmThen(`Allow ${D.more} more`,"Adds to today's limit only.","more","Limit raised for today.");
   $("all").onclick=()=>confirmThen("Sign out everywhere else","Your other devices will need the password again.","signout","Every other owner sign-in has ended.");
   if($("off"))$("off").onclick=()=>confirmThen("Turn off two-step sign-in","Your password alone will sign you in.","otp-off","Two-step sign-in is off.");
   if($("on"))$("on").onclick=()=>confirmThen("Set up two-step sign-in","You'll add a key to an app on your phone.","otp-start","");

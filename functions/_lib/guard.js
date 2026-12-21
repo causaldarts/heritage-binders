@@ -41,8 +41,8 @@ export async function tidyTries(env) {
 }
 
 // ---------- amounts used per day ----------
-// Days turn over at midnight Central. kind: "look" (sold-price lookups, per person), "cs" (paid CompSniper
-// requests, whole site), "cs-extra" (extra requests the owner allowed today), "ebay" (eBay calls).
+// Days turn over at midnight Central. kind: "look" (sold-price lookups, per friend or all guests), "cs" (paid
+// CompSniper requests, whole site, counted only), "ebay" (eBay calls by friends and guests).
 export const today = (at = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date(at));
 async function useTable(env) {
   return ensure(env, "CREATE TABLE IF NOT EXISTS api_use (day TEXT NOT NULL, kind TEXT NOT NULL, who TEXT NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (day, kind, who))");

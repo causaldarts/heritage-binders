@@ -105,38 +105,34 @@ test("two-step sign-in: set up, needed, each code once, off again", async () => 
 test("security actions need the password again; sign out everywhere ends old and new sign-ins", async () => {
   const e = env(), a = await run(login, e, { password: PW }), b = await run(login, e, { password: PW });
   const exp = String(Date.now() + 1e9), old = oldToken(exp, exp + ".");
-  assert.equal((await run(secPost, e, { action: "more", password: "x" }, { token: a.token })).status, 403);
-  assert.equal((await run(secPost, e, { action: "more", password: PW })).status, 401);
+  assert.equal((await run(secPost, e, { action: "signout", password: "x" }, { token: a.token })).status, 403);
+  assert.equal((await run(secPost, e, { action: "signout", password: PW })).status, 401);
   const out = await run(secPost, e, { action: "signout", password: PW }, { token: a.token });
   for (const t of [a.token, b.token, old]) assert.equal((await run(me, e, null, { token: t })).status, 401);
   assert.equal((await run(me, e, null, { token: out.token })).role, "owner");
   assert.equal((await run(secGet, e, null, { token: out.token })).signIns.length, 2);
 });
 
-test("paid requests stop at the site limit for the owner too, all at once or not; failures are handed back", async () => {
-  const e = env({ COMPSNIPER_SITE_DAILY: "5" }); let n = 0, status = 200;
-  globalThis.fetch = async () => { n++; return new Response("{}", { status }); };
-  const owner = { role: "owner" }, one = () => metered(e, owner, (x) => cs(x, "/scrape", {}));
-  status = 404; for (let i = 0; i < 6; i++) await one();
-  status = 500; for (let i = 0; i < 6; i++) await assert.rejects(one, /500/);
-  status = 200; n = 0;
-  const all = await Promise.allSettled(Array.from({ length: 30 }, one));
-  assert.equal(n, 5);
-  assert.match(all.find((r) => r.status === "rejected").reason.message, /Security page/);
-  const { token } = await run(login, e, { password: PW });
-  assert.equal((await run(secPost, e, { action: "more", password: PW }, { token })).lookups.limit, 105);
-  await one(); assert.equal(n, 6);
+test("the owner has no lookup limit; requests are counted, failures aren't", async () => {
+  const e = env({ COMPSNIPER_FRIEND_DAILY: "1", COMPSNIPER_GUEST_DAILY: "1" }); let status = 200;
+  globalThis.fetch = async () => new Response("{}", { status });
+  const one = () => metered(e, { role: "owner" }, (x) => cs(x, "/scrape", {}));
+  await Promise.all(Array.from({ length: 300 }, one));
+  status = 500; await assert.rejects(one, /500/);
+  const { token } = await run(login, e, { password: PW }), s = await run(secGet, e, null, { token });
+  assert.equal(s.lookups.today, 300);
+  assert.deepEqual(s.lookups.people, [{ name: "You", n: 300, limit: null }]);
 });
 
 test("a friend's daily lookups hold when sent all at once", async () => {
-  const e = env({ COMPSNIPER_DAILY_LIMIT: "3" }); let n = 0;
+  const e = env({ COMPSNIPER_FRIEND_DAILY: "3" }); let n = 0;
   globalThis.fetch = async () => { n++; return new Response("{}"); };
   await Promise.allSettled(Array.from({ length: 20 }, () => metered(e, { role: "friend", id: "nick01" }, (x) => cs(x, "/scrape", {}))));
   assert.equal(n, 3);
 });
 
 test("shared code: one code, two people, one pool; new code signs both out; no consignment page", async () => {
-  const e = env({ COMPSNIPER_DAILY_LIMIT: "2" }), { token } = await run(login, e, { password: PW });
+  const e = env({ COMPSNIPER_GUEST_DAILY: "2" }), { token } = await run(login, e, { password: PW });
   const g = (await run(guestsGet, e, null, { token })).guests[0];
   assert.equal(g.shared, true);
   const again = (await run(guestsGet, e, null, { token })).guests;
@@ -147,7 +143,10 @@ test("shared code: one code, two people, one pool; new code signs both out; no c
   const sold = (t, id) => run(auctions, e, null, { token: t, url: "https://x.com/api/auctions?sold=" + id });
   assert.equal((await sold(a.token, "123456789012")).usage.left, 1);
   assert.equal((await sold(b.token, "223456789012")).usage.left, 0);
-  assert.match((await sold(a.token, "323456789012")).error, /Everyone on this code shares 2/);
+  assert.match((await sold(a.token, "323456789012")).error, /Everyone with a guest code shares 2/);
+  await (await guestDb(e)).prepare("INSERT INTO aw_guests VALUES ('guest01', 'Sam', 'ABCDEFGH', 1)").run();   // a one-person guest code: same pool
+  const sam = await run(login, e, { password: "ABCDEFGH", friends: true }, { ip: "7.7.7.7" });
+  assert.equal((await sold(sam.token, "423456789012")).status, 429);
   assert.equal((await run(agree, e, { action: "agree", name: "Sam" }, { token: a.token })).status, 401);
   await run(guestsPost, e, { action: "reset", id: "shared" }, { token });
   for (const t of [a.token, b.token]) assert.equal((await run(me, e, null, { token: t })).status, 401);
