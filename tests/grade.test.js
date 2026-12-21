@@ -174,3 +174,37 @@ test("CompSniper: listing without eBay's card match falls back to PSA search", a
   assert.equal(r.body.card.id, "5217539");
   assert.ok(calls.some((u) => u.includes("/v1/psa/search")));
 });
+
+test("CompSniper: raw price from the card's own ungraded sales; medians of recent sales; 2 requests", async () => {
+  const env = csEnv(), calls = [];
+  const sale = (gradingCompany, grade, salePrice, extra = {}) => ({ gradingCompany, grade, salePrice, ...extra });
+  globalThis.fetch = async (url, opt) => {
+    url = String(url);
+    if (!url.includes("compsniper")) return fakeNet(calls)(url, opt);
+    calls.push(url);
+    const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
+    const u = new URL(url);
+    if (u.pathname === "/v1/psa/search") return ok({ items: [
+      { specId: "2946739", description: "2018 Topps Update Mini US1 Shohei Ohtani", subject: "Shohei Ohtani", cardNumber: "US1", setName: "Topps Update Mini", year: "2018" },
+      { specId: "2652943", description: "2018 Topps Update US1 Shohei Ohtani", subject: "Shohei Ohtani", cardNumber: "US1", setName: "Topps Update", year: "2018" } ] });
+    if (u.pathname === "/v1/psa/card") return ok({
+      card: { specId: "2652943", subject: "SHOHEI OHTANI", cardNumber: "#US1", setName: "TOPPS UPDATE", year: "2018", populationUrl: "https://www.psacard.com/pop/baseball-cards/2018/topps-update/161401" },
+      priceByGrade: [{ grade: "10", sales: 1554, averagePrice: 435.49, latestPrice: 399.95 }, { grade: "9", sales: 1150, averagePrice: 164.79, latestPrice: 137, outliersLikely: true },
+        { grade: "8", sales: 257, averagePrice: 103.2 }],
+      population: { total: 100, gemRate: 54.23, grades: [{ grade: "10", count: 54 }, { grade: "9", count: 34 }] },
+      items: [sale("UNGRADED", null, 75), sale("UNGRADED", null, 91), sale("UNGRADED", null, 100), sale("UNGRADED", null, 5000, { possibleMismatch: true }),
+        sale("PSA", "10", 340), sale("PSA", "10", 350), sale("PSA", "10", 360), sale("PSA", "9", 130), sale("PSA", "9", 137)] });
+    return new Response("{}", { status: 400 });
+  };
+  const r = await call(env, "q=" + encodeURIComponent("2018 Topps Update Shohei Ohtani US1"), await makeToken(env));
+  const b = r.body;
+  assert.equal(b.card.id, "2652943");                     // base card beats the Mini
+  assert.equal(b.card.name, "Shohei Ohtani #US1");
+  assert.equal(b.card.set, "2018 Topps Update");
+  assert.equal(b.prices.raw, 91);                         // the flagged mismatch is left out
+  assert.equal(b.prices.psa10, 350);                      // median of the recent PSA 10s
+  assert.equal(b.prices.psa9, 137);                       // few recent 9s and outliers flagged: latest sale
+  assert.equal(b.prices.psa8, 103.2);
+  assert.equal(b.counts.raw, 3);
+  assert.equal(calls.length, 2);                          // no extra raw search
+});

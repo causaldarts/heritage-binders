@@ -9,7 +9,7 @@
 // Where prices come from, first one that's set up wins:
 //  1. CompSniper (Cloudflare secret COMPSNIPER_API_KEY): the card's PSA spec, its sold prices at PSA 10, 9 and 8
 //     over the last 12 months, PSA's population with the gem rate, and sold eBay comps for the raw card.
-//     About 3 requests a lookup (free plan: 100 requests a month).
+//     2 requests a lookup, 3 when the card has few raw sales (free plan: 100 requests a month).
 //  2. SportsCardsPro (secret SPORTSCARDSPRO_TOKEN, paid subscription): sold-based raw, grade 8, 9 and PSA 10 prices.
 //  3. Neither: the middle asking price of live eBay listings (asks, not sales).
 // Keys are only ever sent from here, never to the browser.
@@ -146,15 +146,19 @@ async function cs(env, path, params) {
 }
 const gradeNum = (g) => { const m = String(g ?? "").match(/(\d+(?:\.5)?)(?!.*\d)/); return m ? +m[1] : null; };
 const listOf = (j) => (j && (j.items || j.listings || j.results || j.sales)) || [];
+const tidy = (t) => String(t || "").toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase());   // PSA writes in capitals
 const csCard = (c, specId) => ({
-  id: String(specId || c?.specId || ""), name: [c?.subject, c?.cardNumber && "#" + c.cardNumber, c?.variety].filter(Boolean).join(" "),
-  set: [c?.year, c?.setName || c?.brand].filter(Boolean).join(" "),
-  url: specId || c?.specId ? "https://www.psacard.com/pop/" + encodeURIComponent(specId || c.specId) : "",
+  id: String(specId || c?.specId || ""),
+  name: [tidy(c?.subject), c?.cardNumber && "#" + String(c.cardNumber).replace(/^#/, ""), c?.variety && tidy(c.variety)].filter(Boolean).join(" "),
+  set: [c?.year, tidy(c?.setName || c?.brand)].filter(Boolean).join(" "),
+  url: /^https:\/\/www\.psacard\.com\//.test(c?.populationUrl || "") ? c.populationUrl : "",
 });
-// The raw card: sold eBay comps for the card's words, without the graded sales.
+// The raw card from sold eBay comps for the card's words, without the graded sales. Only used when the
+// card's own recent sales hold too few ungraded ones.
 async function csRaw(env, words) {
   const j = await cs(env, "/scrape", { keyword: words.slice(0, 100), ebaySite: "ebay.com" });
-  const sold = listOf(j).filter((l) => !GRADED.test(l.title || "")).map((l) => +(l.soldPrice ?? l.price) || 0).filter((v) => v > 0);
+  const sold = listOf(j).filter((l) => !GRADED.test(l.title || "") && !/graded/i.test(l.condition || ""))
+    .map((l) => +(l.soldPrice ?? l.price) || 0).filter((v) => v > 0);
   return { median: sold.length ? round(median(sold)) : null, n: sold.length };
 }
 async function fromCompSniper(env, q, id, itemNumber) {
@@ -167,22 +171,38 @@ async function fromCompSniper(env, q, id, itemNumber) {
   let alternatives = [];
   if (!specId) {
     const s = await cs(env, "/psa/search", { keyword: q.slice(0, 100), count: "5" });
-    const items = (s?.items || []).map((it) => ({ it, fit: fitOf(q, { "product-name": [it.subject, it.cardNumber && "#" + it.cardNumber].filter(Boolean).join(" "), "console-name": [it.year, it.setName].join(" ") }) }))
-      .sort((a, b) => b.fit - a.fit);
+    // PSA's own order breaks ties; a card with words nobody typed (Mini, an insert, an autograph) drops a little.
+    const typed = " " + norm(q) + " ";
+    const items = (s?.items || []).map((it, i) => {
+      const extra = words(it.description || "").filter((w) => !typed.includes(" " + w + " ")).length;
+      const fit = fitOf(q, { "product-name": [it.subject, it.cardNumber && "#" + String(it.cardNumber).replace(/^#/, "")].filter(Boolean).join(" "), "console-name": [it.year, it.setName].join(" ") });
+      return { it, fit: fit - 0.05 * extra, i };
+    }).sort((a, b) => b.fit - a.fit || a.i - b.i);
     if (!items.length || items[0].fit < 0.5) return { card: null, prices: null, alternatives: items.map((x) => csCard(x.it)) };
     specId = items[0].it.specId;
     alternatives = items.slice(1).map((x) => csCard(x.it));
   }
-  const c = await cs(env, "/psa/card", { specId: String(specId), timeRange: "12", count: "0" });
+  // The card over the last 12 months: sales count and average by grade, plus its 50 newest sales, raw ones included.
+  const c = await cs(env, "/psa/card", { specId: String(specId), timeRange: "12", count: "50" });
   if (!c) return { card: null, prices: null, alternatives };
   const card = csCard(c.card || guide?.card, specId);
+  const recent = (c.items || []).filter((x) => !x.possibleMismatch && +x.salePrice > 0);
+  const recentAt = (g) => recent.filter((x) => (g === "raw" ? /ungraded/i.test(x.gradingCompany || "") : /psa/i.test(x.gradingCompany || "") && gradeNum(x.grade) === g)).map((x) => +x.salePrice);
   const at = (g) => (c.priceByGrade || []).find((x) => gradeNum(x.grade) === g && (x.sales ?? 1) > 0);
-  const price = (g) => { const x = at(g); return x ? round(+(x.averagePrice ?? x.latestPrice) || null) : null; };
+  // The middle of the newest sales when there are a few; otherwise the 12-month average (or the latest sale
+  // when PSA flags outliers in the average).
+  const price = (g) => {
+    const r = recentAt(g);
+    if (r.length >= 3) return round(median(r));
+    const x = at(g);
+    return x ? round(+(x.outliersLikely ? x.latestPrice ?? x.averagePrice : x.averagePrice ?? x.latestPrice) || null) : null;
+  };
   const sales = (g) => at(g)?.sales ?? 0;
   const pop = c.population || null;
   const total = +pop?.total || 0;
   const nines = (pop?.grades || []).filter((x) => gradeNum(x.grade) === 9).reduce((s, x) => s + (+x.count || 0), 0);
-  const raw = await csRaw(env, (card.set + " " + card.name).trim() || q);
+  const rawRecent = recentAt("raw");
+  const raw = rawRecent.length >= 3 ? { median: round(median(rawRecent)), n: rawRecent.length } : await csRaw(env, (card.set + " " + card.name).trim() || q);
   return {
     card, alternatives,
     prices: { raw: raw.median, psa10: price(10), psa9: price(9), psa8: price(8) },
