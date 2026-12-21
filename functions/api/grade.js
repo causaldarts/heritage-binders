@@ -21,6 +21,7 @@ import { json, getDoc, putDoc, whoIs } from "../_lib/auth.js";
 import { SPORTS_CARD_SINGLES, ebayGet, ebayProblem } from "../_lib/ebay.js";
 import { gradeOf } from "../_lib/comps.js";
 import { norm, words } from "../_lib/typos.js";
+import { cs, csCard, gradeNum, listOf } from "../_lib/compsniper.js";
 
 const SCP = "https://www.sportscardspro.com/api";
 const FRESH = 12 * 3600e3;                  // a lookup is reused for 12 hours
@@ -124,35 +125,6 @@ async function fromScp(env, q, id) {
 }
 
 // ---------- CompSniper ----------
-const CS = "https://api.compsniper.com/v1";
-async function cs(env, path, params) {
-  const url = CS + path + "?" + new URLSearchParams(params);
-  for (let tries = 0; ; tries++) {
-    const r = await fetch(url, { headers: { authorization: "Bearer " + env.COMPSNIPER_API_KEY, accept: "application/json" } });
-    // Busy: wait as asked, once, if it's a short wait. Failed requests aren't charged.
-    if ((r.status === 429 || r.status === 503) && tries === 0) {
-      const wait = +r.headers.get("retry-after") || 2;
-      const body = await r.clone().json().catch(() => ({}));
-      if (wait <= 5 && body.code !== "quota_exceeded") { await new Promise((ok) => setTimeout(ok, wait * 1000)); continue; }
-    }
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 404) return null;
-    if (!r.ok) {
-      const why = j.code === "quota_exceeded" ? "this month's CompSniper requests are used up" : j.error || "";
-      throw new Error("CompSniper said no (" + r.status + ")" + (why ? ": " + why : ""));
-    }
-    return j;
-  }
-}
-const gradeNum = (g) => { const m = String(g ?? "").match(/(\d+(?:\.5)?)(?!.*\d)/); return m ? +m[1] : null; };
-const listOf = (j) => (j && (j.items || j.listings || j.results || j.sales)) || [];
-const tidy = (t) => String(t || "").toLowerCase().replace(/\b[a-z]/g, (m) => m.toUpperCase());   // PSA writes in capitals
-const csCard = (c, specId) => ({
-  id: String(specId || c?.specId || ""),
-  name: [tidy(c?.subject), c?.cardNumber && "#" + String(c.cardNumber).replace(/^#/, ""), c?.variety && tidy(c.variety)].filter(Boolean).join(" "),
-  set: [c?.year, tidy(c?.setName || c?.brand)].filter(Boolean).join(" "),
-  url: /^https:\/\/www\.psacard\.com\//.test(c?.populationUrl || "") ? c.populationUrl : "",
-});
 // The raw card from sold eBay comps for the card's words, without the graded sales. Only used when the
 // card's own recent sales hold too few ungraded ones.
 async function csRaw(env, words) {

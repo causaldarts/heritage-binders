@@ -3,8 +3,10 @@
 // GET /api/auctions?sleepers=1&(same boxes) -> misspelled and mislabeled listings for the player(s), each tagged with why
 // GET /api/auctions?aspects=1&q=..&filters={json} -> eBay item specifics and common values (team list)
 // GET /api/auctions?comps=<itemId> -> same card across all parallels: live asks + sold links
+// GET /api/auctions?sold=<itemId> -> what this exact card actually sold for, by grade (CompSniper)
 import { whoIs, json } from "../_lib/auth.js";
 import { compsFor } from "../_lib/comps.js";
+import { soldFor, soldProblem } from "../_lib/sold.js";
 import { ebayProblem, getAspects, searchBoxes } from "../_lib/ebay.js";
 import { sleeperSearch } from "../_lib/sleepers.js";
 
@@ -14,6 +16,10 @@ export async function onRequestGet({ request, env }) {
   if (!(await whoIs(request, env))) return json({ error: "sign in first" }, 401);
   const url = new URL(request.url);
   try {
+    if (url.searchParams.get("sold")) {
+      if (soldProblem(env)) return json({ error: soldProblem(env) }, 503);
+      return json(await soldFor(env, url.searchParams.get("sold")));
+    }
     if (url.searchParams.get("comps")) return json(await compsFor(env, url.searchParams.get("comps")));
     if (url.searchParams.get("aspects")) {
       let filters = {}; try { filters = JSON.parse(url.searchParams.get("filters") || "{}"); } catch {}

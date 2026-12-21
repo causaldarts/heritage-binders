@@ -1,0 +1,89 @@
+// Sold comps for one Auction Watch listing, from CompSniper (secret COMPSNIPER_API_KEY).
+// 1. eBay's own card match for the listing (CompSniper item details with priceGuide) gives the PSA spec.
+//    Then PSA's 12-month sales for that exact card: count, average, low, high and latest by grade, the
+//    card's ungraded sales, its 50 newest sales and its PSA population. 2 requests.
+// 2. When eBay has no card match: sold eBay listings for the card's words (up to 240), grouped by grade
+//    from the titles. 1 request.
+// Answers are kept a day per listing, so opening the same comps again costs nothing.
+import { getDoc, putDoc } from "./auth.js";
+import { ebayGet } from "./ebay.js";
+import { gradeOf, parallelOf } from "./comps.js";
+import { cs, csCard, gradeNum, listOf } from "./compsniper.js";
+
+const FRESH = 24 * 3600e3;
+const median = (a) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+const round = (n) => (n == null || !isFinite(n) ? null : Math.round(n * 100) / 100);
+const GRADED = /\b(psa|bgs|sgc|cgc|csg|tag|hga|beckett|graded|slab|slabbed)\b/i;
+const aspect = (item, ...names) => {
+  for (const n of names) {
+    const a = (item.localizedAspects || []).find((x) => x.name.toLowerCase() === n.toLowerCase());
+    if (a && a.value) return a.value;
+  }
+  return "";
+};
+const stats = (prices) => ({ n: prices.length, median: round(median(prices)), low: prices.length ? Math.min(...prices) : null, high: prices.length ? Math.max(...prices) : null });
+// Grade rows in a steady order: Raw first, then PSA 10, 9, 8 ... then other graders.
+const order = (g) => (g === "Raw" ? -1 : /^PSA /.test(g) ? 20 - parseFloat(g.slice(4)) : 100 - (parseFloat(g.split(" ")[1]) || 0));
+
+export function soldProblem(env) {
+  return env.COMPSNIPER_API_KEY ? "" : "Sold prices need the COMPSNIPER_API_KEY secret in Cloudflare.";
+}
+
+export async function soldFor(env, itemId) {
+  const legacy = String(itemId).split("|")[1] || String(itemId).replace(/\D/g, "");
+  if (!/^\d{9,15}$/.test(legacy)) throw new Error("That isn't an eBay listing number.");
+  const key = "aw/sold/" + legacy;
+  const c = await getDoc(env, key);
+  if (c && c.at > Date.now() - FRESH) return c.v;
+
+  let out = null;
+  const d = await cs(env, "/items/details", { itemId: legacy, priceGuide: "true" });
+  const specId = d?.priceGuide?.psa?.specId;
+  if (specId) {
+    const p = await cs(env, "/psa/card", { specId: String(specId), timeRange: "12", count: "50" });
+    if (p) {
+      const recent = (p.items || []).filter((x) => !x.possibleMismatch && +x.salePrice > 0);
+      const raw = recent.filter((x) => /ungraded/i.test(x.gradingCompany || "")).map((x) => +x.salePrice);
+      const rows = (p.priceByGrade || []).filter((x) => (x.sales ?? 0) > 0).map((x) => ({
+        grade: "PSA " + x.grade, n: x.sales, median: null, average: round(+x.averagePrice), low: round(+x.minPrice), high: round(+x.maxPrice),
+        latest: round(+x.latestPrice), outliers: !!x.outliersLikely,
+      }));
+      for (const r of rows) {
+        const g = gradeNum(r.grade), mine = recent.filter((x) => /psa/i.test(x.gradingCompany || "") && gradeNum(x.grade) === g).map((x) => +x.salePrice);
+        if (mine.length >= 3) r.median = round(median(mine));
+      }
+      if (raw.length) rows.unshift({ grade: "Raw", ...stats(raw), recentOnly: true });
+      const total = +p.population?.total || 0;
+      out = {
+        source: "psa", card: csCard(p.card || d.priceGuide.card, specId), months: p.timeRangeMonths ?? 12,
+        rows: rows.sort((a, b) => order(a.grade) - order(b.grade)),
+        pop: total ? { total, gemRate: p.population.gemRate != null ? round(+p.population.gemRate) : null } : null,
+        sales: recent.slice(0, 30).map((x) => ({
+          date: x.saleDate || null, price: +x.salePrice, grade: /ungraded/i.test(x.gradingCompany || "") ? "Raw" : [x.gradingCompany, x.grade].filter(Boolean).join(" "),
+          type: x.saleType || "", where: x.marketplace || "", url: /^https:\/\//.test(x.url || "") ? x.url : "",
+        })),
+      };
+    }
+  }
+  if (!out) {
+    // No card match from eBay: search sold listings for the card's own words, this parallel included.
+    const item = await ebayGet(env, "/buy/browse/v1/item/" + encodeURIComponent(itemId)).catch(() => null);
+    const season = item ? aspect(item, "Season", "Year Manufactured") : "", set = item ? aspect(item, "Set") : "";
+    const par = item ? aspect(item, "Parallel/Variety") || parallelOf(item.title) : "";
+    const words = item ? [set.includes(season) ? "" : season, set, aspect(item, "Player/Athlete", "Player"), aspect(item, "Card Number") && "#" + aspect(item, "Card Number").replace(/^#/, ""),
+      par && !/^base$/i.test(par) ? par : "", /^yes/i.test(aspect(item, "Autographed")) ? "auto" : ""].filter(Boolean).join(" ") : (d?.title || "");
+    const keyword = (words.split(/\s+/).length >= 3 ? words : d?.title || item?.title || words).slice(0, 100);
+    const j = await cs(env, "/scrape", { keyword, ebaySite: "ebay.com" });
+    const list = listOf(j).map((l) => ({ title: l.title || "", price: +(l.soldPrice ?? l.price) || 0, date: l.endedAt || l.soldDate || null, url: /^https:\/\//.test(l.url || "") ? l.url : "",
+      grade: gradeOf(l.title) || (GRADED.test(l.title || "") || /graded/i.test(l.condition || "") ? "Graded" : "Raw") })).filter((l) => l.price > 0);
+    const groups = {};
+    for (const l of list) (groups[l.grade] ||= []).push(l.price);
+    out = {
+      source: "ebay", keyword, match: j?.matchQuality || "", card: null, pop: null,
+      rows: Object.entries(groups).map(([grade, a]) => ({ grade, ...stats(a) })).sort((a, b) => order(a.grade) - order(b.grade)),
+      sales: list.slice(0, 30).map(({ title, ...x }) => ({ ...x, title })),
+    };
+  }
+  await putDoc(env, key, { v: out, at: Date.now() });
+  return out;
+}
