@@ -1,14 +1,13 @@
-// node --test tests/*.test.js  (eBay and PSA are faked; no keys needed)
+// node --test tests/*.test.js  (eBay and SportsCardsPro are faked; no keys needed)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { onRequestGet } from "../functions/api/grade.js";
+import { onRequestGet, itemNumberFrom, fitOf, cleanTitle } from "../functions/api/grade.js";
 import { makeToken } from "../functions/_lib/auth.js";
 
 // A tiny in-memory stand-in for the D1 "docs" table.
 function fakeDb() {
   const docs = new Map();
   return {
-    docs,
     prepare(sql) {
       let args = [];
       const st = {
@@ -22,89 +21,97 @@ function fakeDb() {
   };
 }
 
-const T = "2025 Topps Chrome Dylan Sampson";
-const summaries = [
-  { itemId: "v1|1|0", title: T + " #308 RC", price: { value: "6.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|2|0", title: T + " #308 Rookie", price: { value: "8.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|3|0", title: T + " #308 PSA 10 GEM MINT", price: { value: "60.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|4|0", title: T + " #308 PSA 10", price: { value: "70.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|5|0", title: T + " #308 PSA 9 MINT", price: { value: "20.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|6|0", title: T + " #308 PSA 8", price: { value: "9.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|7|0", title: T + " #308 no bids yet", price: { value: "0.99" }, currentBidPrice: { value: "0.99" }, buyingOptions: ["AUCTION"], bidCount: 0 },
-  { itemId: "v1|8|0", title: "2025 Topps Chrome Cam Ward #1", price: { value: "5.00" }, buyingOptions: ["FIXED_PRICE"] },
-  { itemId: "v1|9|0", title: T + " lot of 5", price: { value: "20.00" }, buyingOptions: ["FIXED_PRICE"] },
-];
+const SAMPSON = { id: 111, "product-name": "Dylan Sampson #308", "console-name": "Football Cards 2025 Topps Chrome",
+  "loose-price": 700, "graded-price": 2000, "new-price": 900, "manual-only-price": 6200, "bgs-10-price": 8000, "sales-volume": 140 };
+const OTHER = { id: 222, "product-name": "Dylan Sampson #308 [Refractor]", "console-name": "Football Cards 2025 Topps Chrome", "loose-price": 1500 };
+const WRONG = { id: 333, "product-name": "Dylan Sampson #45", "console-name": "Football Cards 2025 Topps Chrome", "loose-price": 300 };
 
-function fakeNet(calls, { psaStatus = 200 } = {}) {
+function fakeNet(calls) {
   return async (url, opt = {}) => {
-    url = String(url); calls.push({ url, auth: opt.headers?.authorization });
+    url = String(url); calls.push(url);
     const ok = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json" } });
     if (url.includes("/identity/v1/oauth2/token")) return ok({ access_token: "ebay", expires_in: 7200 });
-    if (url.includes("/item_summary/search")) return ok({ itemSummaries: summaries });
-    if (url.includes("/buy/browse/v1/item/")) return ok({ localizedAspects: [{ name: "Certification Number", value: "123456789" }] });
-    if (url.includes("api.psacard.com") && psaStatus !== 200) return ok({ Message: "Access to this API is limited to approved customers." }, psaStatus);
-    if (url.includes("/cert/GetByCertNumber/123456789")) return ok({ PSACert: { CertNumber: "123456789", SpecID: 9876, CardGrade: "GEM MT 10", Year: "2025", Brand: "TOPPS CHROME", Subject: "DYLAN SAMPSON", CardNumber: "308" } });
-    if (url.includes("/pop/GetPSASpecPopulation/9876")) return ok({ SpecID: 9876, Description: "2025 Topps Chrome Dylan Sampson", PSAPop: { Auth: 2, Grade1: 0, Grade8: 30, Grade9: 50, Grade10: 20, Total: 102 } });
+    if (url.includes("get_item_by_legacy_id")) return ok({
+      title: "2025 Topps Chrome Dylan Sampson RC #308 🔥", itemWebUrl: "https://www.ebay.com/itm/123456789012", price: { value: "4.50" },
+      localizedAspects: [{ name: "Season", value: "2025" }, { name: "Set", value: "Topps Chrome" }, { name: "Player/Athlete", value: "Dylan Sampson" },
+        { name: "Card Number", value: "308" }, { name: "Parallel/Variety", value: "Base" }] });
+    if (url.startsWith("https://ebay.us/")) return new Response(null, { status: 301, headers: { location: "https://www.ebay.com/itm/987654321098?_trkparms=x" } });
+    if (url.includes("sportscardspro.com/api/products")) return ok({ status: "success", products: [WRONG, OTHER, SAMPSON] });
+    if (url.includes("sportscardspro.com/api/product")) return ok({ status: "success", ...OTHER });
+    if (url.includes("/item_summary/search")) return ok({ itemSummaries: [
+      { title: "2025 Topps Chrome Dylan Sampson #308", price: { value: "6.00" }, buyingOptions: ["FIXED_PRICE"] },
+      { title: "2025 Topps Chrome Dylan Sampson #308 PSA 10", price: { value: "70.00" }, buyingOptions: ["FIXED_PRICE"] },
+    ] });
     return ok({}, 404);
   };
 }
-
-async function call(env, q, token) {
-  const request = new Request("https://gavelandglove.com/api/grade?q=" + encodeURIComponent(q), { headers: token ? { authorization: "Bearer " + token } : {} });
+async function call(env, qs, token) {
+  const request = new Request("https://gavelandglove.com/api/grade?" + qs, { headers: token ? { authorization: "Bearer " + token } : {} });
   const r = await onRequestGet({ request, env });
   return { status: r.status, body: await r.json() };
 }
-const baseEnv = () => ({ ADMIN_PASSWORD: "pw", EBAY_CLIENT_ID: "id", EBAY_CLIENT_SECRET: "s", PSA_TOKEN: "psa-secret", DB: fakeDb() });
+const baseEnv = () => ({ ADMIN_PASSWORD: "pw", EBAY_CLIENT_ID: "id", EBAY_CLIENT_SECRET: "s", SPORTSCARDSPRO_TOKEN: "scp-secret", DB: fakeDb() });
 
-test("search needs a sign-in", async () => {
-  const env = baseEnv(), calls = [];
-  globalThis.fetch = fakeNet(calls);
-  const r = await call(env, T, null);
+test("eBay link formats", async () => {
+  const calls = []; globalThis.fetch = fakeNet(calls);
+  assert.equal(await itemNumberFrom("https://www.ebay.com/itm/123456789012"), "123456789012");
+  assert.equal(await itemNumberFrom("https://www.ebay.com/itm/2025-topps-chrome-sampson/123456789012?hash=x"), "123456789012");
+  assert.equal(await itemNumberFrom("https://ebay.us/m/abc"), "987654321098");
+  assert.equal(await itemNumberFrom("2025 Topps Chrome Sampson"), null);
+  assert.equal(await itemNumberFrom("https://evil.example/itm/123456789012"), null);
+});
+
+test("card matching prefers the right number", () => {
+  const q = "2025 Topps Chrome Dylan Sampson #308";
+  assert.ok(fitOf(q, SAMPSON) > fitOf(q, WRONG));
+  assert.equal(cleanTitle("2025 Topps Chrome Dylan Sampson RC #308 PSA 10 GEM MINT"), "2025 Topps Chrome Dylan Sampson #308");
+});
+
+test("needs a sign-in", async () => {
+  const calls = []; globalThis.fetch = fakeNet(calls);
+  const r = await call(baseEnv(), "q=x+y", null);
   assert.equal(r.status, 401);
   assert.equal(calls.length, 0);
 });
 
-test("eBay prices, cert, PSA spec and pop", async () => {
-  const env = baseEnv(), calls = [];
-  globalThis.fetch = fakeNet(calls);
-  const r = await call(env, T, await makeToken(env));
+test("eBay link -> SportsCardsPro sold prices and purchase price", async () => {
+  const env = baseEnv(), calls = []; globalThis.fetch = fakeNet(calls);
+  const r = await call(env, "q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
   assert.equal(r.status, 200);
   const b = r.body;
-  assert.equal(b.found, 7);                              // the other player and the lot are left out
-  assert.equal(b.prices.raw.median, 7);                  // 6 and 8; the no-bid auction is ignored
-  assert.equal(b.prices.psa10.median, 65);
-  assert.equal(b.prices.psa9.median, 20);
-  assert.equal(b.prices.psa8.median, 9);
-  assert.equal(b.cert.number, "123456789");
-  assert.equal(b.psa.specId, 9876);
-  assert.equal(b.psa.total, 100);                        // graded copies, without "Auth"
-  assert.equal(b.psa.gemRate, 20);
-  assert.equal(b.psa.nineRate, 50);
-  // The PSA key goes only to PSA, as a bearer token, and never comes back in the reply.
-  for (const c of calls.filter((c) => c.url.includes("psacard"))) assert.equal(c.auth, "bearer psa-secret");
-  for (const c of calls.filter((c) => !c.url.includes("psacard"))) assert.ok(!String(c.auth || "").includes("psa-secret"));
-  assert.ok(!JSON.stringify(b).includes("psa-secret"));
-
-  // A repeat search is answered from storage: no new eBay or PSA calls.
+  assert.equal(b.query, "2025 Topps Chrome Dylan Sampson #308");
+  assert.equal(b.listing.price, 4.5);
+  assert.equal(b.card.id, "111");
+  assert.deepEqual(b.prices, { raw: 7, psa10: 62, psa9: 20, psa8: 9, bgs10: 80, sgc10: null });
+  assert.equal(b.volume, 140);
+  assert.deepEqual(b.alternatives.map((a) => a.id), ["222", "333"]);
+  // The SportsCardsPro token goes only to SportsCardsPro and never comes back in the reply.
+  for (const u of calls.filter((u) => u.includes("scp-secret"))) assert.ok(u.startsWith("https://www.sportscardspro.com/api/"));
+  assert.ok(!JSON.stringify(b).includes("scp-secret"));
   const n = calls.length;
-  await call(env, T, await makeToken(env));
-  assert.equal(calls.length, n);
+  await call(env, "q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
+  assert.equal(calls.length, n);   // answered from storage
 });
 
-test("PSA refusing still gives eBay prices and says why", async () => {
-  const env = baseEnv(), calls = [];
-  globalThis.fetch = fakeNet(calls, { psaStatus: 403 });
-  const r = await call(env, T, await makeToken(env));
-  assert.equal(r.status, 200);
-  assert.equal(r.body.psa, null);
-  assert.match(r.body.psaNote, /403.*approved customers/);
-  assert.equal(r.body.prices.psa10.median, 65);
+test("picking another match by id", async () => {
+  const env = baseEnv(), calls = []; globalThis.fetch = fakeNet(calls);
+  const r = await call(env, "id=222", await makeToken(env));
+  assert.equal(r.body.card.name, "Dylan Sampson #308 [Refractor]");
+  assert.equal(r.body.prices.raw, 15);
 });
 
-test("no PSA_TOKEN: says so", async () => {
-  const env = { ...baseEnv(), PSA_TOKEN: "" }, calls = [];
-  globalThis.fetch = fakeNet(calls);
-  const r = await call(env, T, await makeToken(env));
-  assert.match(r.body.psaNote, /PSA_TOKEN/);
-  assert.ok(!calls.some((c) => c.url.includes("psacard")));
+test("no SportsCardsPro token: eBay asks, and says so", async () => {
+  const env = { ...baseEnv(), SPORTSCARDSPRO_TOKEN: "" }, calls = []; globalThis.fetch = fakeNet(calls);
+  const r = await call(env, "q=" + encodeURIComponent("2025 Topps Chrome Dylan Sampson #308"), await makeToken(env));
+  assert.equal(r.body.source, "ebay");
+  assert.equal(r.body.prices.raw, 6);
+  assert.equal(r.body.prices.psa10, 70);
+  assert.match(r.body.note, /SportsCardsPro/);
+  assert.ok(!calls.some((u) => u.includes("sportscardspro")));
+});
+
+test("a non-eBay link is turned away", async () => {
+  const env = baseEnv(), calls = []; globalThis.fetch = fakeNet(calls);
+  const r = await call(env, "q=" + encodeURIComponent("https://example.com/card"), await makeToken(env));
+  assert.equal(r.status, 400);
 });

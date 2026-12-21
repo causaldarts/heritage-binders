@@ -125,10 +125,10 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
   <header class="band top">
     <div class="in">
       <h1>Grade or skip</h1>
-      <p>For a card that looks clean by eye: does sending it to PSA beat selling it raw? Type the card and press Enter, or fill in the numbers yourself.</p>
+      <p>For a card that looks clean by eye: does sending it to PSA beat selling it raw? Paste an eBay link or type the card, put in what you paid, and it pulls PSA 10 and PSA 9 sold prices for you.</p>
       <form id="sf" class="sbar" role="search">
-        <input id="q" type="search" enterkeyhint="search" placeholder="2022 Topps Chrome Albert Pujols #160" aria-label="Search for a card">
-        <button type="submit" id="go">Search</button>
+        <input id="q" type="search" enterkeyhint="search" placeholder="eBay link, or 2022 Topps Chrome Albert Pujols #160" aria-label="eBay link or card name">
+        <button type="submit" id="go">Look up</button>
       </form>
       <div class="sstat" id="sstat" role="status"></div>
     </div>
@@ -150,6 +150,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
         <fieldset>
           <legend>Card</legend>
           <label class="wide">Card name<input id="card" type="text" placeholder="2022 Topps Chrome Albert Pujols #160"></label>
+          <label>What you paid<small>Blank means you'd sell it raw instead</small><span class="pre" data-u="$"><input id="buy" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
           <label>Raw value<small>What it sells for ungraded</small><span class="pre" data-u="$"><input id="raw" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
         </fieldset>
         <fieldset>
@@ -160,8 +161,8 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
         </fieldset>
         <fieldset>
           <legend>Odds</legend>
-          <label>Gem rate (PSA 10)<small>From the pop report</small><span class="suf"><input id="gem" type="number" min="0" max="100" step="0.1" inputmode="decimal"></span></label>
-          <label>PSA 9 rate<small>Share of all graded copies</small><span class="suf"><input id="nine" type="number" min="0" max="100" step="0.1" inputmode="decimal"></span></label>
+          <label>Chance of a PSA 10<small>Modern chrome base: about 20 to 25%</small><span class="suf"><input id="gem" type="number" min="0" max="100" step="0.1" inputmode="decimal"></span></label>
+          <label>Chance of a PSA 9<small>Most of the rest</small><span class="suf"><input id="nine" type="number" min="0" max="100" step="0.1" inputmode="decimal"></span></label>
         </fieldset>
         <fieldset>
           <legend>Costs</legend>
@@ -194,7 +195,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
             <div class="big" id="o-edge">$0</div>
             <div class="bigl" id="o-edgel">expected vs. selling raw, per card</div>
             <div class="bars" id="o-bars"></div>
-            <p class="note">Bars show the chance of each grade. Amounts are what you end up with against selling raw, after fees and grading.</p>
+            <p class="note">Bars show the chance of each grade. Amounts are the profit at that grade after fees, grading and shipping: over what you paid, or over selling raw if you leave that blank.</p>
           </div>
         </div>
         <div class="figs" id="o-figs"></div>
@@ -208,7 +209,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
       <p class="sub">Kept in this browser. Tap a card to load it back into the calculator.</p>
       <div class="scroll">
         <table>
-          <thead><tr><th>Card</th><th>Call</th><th>Expected</th><th>Gem rate</th><th></th></tr></thead>
+          <thead><tr><th>Card</th><th>Call</th><th>Expected</th><th>Paid</th><th></th></tr></thead>
           <tbody id="list"></tbody>
         </table>
       </div>
@@ -220,10 +221,10 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
       <h2>How the call is made</h2>
       <div class="how">
         <div><h3>Every outcome is priced</h3><p>For a 10, a 9 and an 8 or lower, it takes the sale price, removes selling fees, grading and shipping, and compares that with selling the card raw.</p></div>
-        <div><h3>Weighted by the odds</h3><p>Each outcome counts by how often that card gets the grade, from the PSA pop report. The total is the expected gain or loss per card you send in.</p></div>
-        <div><h3>Grade, borderline or skip</h3><p>Grade when the expected gain clears your "worth it" number. Borderline when it's positive but smaller. Skip when you'd expect to lose money.</p></div>
+        <div><h3>Weighted by the odds</h3><p>Each outcome counts by how likely you think the grade is. The total is what you'd expect to make per card you send in, over what you paid.</p></div>
+        <div><h3>Grade, borderline or skip</h3><p>Skip when selling raw beats grading. Grade when grading wins and the expected profit clears your "worth it" number. Borderline when grading wins but the profit is smaller than that.</p></div>
       </div>
-      <p class="sub" style="margin-top:18px">Search fills prices from live eBay listings (the middle asking price for raw, PSA 10, PSA 9 and lower grades) and the gem rate from PSA's own population for that card, found through a PSA cert number on one of the listings. Asking prices run above sales, so check the sold links before you send a card in. PSA prices as of December 2026: Value Bulk $31.99 per card, Value $39.99.</p>
+      <p class="sub" style="margin-top:18px">Look up fills the raw, PSA 10, PSA 9 and grade 8 prices from SportsCardsPro, which tracks sold eBay sales. An eBay link also fills what you paid from the listing price. Check the sold links before you send a card in. PSA prices as of December 2026: Value Bulk $31.99 per card, Value $39.99.</p>
     </div>
   </div>
 </section>
@@ -233,8 +234,8 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
 <script>
 {
 const KEY='gg-grade-v1';
-const DEF={card:'',raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10};
-const SAMPLE=[{card:'2025 Topps Chrome Dylan Sampson #308 Lightboard Logo',raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10,sample:1}];
+const DEF={card:'',buy:'',raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10};
+const SAMPLE=[{card:'2025 Topps Chrome Dylan Sampson #308 Lightboard Logo',buy:3,raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10,sample:1}];
 const ids=Object.keys(DEF);
 const $=i=>document.getElementById(i);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -263,23 +264,31 @@ function model(o){
   const be10=p10>0?(c+R-rest/p10)/(1-f):null;
   const spend=c, roi=edge/(spend||1);
   const want=num(o.want);
-  const call=edge>=want&&edge>0?'Grade':edge>=0?'Borderline':'Skip';
-  return {out,edge,beGem,be10,roi,call,raw,R,c,f};
+  // What you paid: blank counts the card at what it would net raw, so profit means "better than selling raw".
+  const paid=o.buy!==''&&o.buy!=null;
+  const buy=paid?num(o.buy):R;
+  const rawP=R-buy;               // sell it raw: profit over what you paid
+  const gradeP=rawP+edge;         // grade it, on average: profit over what you paid
+  out.forEach(x=>x.profit=x.e+rawP);
+  const call=edge<0?'Skip':gradeP>=want?'Grade':'Borderline';
+  return {out,edge,beGem,be10,roi,call,raw,R,c,f,paid,buy,rawP,gradeP};
 }
 
 function calc(){
   const o=read(),m=model(o);
   $('o-name').textContent=o.card.trim()||'Your card';
-  $('o-sub').textContent=`Raw ${usd(m.raw)} · gem rate ${num(o.gem)}% · ${usd(m.c)} to grade`;
+  $('o-sub').textContent=`${m.paid?'Paid '+usd(m.buy)+' · ':''}raw ${usd(m.raw)} · ${num(o.gem)}% chance of a 10 · ${usd(m.c)} to grade`;
   const col=m.call==='Grade'?'#6cc896':m.call==='Borderline'?'#D4A53A':'#ff8a7d';
   $('o-vd').innerHTML=`<span style="color:${col}">${m.call}</span><small>Gavel &amp; Glove</small>`;
-  const big=$('o-edge');big.textContent=usd(m.edge,1);big.className='big '+(m.edge>=0?'pos':'neg');
-  $('o-edgel').textContent=m.edge>=0?'expected gain vs. selling raw, per card':'expected loss vs. selling raw, per card';
-  $('o-bars').innerHTML=m.out.map(x=>`<div class="bar"><b>PSA ${x.g}</b><div class="track"><div class="fill" style="width:${(x.p*100).toFixed(1)}%"></div><span>${pct(x.p)} · sells ${usd(x.pr)}</span></div><div class="v ${x.e>=0?'pos':'neg'}">${usd(x.e,1)}</div></div>`).join('');
+  const big=$('o-edge'),v=m.paid?m.gradeP:m.edge;big.textContent=usd(v,1);big.className='big '+(v>=0?'pos':'neg');
+  $('o-edgel').textContent=m.paid
+    ?`expected ${m.gradeP>=0?'profit':'loss'} if you grade it, after what you paid. Selling raw: ${usd(m.rawP,1)}. Grading is ${usd(Math.abs(m.edge))} ${m.edge>=0?'better':'worse'}.`
+    :(m.edge>=0?'expected gain vs. selling raw, per card':'expected loss vs. selling raw, per card');
+  $('o-bars').innerHTML=m.out.map(x=>`<div class="bar"><b>PSA ${x.g}</b><div class="track"><div class="fill" style="width:${(x.p*100).toFixed(1)}%"></div><span>${pct(x.p)} · sells ${usd(x.pr)}</span></div><div class="v ${(m.paid?x.profit:x.e)>=0?'pos':'neg'}">${usd(m.paid?x.profit:x.e,1)}</div></div>`).join('');
   const be=m.beGem==null?'Never':m.beGem>1?'Never':pct(m.beGem);
   const figs=[
-    [be,'gem rate needed to break even',m.beGem!=null&&m.beGem<=1&&num(o.gem)/100>=m.beGem],
-    [m.be10==null?'—':m.be10<0?'Any':usd(m.be10),'PSA 10 price needed at this gem rate',m.be10!=null&&num(o.p10)>=m.be10],
+    [be,'chance of a 10 needed to beat selling raw',m.beGem!=null&&m.beGem<=1&&num(o.gem)/100>=m.beGem],
+    [m.be10==null?'—':m.be10<0?'Any':usd(m.be10),'PSA 10 price needed at these odds',m.be10!=null&&num(o.p10)>=m.be10],
     [(m.roi>=0?'+':'−')+Math.abs(m.roi*100).toFixed(0)+'%','return on the grading spend',m.roi>=0]];
   $('o-figs').innerHTML=figs.map(([b,s,h])=>`<div class="fig${h?' hit':''}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   return m;
@@ -291,7 +300,7 @@ if(!Array.isArray(saved))saved=SAMPLE.slice();
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
 function list(){
   $('list').innerHTML=saved.length?saved.map((o,i)=>{const m=model(o),t=m.call==='Grade'?'t-g':m.call==='Borderline'?'t-b':'t-s';
-    return `<tr><td><button type="button" class="ghost" data-load="${i}" style="text-transform:none;font:600 15px Barlow,sans-serif;letter-spacing:0;border:0;padding:4px 0;text-align:left">${esc(o.card||'Untitled card')}</button>${o.sample?' <small style="color:var(--gg-muted)">(sample)</small>':''}</td><td><span class="tag ${t}">${m.call}</span></td><td class="n">${usd(m.edge,1)}</td><td class="n">${esc(num(o.gem))}%</td><td><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(o.card||'card')}">Remove</button></td></tr>`}).join('')
+    return `<tr><td><button type="button" class="ghost" data-load="${i}" style="text-transform:none;font:600 15px Barlow,sans-serif;letter-spacing:0;border:0;padding:4px 0;text-align:left">${esc(o.card||'Untitled card')}</button>${o.sample?' <small style="color:var(--gg-muted)">(sample)</small>':''}</td><td><span class="tag ${t}">${m.call}</span></td><td class="n">${usd(m.paid?m.gradeP:m.edge,1)}</td><td class="n">${o.buy!==''&&o.buy!=null?usd(num(o.buy)):'—'}</td><td><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(o.card||'card')}">Remove</button></td></tr>`}).join('')
   :'<tr><td colspan="5" class="empty">No saved cards yet.</td></tr>';
 }
 const toast=t=>{$('toast').textContent=t;clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').textContent='',3000)};
@@ -311,7 +320,7 @@ $('save').addEventListener('click',()=>{
 $('reset').addEventListener('click',()=>{fill({...DEF,raw:'',p10:'',p9:''});toast('Cleared. Fees and odds kept at the usual defaults.')});
 $('copy').addEventListener('click',async()=>{
   const o=read(),m=calc();
-  const txt=`${o.card||'Card'}: ${m.call.toUpperCase()}. Expected ${usd(m.edge,1)} vs selling raw (${usd(m.raw)} raw, PSA 10 ${usd(num(o.p10))}, PSA 9 ${usd(num(o.p9))}, gem rate ${num(o.gem)}%, ${usd(m.c)} to grade). Break-even gem rate: ${m.beGem==null||m.beGem>1?'never':pct(m.beGem)}.`;
+  const txt=`${o.card||'Card'}: ${m.call.toUpperCase()}. ${m.paid?`Paid ${usd(m.buy)}, expected ${usd(m.gradeP,1)} if graded, `:''}${usd(m.edge,1)} vs selling raw (${usd(m.raw)} raw, PSA 10 ${usd(num(o.p10))}, PSA 9 ${usd(num(o.p9))}, ${num(o.gem)}% chance of a 10, ${usd(m.c)} to grade). Chance of a 10 needed: ${m.beGem==null||m.beGem>1?'never':pct(m.beGem)}.`;
   try{await navigator.clipboard.writeText(txt);toast('Summary copied.')}catch(e){toast(txt)}
 });
 $('list').addEventListener('click',e=>{
@@ -323,57 +332,61 @@ $('list').addEventListener('click',e=>{
 fill({...SAMPLE[0]});
 list();
 
-// --- card search: the site's /api/grade matches the card on eBay, finds a PSA cert number on a graded
-// listing, and asks PSA for that card's population. Uses the same sign-in as the rest of the site.
+// --- look up: the site's /api/grade reads an eBay link or a card name and finds the card's sold prices
+// on SportsCardsPro (raw, grade 8, PSA 9, PSA 10). Uses the same sign-in as the rest of the site.
 const live=t=>{const p=String(t||'').split('.');const exp=+(p[0]==='f'||p[0]==='g'?p[2]:p[0]);return exp>Date.now()?t:null};
 let token=null;
 try{token=live(localStorage.getItem('heritage-owner-token'))||live(localStorage.getItem('gg-friend-token'))}catch(e){}
 let busy=null;
 const st=(t,html)=>{$('sstat')[html?'innerHTML':'textContent']=t};
-if(!token)st('Card search is for signed-in friends. <a href="/signin">Sign in</a>, or type the numbers in yourself.',1);
+const SIGN='Look up is for signed-in friends. <a href="/signin">Sign in</a>, or type the numbers in yourself.';
+if(!token)st(SIGN,1);
 
-async function search(q){
-  q=q.trim();if(!q)return;
-  if(!token){st('Card search is for signed-in friends. <a href="/signin">Sign in</a>, or type the numbers in yourself.',1);return}
+async function search(q,id){
+  q=(q||'').trim();if(!q&&!id)return;
+  if(!token){st(SIGN,1);return}
   busy?.abort();busy=new AbortController();
-  $('go').disabled=true;st('Looking up “'+q+'” on eBay and PSA…');
+  $('go').disabled=true;st(/^https?:/i.test(q)?'Reading the eBay listing and finding sold prices…':'Finding sold prices for “'+q+'”…');
   try{
-    const r=await fetch('/api/grade?q='+encodeURIComponent(q),{headers:{Authorization:'Bearer '+token},signal:busy.signal});
+    const r=await fetch('/api/grade?'+(id?'id='+encodeURIComponent(id):'q='+encodeURIComponent(q)),{headers:{Authorization:'Bearer '+token},signal:busy.signal});
     const j=await r.json().catch(()=>({}));
     if(r.status===401){token=null;st('Your sign-in has run out. <a href="/signin">Sign in again</a>.',1);return}
-    if(!r.ok)throw new Error(j.error||('Search failed ('+r.status+')'));
+    if(!r.ok)throw new Error(j.error||('Look up failed ('+r.status+')'));
     show(j,q);
   }catch(e){
     if(e?.name==='AbortError')return;
-    st(e?.message||'Search failed.');
+    st(e?.message||'Look up failed.');
   }finally{$('go').disabled=false}
 }
 const n0=v=>v==null||v===''||!isFinite(+v)?'':String(Math.round(+v*100)/100);
 function show(r,q){
-  if(!r.found){$('match').hidden=true;st('No listings matched every word. Try fewer words, or the year, set and player only.');return}
-  const o=read(),P=r.prices||{},psa=r.psa;
-  o.card=psa?.card||q;
-  const set=(k,v)=>{const x=n0(v);if(x!=='')o[k]=x};
-  set('raw',P.raw?.median);set('p10',P.psa10?.median);set('p9',P.psa9?.median);o.p8=n0(P.psa8?.median);
-  if(psa&&psa.total){set('gem',psa.gemRate);set('nine',psa.nineRate)}
-  fill(o);
+  const P=r.prices||{},L=r.listing,C=r.card;
+  const any=['raw','psa10','psa9','psa8'].some(k=>P[k]!=null);
   $('match').hidden=false;
-  $('m-name').textContent=o.card;
-  $('m-meta').textContent=[r.found+' matching eBay listing'+(r.found==1?'':'s'),psa?.total?`PSA pop ${Number(psa.total).toLocaleString()} graded: ${Number(psa.grade10).toLocaleString()} tens, ${Number(psa.grade9).toLocaleString()} nines`:''].filter(Boolean).join(' · ');
+  const o=read();
+  o.card=C?(C.set.replace(/^\w+ Cards /i,'')+' '+C.name).trim():(L?L.title:r.query||q);
+  if(L&&L.price!=null)o.buy=n0(L.price);
+  const set=(k,v)=>{const x=n0(v);if(x!=='')o[k]=x};
+  set('raw',P.raw);set('p10',P.psa10);set('p9',P.psa9);o.p8=n0(P.psa8);
+  fill(o);
+  $('m-name').textContent=C?o.card:(L?L.title:r.query||q);
+  $('m-meta').textContent=[C&&C.set,r.volume?r.volume.toLocaleString()+' sales a year':'',r.source==='ebay'&&r.found?r.found+' matching eBay listings':''].filter(Boolean).join(' · ');
   const cl=$('m-conf');
-  if(psa?.total){cl.textContent='PSA pop found';cl.className='tag t-g'}
-  else{cl.textContent='eBay prices only';cl.className='tag t-b'}
-  const cnt=(k,l)=>P[k]?.n?`${l} from ${P[k].n}`:`no ${l} listings`;
-  $('m-notes').textContent=`Prices are the middle asking price on eBay right now: ${[cnt('raw','raw'),cnt('psa10','PSA 10'),cnt('psa9','PSA 9'),cnt('psa8','PSA 8 or lower')].join(', ')}. Empty boxes kept their old numbers.`+(psa?.total?'':' Gem rate is still the default estimate; change it if you know better.');
-  const c=r.cert;
-  $('m-cert').innerHTML=c?`PSA cert <a href="https://www.psacard.com/cert/${esc(c.number)}" target="_blank" rel="noopener">#${esc(c.number)}</a>${psa?.specId?' · spec '+esc(psa.specId):''}${psa?.certGrade?' · that copy is a '+esc(psa.certGrade):''}${r.psaNote?' · '+esc(r.psaNote):''}`:esc(r.psaNote||'No PSA cert number found for this card yet.');
-  const ls=(r.listings||[]).filter(x=>/^https:\/\//.test(x.url));
-  $('m-alts').innerHTML=ls.length?'<span class="sub" style="margin:0">Listings it matched:</span>'+ls.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)} · ${usd(x.price)}${x.auction?' bid':''}</a>`).join(''):'';
+  if(C&&any){cl.textContent='Sold prices';cl.className='tag t-g'}
+  else if(any){cl.textContent='eBay asks only';cl.className='tag t-b'}
+  else{cl.textContent='No prices';cl.className='tag t-s'}
+  const have=[['raw','raw'],['psa10','PSA 10'],['psa9','PSA 9'],['psa8','grade 8']].map(([k,l])=>P[k]!=null?`${l} ${usd(P[k])}`:`no ${l} price`).join(', ');
+  $('m-notes').textContent=(any?(C?'SportsCardsPro sold prices: ':'Middle asking prices: ')+have+'. ':'')+(r.note?r.note+' ':'')+(any?'Empty ones kept their old numbers.':'');
+  $('m-cert').innerHTML=L?`From the listing <a href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.title)}</a>${L.price!=null?' · '+usd(L.price)+' went in as what you paid':''}${L.grade?' · already a '+esc(L.grade)+', so this is about regrading or cracking':''}`
+    :(C?`<a href="${esc(C.url)}" target="_blank" rel="noopener">See it on SportsCardsPro</a>`:'');
+  const alts=(r.alternatives||[]).filter(a=>a&&a.id);
+  $('m-alts').innerHTML=alts.length?'<span class="sub" style="margin:0">'+(C?'Not it? Try:':'Closest cards:')+'</span>'+alts.map(a=>`<button type="button" class="ghost" data-alt="${esc(a.id)}" style="text-transform:none;letter-spacing:0;font:500 15px Barlow,sans-serif;text-align:left;justify-self:start">${esc((a.set.replace(/^\w+ Cards /i,'')+' '+a.name).trim())}</button>`).join(''):'';
   const src=(r.soldLinks||[]).filter(x=>/^https:\/\//.test(x.url));
-  $('m-src').innerHTML=src.length?'Check what it actually sold for: '+src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
-  st('Filled in from the search. Check the numbers before you send it in.');
+  $('m-src').innerHTML=src.length?'Check the sales yourself: '+src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
+  st(any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.');
 }
 $('sf').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
+$('m-alts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)search($('q').value,b.dataset.alt)});
 }
 </script>
 </body>
