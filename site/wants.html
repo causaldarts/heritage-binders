@@ -14,8 +14,9 @@
 <meta property="og:image" content="https://gavelandglove.com/brand/og-image.png">
 <meta property="og:url" content="https://gavelandglove.com/wants">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
 <style>
 :root{--paper:#f3ebda;--stock:#ecdfc1;--surface:#fffdf7;--line:#d3c39f;--line-2:#b9a77f;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");--navy:#1f3a5f;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;--ink:#1f2a44;--muted:#6f6553;
   --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color-scheme:light}
@@ -111,16 +112,17 @@ async function start(){
   try{
     const counts=(await (await fetch("/api/summary")).json()).counts||{};
     const ys=Object.keys(counts).map(Number).filter(y=>counts[y]>0).sort((a,b)=>b-a);
-    for(const y of ys){
+    const got=await Promise.all(ys.map(async y=>{
       try{
-        if(!HERITAGE_SETS[y])await load("/sets/"+y+".js");
-        const S=HERITAGE_SETS[y]; if(!S)continue;
-        const d=(await (await fetch("/api/collection?key="+encodeURIComponent(S.doc||("binder/collection-"+y)))).json()).data||{};
-        const owned=d.owned||{};
-        const miss=S.cards.filter(c=>owned[c[0]]!==true);
-        if(miss.length)SETS.push({y,total:S.cards.length,teams:S.teams,miss});
-      }catch(e){}
-    }
+        // Checklist and binder side by side (2026's binder is the one without a year in its name).
+        const [,r]=await Promise.all([HERITAGE_SETS[y]||load("/sets/"+y+".js"),
+          fetch("/api/collection?key="+encodeURIComponent(y===2026?"binder/collection":"binder/collection-"+y)).then(r=>r.json())]);
+        const S=HERITAGE_SETS[y]; if(!S)return null;
+        const owned=(r.data||{}).owned||{};
+        return {y,total:S.cards.length,teams:S.teams,miss:S.cards.filter(c=>owned[c[0]]!==true)};
+      }catch(e){return null}
+    }));
+    SETS=got.filter(s=>s&&s.miss.length);
     years(); draw();
   }catch(e){$("#out").innerHTML=`<p class="note">The want list didn't load just now. Try again in a minute.</p>`}
 }
