@@ -35,29 +35,29 @@ export const csCard = (c, specId) => ({
 });
 
 // ---------- daily limit per person ----------
-// Everyone but the owner gets COMPSNIPER_DAILY_LIMIT CompSniper requests a day (default 100), counted per
-// sign-in and reset at midnight Central. Saved answers (cache hits) cost nothing and don't count.
+// Everyone but the owner gets COMPSNIPER_DAILY_LIMIT lookups a day (default 20), counted per sign-in and
+// reset at midnight Central. A lookup is one press of Comps, Look up or "Go deeper" that reached CompSniper;
+// saved answers cost nothing and don't count. A quick lookup is 1 CompSniper request, a deep one 2.
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Chicago" }).format(new Date());
 export const whoKey = (who) => (who.role === "owner" ? "owner" : who.role[0] + ":" + who.id);
-export const dailyLimit = (env) => Math.max(0, parseInt(env.COMPSNIPER_DAILY_LIMIT || "100", 10) || 0);
+export const dailyLimit = (env) => Math.max(0, parseInt(env.COMPSNIPER_DAILY_LIMIT || "20", 10) || 0);
 const useKey = (who) => "cs/use/" + today() + "/" + whoKey(who);
 export async function usage(env, who) {
   const used = ((await getDoc(env, useKey(who))) || {}).n || 0;
   const limit = who.role === "owner" ? null : dailyLimit(env);
   return { used, limit, left: limit == null ? null : Math.max(0, limit - used) };
 }
-// Runs fn with a metered copy of env, refusing first when the person has none left today.
-// fn may need up to `need` requests; a lookup is only started when that many are left.
-export async function metered(env, who, need, fn) {
+// Runs fn with a metered copy of env, refusing first when the person has no lookups left today.
+export async function metered(env, who, fn) {
   const u = await usage(env, who);
-  if (u.limit != null && u.left < need) {
-    const err = new Error(`You've used today's ${u.limit} sold-price pulls. They reset at midnight Central.`);
+  if (u.limit != null && u.left < 1) {
+    const err = new Error(`You've used today's ${u.limit} sold-price lookups. They reset at midnight Central.`);
     err.status = 429; err.usage = u; throw err;
   }
   const e = Object.create(env);
   e._csMeter = { n: 0 };
   try { return await fn(e); }
   finally {
-    if (e._csMeter.n) await putDoc(env, useKey(who), { n: u.used + e._csMeter.n, at: Date.now() });
+    if (e._csMeter.n) await putDoc(env, useKey(who), { n: u.used + 1, requests: (((await getDoc(env, useKey(who))) || {}).requests || 0) + e._csMeter.n, at: Date.now() });
   }
 }

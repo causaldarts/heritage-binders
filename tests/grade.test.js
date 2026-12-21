@@ -143,7 +143,7 @@ const csEnv = () => ({ ...baseEnv(), COMPSNIPER_API_KEY: "cs_live_secret" });
 
 test("CompSniper: eBay link -> eBay's PSA spec -> prices by grade, pop odds, raw sold comps", async () => {
   const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls);
-  const r = await call(env, "q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
+  const r = await call(env, "deep=1&q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
   assert.equal(r.status, 200);
   const b = r.body;
   assert.equal(b.source, "compsniper");
@@ -162,7 +162,7 @@ test("CompSniper: eBay link -> eBay's PSA spec -> prices by grade, pop odds, raw
 
 test("CompSniper: typed card is matched through PSA search, right card number first", async () => {
   const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls);
-  const r = await call(env, "q=" + encodeURIComponent("2025 Topps Chrome Dylan Sampson #308"), await makeToken(env));
+  const r = await call(env, "deep=1&q=" + encodeURIComponent("2025 Topps Chrome Dylan Sampson #308"), await makeToken(env));
   assert.equal(r.body.card.id, "5217539");
   assert.deepEqual(r.body.alternatives.map((a) => a.id), ["999"]);
   assert.ok(!calls.some((u) => u.includes("sportscardspro")));                // CompSniper wins over SportsCardsPro
@@ -170,7 +170,7 @@ test("CompSniper: typed card is matched through PSA search, right card number fi
 
 test("CompSniper: listing without eBay's card match falls back to PSA search", async () => {
   const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls, { guide: false });
-  const r = await call(env, "q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
+  const r = await call(env, "deep=1&q=" + encodeURIComponent("https://www.ebay.com/itm/123456789012"), await makeToken(env));
   assert.equal(r.body.card.id, "5217539");
   assert.ok(calls.some((u) => u.includes("/v1/psa/search")));
 });
@@ -196,7 +196,7 @@ test("CompSniper: raw price from the card's own ungraded sales; medians of recen
         sale("PSA", "10", 340), sale("PSA", "10", 350), sale("PSA", "10", 360), sale("PSA", "9", 130), sale("PSA", "9", 137)] });
     return new Response("{}", { status: 400 });
   };
-  const r = await call(env, "q=" + encodeURIComponent("2018 Topps Update Shohei Ohtani US1"), await makeToken(env));
+  const r = await call(env, "deep=1&q=" + encodeURIComponent("2018 Topps Update Shohei Ohtani US1"), await makeToken(env));
   const b = r.body;
   assert.equal(b.card.id, "2652943");                     // base card beats the Mini
   assert.equal(b.card.name, "Shohei Ohtani #US1");
@@ -207,4 +207,13 @@ test("CompSniper: raw price from the card's own ungraded sales; medians of recen
   assert.equal(b.prices.psa8, 103.2);
   assert.equal(b.counts.raw, 3);
   assert.equal(calls.length, 2);                          // no extra raw search
+});
+
+test("CompSniper quick look: one sold search, grades from titles", async () => {
+  const env = csEnv(), calls = []; globalThis.fetch = fakeCs(calls);
+  const r = await call(env, "q=" + encodeURIComponent("2025 Topps Chrome Dylan Sampson #308"), await makeToken(env));
+  assert.equal(r.body.quick, true);
+  assert.equal(r.body.prices.raw, 6);
+  assert.equal(r.body.prices.psa10, 60);
+  assert.equal(calls.filter((u) => u.includes("compsniper")).length, 1);
 });

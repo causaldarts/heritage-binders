@@ -31,9 +31,9 @@ function net(calls, { guide }) {
 }
 const env = () => ({ DB: fakeDb(), COMPSNIPER_API_KEY: "k", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" });
 
-test("sold: eBay's card match -> PSA sales by grade, raw from ungraded sales, kept a day", async () => {
+test("sold, deep: eBay's card match -> PSA sales by grade, raw from ungraded sales, kept a day", async () => {
   const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
-  const s = await soldFor(e, "v1|123456789012|0");
+  const s = await soldFor(e, "v1|123456789012|0", { role: "owner" }, { deep: true });
   assert.equal(s.source, "psa");
   assert.deepEqual(s.rows.map((r) => r.grade), ["Raw", "PSA 10", "PSA 9"]);
   assert.equal(s.rows[0].median, 45);
@@ -43,12 +43,13 @@ test("sold: eBay's card match -> PSA sales by grade, raw from ungraded sales, ke
   assert.equal(s.card.name, "Jane Doe #BCP-1");
   assert.deepEqual(s.pop, { total: 40, gemRate: 25 });
   assert.ok(calls.some((u) => u.includes("itemId=123456789012")));
-  const n = calls.length; await soldFor(e, "v1|123456789012|0"); assert.equal(calls.length, n);
+  const n = calls.length; await soldFor(e, "v1|123456789012|0", { role: "owner" }, { deep: true }); assert.equal(calls.length, n);
 });
 
-test("sold: no card match -> sold eBay listings for the card's words, grouped by grade", async () => {
-  const e = env(), calls = []; globalThis.fetch = net(calls, { guide: false });
+test("sold, quick: sold eBay listings for the card's words, grouped by grade, 1 request", async () => {
+  const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
   const s = await soldFor(e, "v1|123456789012|0");
+  assert.equal(calls.filter((u) => u.includes("compsniper")).length, 1);
   assert.equal(s.source, "ebay");
   assert.equal(s.keyword, "2024 Bowman Chrome Prospects Jane Doe #BCP-1 Gold Refractor auto");
   assert.deepEqual(s.rows.map((r) => [r.grade, r.n, r.median]), [["Raw", 2, 70], ["PSA 10", 1, 300], ["BGS 9.5", 1, 200]]);
@@ -58,17 +59,32 @@ test("sold: not a listing number", async () => {
   await assert.rejects(() => soldFor(env(), "abc"), /eBay listing/);
 });
 
-test("daily limit: counts answered requests per person, owner unlimited, saved answers free", async () => {
-  const e = { ...env(), COMPSNIPER_DAILY_LIMIT: "3" }, calls = []; globalThis.fetch = net(calls, { guide: true });
+test("sold, deep with no eBay card match says so", async () => {
+  const e = env(), calls = []; globalThis.fetch = net(calls, { guide: false });
+  const s = await soldFor(e, "v1|123456789012|0", { role: "owner" }, { deep: true });
+  assert.equal(s.source, "none");
+  assert.match(s.note, /no exact card match/);
+});
+
+test("daily limit: lookups per person, owner unlimited, saved answers free", async () => {
+  const e = { ...env(), COMPSNIPER_DAILY_LIMIT: "2" }, calls = []; globalThis.fetch = net(calls, { guide: true });
   const nick = { role: "friend", id: "nick1", name: "Nick" };
-  const a = await soldFor(e, "v1|123456789012|0", nick);
-  assert.deepEqual(a.usage, { used: 2, limit: 3, left: 1 });
-  const again = await soldFor(e, "v1|123456789012|0", nick);         // saved: free
+  const a = await soldFor(e, "v1|123456789012|0", nick);                       // quick: 1 lookup
+  assert.deepEqual(a.usage, { used: 1, limit: 2, left: 1 });
+  const again = await soldFor(e, "v1|123456789012|0", nick);                   // saved: free
   assert.equal(again.saved, true);
-  assert.equal(again.usage.used, 2);
-  await assert.rejects(() => soldFor(e, "v1|223456789012|0", nick), (err) => err.status === 429 && /used today's 3/.test(err.message));
+  assert.equal(again.usage.used, 1);
+  const d = await soldFor(e, "v1|123456789012|0", nick, { deep: true });       // deep: 2 requests, still 1 lookup
+  assert.deepEqual(d.usage, { used: 2, limit: 2, left: 0 });
+  await assert.rejects(() => soldFor(e, "v1|223456789012|0", nick), (err) => err.status === 429 && /used today's 2/.test(err.message));
   const ryan = await soldFor(e, "v1|223456789012|0", { role: "guest", id: "ryan1" });   // someone else's day is separate
-  assert.equal(ryan.usage.used, 2);
+  assert.equal(ryan.usage.used, 1);
   const owner = await soldFor(e, "v1|323456789012|0", { role: "owner" });
   assert.equal(owner.usage.limit, null);
+});
+
+test("daily limit defaults to 20", async () => {
+  const e = env(), calls = []; globalThis.fetch = net(calls, { guide: true });
+  const a = await soldFor(e, "v1|123456789012|0", { role: "friend", id: "x" });
+  assert.equal(a.usage.limit, 20);
 });

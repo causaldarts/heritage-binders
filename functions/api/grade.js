@@ -133,6 +133,22 @@ async function csRaw(env, words) {
     .map((l) => +(l.soldPrice ?? l.price) || 0).filter((v) => v > 0);
   return { median: sold.length ? round(median(sold)) : null, n: sold.length };
 }
+// Quick: one search of sold eBay listings for the card's words, grades read from the titles. 1 request.
+async function csQuick(env, q) {
+  const j = await cs(env, "/scrape", { keyword: q.slice(0, 100), ebaySite: "ebay.com" });
+  const list = listOf(j).map((l) => ({ t: l.title || "", c: l.condition || "", p: +(l.soldPrice ?? l.price) || 0 })).filter((l) => l.p > 0);
+  const at = (f) => list.filter(f).map((l) => l.p);
+  const sets = {
+    raw: at((l) => !GRADED.test(l.t) && !/graded/i.test(l.c)), psa10: at((l) => gradeOf(l.t) === "PSA 10"),
+    psa9: at((l) => gradeOf(l.t) === "PSA 9"), psa8: at((l) => gradeOf(l.t) === "PSA 8"),
+  };
+  return {
+    card: null, alternatives: [], quick: true, match: j?.matchQuality || "",
+    prices: Object.fromEntries(Object.entries(sets).map(([k, a]) => [k, a.length ? round(median(a)) : null])),
+    counts: Object.fromEntries(Object.entries(sets).map(([k, a]) => [k, a.length])),
+  };
+}
+// Deep: the exact PSA card, its sales by grade and its population. 2 requests (3 when it has few raw sales).
 async function fromCompSniper(env, q, id, itemNumber) {
   let specId = id || null, guide = null;
   if (!specId && itemNumber) {
@@ -209,8 +225,9 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const raw = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 400);
   const id = String(url.searchParams.get("id") || "").replace(/\D/g, "").slice(0, 12);
+  const deep = !!id || url.searchParams.get("deep") === "1";
   try {
-    const key = "grade/v2/" + (id ? "id/" + id : norm(raw).slice(0, 200));
+    const key = "grade/v3/" + (id ? "id/" + id : (deep ? "deep/" : "quick/") + norm(raw).slice(0, 200));
     const c = await getDoc(env, key);
     if (c && c.at > Date.now() - FRESH) return json({ ...c.v, usage: env.COMPSNIPER_API_KEY ? await usage(env, who) : null });
 
@@ -228,8 +245,8 @@ export async function onRequestGet({ request, env }) {
 
     let out;
     if (env.COMPSNIPER_API_KEY) {
-      out = { source: "compsniper", ...(await metered(env, who, 2, (e) => fromCompSniper(e, q, id, number))) };
-      if (!out.card) out.note = "No PSA match for that card. Pick one below or type it a different way.";
+      out = { source: "compsniper", ...(await metered(env, who, (e) => (deep ? fromCompSniper(e, q, id, number) : csQuick(e, q)))) };
+      if (deep && !out.card) out.note = "No PSA match for that card. Pick one below or type it a different way.";
     } else if (env.SPORTSCARDSPRO_TOKEN) {
       out = { source: "sportscardspro", ...(await fromScp(env, q, id)) };
       if (!out.card) out.note = "SportsCardsPro has no close match. Pick one below or type the card a different way.";

@@ -364,22 +364,36 @@ async function openComps(id){
   loadSold(id);
 }
 
-// Sold prices for this exact card (CompSniper): by grade, with the newest sales under it.
+// Sold prices (CompSniper). Comps runs the quick look (1 request); "Go deeper" asks for the exact card's
+// PSA breakdown and population (2 requests). Each is one of the person's lookups for the day.
+const day=d=>{const t=new Date(d);return isNaN(t)?"":t.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"2-digit"})};
+const leftNote=s=>{const u=s.usage;return `<p class="note">${s.saved?"Saved from earlier today, so this one was free. ":""}${u&&u.limit!=null?`${u.left} of ${u.limit} lookups left today.`:""}</p>`};
+function soldTable(s){
+  const mid=r=>r.median!=null?r.median:r.average,psa=s.source==="psa";
+  const rows=(s.rows||[]).map(r=>`<tr><td>${esc(r.grade)}</td><td class="n">${r.n}</td><td class="n">${money(mid(r))}${r.median==null&&r.average!=null?' <span class="note">avg</span>':''}</td><td class="n">${money(r.low)}</td><td class="n">${money(r.high)}</td>${psa?`<td class="n">${r.latest!=null?money(r.latest):""}</td>`:""}</tr>`).join("");
+  const sales=(s.sales||[]).map(x=>`<tr><td>${esc(day(x.date))}</td><td>${esc(x.grade)}</td><td class="n">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${money(x.price)}</a>`:money(x.price)}</td><td>${esc(x.type==="BestOffer"?"Best offer":x.type==="FixedPrice"?"Buy It Now":x.type||x.title||"")}</td></tr>`).join("");
+  return (rows?`<table class="ctable"><thead><tr><th>Grade</th><th class="n">Sales</th><th class="n">Middle</th><th class="n">Low</th><th class="n">High</th>${psa?'<th class="n">Latest</th>':""}</tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No sales found for this card.</div>`)
+    +(sales?`<details><summary class="note">Newest sales</summary><table class="ctable"><tbody>${sales}</tbody></table></details>`:"");
+}
 async function loadSold(id){
   const box=()=>$("sold");
   let s;try{s=await api("/api/auctions?sold="+encodeURIComponent(id))}catch(e){if(box())box().innerHTML=`<h3 style="margin-top:18px">Sold</h3><p class="note">${esc(e.message)}</p>`;return}
   if(!box())return;
-  const day=d=>{const t=new Date(d);return isNaN(t)?"":t.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"2-digit"})};
-  const mid=r=>r.median!=null?r.median:r.average;
-  const rows=s.rows.map(r=>`<tr><td>${esc(r.grade)}</td><td class="n">${r.n}</td><td class="n">${money(mid(r))}${r.median==null&&r.average!=null?' <span class="note">avg</span>':''}</td><td class="n">${money(r.low)}</td><td class="n">${money(r.high)}</td>${s.source==="psa"?`<td class="n">${r.latest!=null?money(r.latest):""}</td>`:""}</tr>`).join("");
-  const sales=s.sales.map(x=>`<tr><td>${esc(day(x.date))}</td><td>${esc(x.grade)}</td><td class="n">${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener">${money(x.price)}</a>`:money(x.price)}</td><td>${esc(x.type==="BestOffer"?"Best offer":x.type==="FixedPrice"?"Buy It Now":x.type||"")}</td></tr>`).join("");
-  const head=s.source==="psa"
-    ?`<p class="note">${esc((s.card.set+" "+s.card.name).trim())} · last ${s.months} months${s.pop?` · PSA pop ${s.pop.total.toLocaleString()}, ${s.pop.gemRate}% PSA 10s`:""}. Raw counts only the newest 50 sales.</p>`
-    :`<p class="note">Sold eBay listings for “${esc(s.keyword)}”${s.match==="similar"?" (no exact match, so these are the closest)":""}.</p>`;
-  const u=s.usage,left=u&&u.limit!=null?`<p class="note">${s.saved?"Saved from earlier today, so this one was free. ":""}${u.left} of ${u.limit} sold-price pulls left today.</p>`:(s.saved?`<p class="note">Saved from earlier today, so this one was free.</p>`:"");
-  box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>${head}${left}
-  ${rows?`<table class="ctable"><thead><tr><th>Grade</th><th class="n">Sales</th><th class="n">Middle</th><th class="n">Low</th><th class="n">High</th>${s.source==="psa"?'<th class="n">Latest</th>':""}</tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No sales found for this card.</div>`}
-  ${sales?`<details><summary class="note">Newest sales</summary><table class="ctable"><tbody>${sales}</tbody></table></details>`:""}`;
+  box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>
+  <p class="note">Sold eBay listings for “${esc(s.keyword)}”${s.match==="similar"?" (no exact match, so these are the closest)":""}. Grades are read from the titles.</p>
+  ${soldTable(s)}${leftNote(s)}
+  <div id="deep"><button type="button" class="ghost" id="goDeep">Go deeper: exact card, PSA prices and pop</button> <span class="note">Uses 1 more lookup</span></div>`;
+  $("goDeep").onclick=()=>loadDeep(id);
+}
+async function loadDeep(id){
+  const d=$("deep");if(!d)return;
+  d.innerHTML=`<p class="note">Finding the exact card and its PSA sales…</p>`;
+  let s;try{s=await api("/api/auctions?sold="+encodeURIComponent(id)+"&deep=1")}catch(e){d.innerHTML=`<p class="note">${esc(e.message)}</p>`;return}
+  if(!$("deep"))return;
+  if(s.source!=="psa"){d.innerHTML=`<p class="note">${esc(s.note||"No exact card match.")}</p>${leftNote(s)}`;return}
+  d.innerHTML=`<h3 style="margin-top:14px">Exact card</h3>
+  <p class="note">${esc((s.card.set+" "+s.card.name).trim())} · last ${s.months} months${s.pop?` · PSA pop ${s.pop.total.toLocaleString()}, ${s.pop.gemRate}% PSA 10s`:""}. Raw counts only the newest 50 sales.</p>
+  ${soldTable(s)}${leftNote(s)}`;
 }
 
 start();

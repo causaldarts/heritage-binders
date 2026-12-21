@@ -1,10 +1,10 @@
 // Sold comps for one Auction Watch listing, from CompSniper (secret COMPSNIPER_API_KEY).
-// 1. eBay's own card match for the listing (CompSniper item details with priceGuide) gives the PSA spec.
-//    Then PSA's 12-month sales for that exact card: count, average, low, high and latest by grade, the
-//    card's ungraded sales, its 50 newest sales and its PSA population. 2 requests.
-// 2. When eBay has no card match: sold eBay listings for the card's words (up to 240), grouped by grade
-//    from the titles. 1 request.
-// Answers are kept a day per listing, so opening the same comps again costs nothing.
+// Quick (the Comps button): sold eBay listings for the card's own words (year, set, player, number,
+//   parallel, auto; up to 240 sales), grouped by grade from the titles. 1 request.
+// Deep ("Go deeper"): eBay's own card match for the listing gives the PSA spec, then PSA's 12-month sales
+//   for that exact card by grade, its ungraded sales, its 50 newest sales and its PSA population. 2 requests.
+//   When eBay has no card match, it says so and the quick answer stands (1 request spent).
+// Each counts as one lookup against the person's day. Answers are kept a day per listing.
 import { getDoc, putDoc } from "./auth.js";
 import { ebayGet } from "./ebay.js";
 import { gradeOf, parallelOf } from "./comps.js";
@@ -30,18 +30,18 @@ export function soldProblem(env) {
 }
 
 // who: the signed-in person (whoIs); their daily pull limit applies, except to saved answers.
-export async function soldFor(env, itemId, who = { role: "owner" }) {
+export async function soldFor(env, itemId, who = { role: "owner" }, { deep = false } = {}) {
   const legacy = String(itemId).split("|")[1] || String(itemId).replace(/\D/g, "");
   if (!/^\d{9,15}$/.test(legacy)) throw new Error("That isn't an eBay listing number.");
-  const key = "aw/sold/" + legacy;
+  const key = "aw/sold/" + (deep ? "deep/" : "quick/") + legacy;
   const c = await getDoc(env, key);
   if (c && c.at > Date.now() - FRESH) return { ...c.v, saved: true, usage: await usage(env, who) };
-  const out = await metered(env, who, 2, (e) => pull(e, itemId, legacy));
+  const out = await metered(env, who, (e) => (deep ? deepPull(e, legacy) : quickPull(e, itemId)));
   await putDoc(env, key, { v: out, at: Date.now() });
   return { ...out, usage: await usage(env, who) };
 }
 
-async function pull(env, itemId, legacy) {
+async function deepPull(env, legacy) {
   let out = null;
   const d = await cs(env, "/items/details", { itemId: legacy, priceGuide: "true" });
   const specId = d?.priceGuide?.psa?.specId;
@@ -71,14 +71,20 @@ async function pull(env, itemId, legacy) {
       };
     }
   }
-  if (!out) {
-    // No card match from eBay: search sold listings for the card's own words, this parallel included.
+  return out || { source: "none", note: "eBay has no exact card match for this listing, so there's no PSA breakdown. The quick comps above are the best there is." };
+}
+
+async function quickPull(env, itemId) {
+  let out = null;
+  {
+    // Sold listings for the card's own words, this parallel included.
     const item = await ebayGet(env, "/buy/browse/v1/item/" + encodeURIComponent(itemId)).catch(() => null);
     const season = item ? aspect(item, "Season", "Year Manufactured") : "", set = item ? aspect(item, "Set") : "";
     const par = item ? aspect(item, "Parallel/Variety") || parallelOf(item.title) : "";
     const words = item ? [set.includes(season) ? "" : season, set, aspect(item, "Player/Athlete", "Player"), aspect(item, "Card Number") && "#" + aspect(item, "Card Number").replace(/^#/, ""),
-      par && !/^base$/i.test(par) ? par : "", /^yes/i.test(aspect(item, "Autographed")) ? "auto" : ""].filter(Boolean).join(" ") : (d?.title || "");
-    const keyword = (words.split(/\s+/).length >= 3 ? words : d?.title || item?.title || words).slice(0, 100);
+      par && !/^base$/i.test(par) ? par : "", /^yes/i.test(aspect(item, "Autographed")) ? "auto" : ""].filter(Boolean).join(" ") : "";
+    const keyword = (words.split(/\s+/).length >= 3 ? words : item?.title || words).slice(0, 100);
+    if (!keyword.trim()) throw new Error("Couldn't read this listing from eBay to search its sales.");
     const j = await cs(env, "/scrape", { keyword, ebaySite: "ebay.com" });
     const list = listOf(j).map((l) => ({ title: l.title || "", price: +(l.soldPrice ?? l.price) || 0, date: l.endedAt || l.soldDate || null, url: /^https:\/\//.test(l.url || "") ? l.url : "",
       grade: gradeOf(l.title) || (GRADED.test(l.title || "") || /graded/i.test(l.condition || "") ? "Graded" : "Raw") })).filter((l) => l.price > 0);
