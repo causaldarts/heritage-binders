@@ -82,7 +82,9 @@ async function listings({ env }) {
       const own = await ownShopListings(env).catch(() => null);
       if (own) { items = own; total = own.length; }
     }
-    const sports = await sellerSports(env, seller).catch(() => ({}));
+    // eBay's Sport lookup uses the same seller filter: when that filter is ignored it would page through
+    // every seller's cards (dozens of slow calls), so the title alone decides the sport then.
+    const sports = ignored ? {} : await sellerSports(env, seller).catch(() => ({}));
     const sold = await recentSold(env);
     const doc = { at: Date.now(), seller, total, sold,
       items: items.map((it) => ({ ...publicItem(it), sport: sports[legacyId(it.id)] || sportFromTitle(it.title) || "other" })) };
