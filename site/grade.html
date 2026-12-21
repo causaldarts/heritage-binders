@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f3ebda">
+<meta name="robots" content="noindex">
+<title>Grade or Skip · Gavel &amp; Glove</title>
+<meta name="description" content="Should this card go to PSA? Recent prices and PSA population turned into an expected gain or loss against selling raw.">
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#f3ebda;--navy:#1f3a5f;--red:#b23a2e;--mustard:#d4a53a;--ink:#1f2a44;--muted:#6a604e;
+  --cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;color-scheme:light}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:Barlow,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+/* site header: same as the other pages, logo goes home */
+.site{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:3px solid var(--navy);box-shadow:0 2px 0 var(--paper),0 4px 0 var(--red);background:var(--paper)}
+.site .home{display:flex;align-items:center;gap:10px;text-decoration:none}
+.site .home img{width:42px;height:42px}
+.site .home b{font:700 1.5rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+.site .home b i{font-style:normal;color:var(--mustard)}
+.site .sp{flex:1}
+.site a.btn{font:600 .92rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--navy);border:1.5px solid var(--navy);padding:7px 12px;text-decoration:none}
+.foot{max-width:1180px;margin:0 auto;padding:12px max(5vw,16px) 30px;display:flex;flex-wrap:wrap;gap:6px 14px;border-top:3px solid var(--navy);font:600 .95rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.foot a{color:var(--navy);text-decoration:none}
+
+/* Gavel & Glove "Grade or skip" module (from the Grade or skip artifact), on the site's card-shop look:
+   square corners, flat paper, navy frames. */
+.gg-grade{--gg-bg:#F3EBDA;--gg-card:#fffaf0;--gg-ink:#1F2A44;--gg-muted:#5f5646;--gg-line:#d3c39f;--gg-navy:#1F3A5F;--gg-navy2:#162B47;--gg-gold:#D4A53A;--gg-cream:#F3EBDA;--gg-red:#B23A2E;--gg-green:#2f7a52;--gg-goldtext:#8a6514;
+background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neue",Arial,sans-serif}
+.gg-grade *{box-sizing:border-box;min-width:0}
+.gg-grade h1,.gg-grade h2,.gg-grade h3{font-family:"Barlow Condensed","Arial Narrow",sans-serif;font-weight:700;text-transform:uppercase;letter-spacing:.02em;line-height:1.05;margin:0}
+.gg-grade .band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.gg-grade .in{max-width:1180px;margin:0 auto}
+.gg-grade .top{background:var(--gg-navy);color:var(--gg-cream);border-bottom:6px solid var(--gg-gold);padding-bottom:clamp(20px,3vw,32px)}
+.gg-grade .top h1{font-size:clamp(36px,5vw,52px)}
+.gg-grade .top p{margin:.4em 0 0;color:#d9d2c2;max-width:64ch;font-size:17px}
+.gg-grade .top a{color:var(--gg-gold)}
+.gg-grade .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(20px,3.5vw,48px);align-items:start}
+@media(max-width:820px){.gg-grade .cols{grid-template-columns:1fr}}
+.gg-grade form{display:grid;gap:18px}
+.gg-grade fieldset{border:2px solid var(--gg-navy);border-radius:0;background:var(--gg-card);padding:14px 16px 18px;margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px 14px}
+.gg-grade legend{font:700 19px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;background:var(--gg-red);color:#fff8ec}
+.gg-grade label{display:grid;gap:4px;font:600 15px "Barlow Condensed",sans-serif;letter-spacing:.03em}
+.gg-grade label small{font:400 13px Barlow,sans-serif;color:var(--gg-muted);letter-spacing:0}
+.gg-grade .wide{grid-column:1/-1}
+.gg-grade input,.gg-grade select{font:500 16px Barlow,sans-serif;color:var(--gg-ink);background:#fffdf6;border:1px solid #b9a77f;border-radius:0;min-height:44px;padding:8px 10px;width:100%}
+.gg-grade .pre{position:relative}.gg-grade .pre input{padding-left:22px}.gg-grade .pre::before{content:attr(data-u);position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--gg-muted)}
+.gg-grade .suf{position:relative}.gg-grade .suf input{padding-right:26px}.gg-grade .suf::after{content:"%";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--gg-muted)}
+.gg-grade :focus-visible{outline:3px solid var(--gg-gold);outline-offset:2px}
+.gg-grade button{font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.05em;min-height:44px;padding:8px 16px;border-radius:0;border:1.5px solid var(--gg-navy);background:var(--gg-navy);color:var(--gg-cream);cursor:pointer}
+.gg-grade button.ghost{background:transparent;color:var(--gg-ink);border-color:var(--gg-navy)}
+.gg-grade .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* the slab */
+.gg-grade .slab{background:linear-gradient(160deg,#fdfdfb,#e8ecef);border-radius:14px;padding:14px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.8),inset 0 0 0 3px #c9d0d6,4px 4px 0 var(--gg-navy);color:#1F2A44}
+.gg-grade .label{background:var(--gg-navy);color:var(--gg-cream);border-radius:4px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;border-bottom:4px solid var(--gg-gold)}
+.gg-grade .label .nm{font:700 17px/1.15 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.03em}
+.gg-grade .label .sm{font:500 13px Barlow,sans-serif;color:#cfc7b4}
+.gg-grade .label .vd{grid-row:1/3;grid-column:2;text-align:right;font:700 clamp(30px,5vw,44px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;align-self:center}
+.gg-grade .label .vd small{display:block;font:600 13px Barlow,sans-serif;color:#cfc7b4;text-transform:none}
+.gg-grade .well{margin-top:12px;border-radius:4px;background:linear-gradient(180deg,#f4f6f8,#dfe4e8);box-shadow:inset 0 2px 6px rgba(0,0,0,.12);padding:18px 16px 16px}
+.gg-grade .big{font:700 clamp(44px,8vw,68px)/1 "Barlow Condensed",sans-serif}
+.gg-grade .big.pos{color:#2f7a52}.gg-grade .big.neg{color:#B23A2E}
+.gg-grade .bigl{font-size:15px;color:#4b5363;margin-top:4px}
+.gg-grade .bars{display:grid;gap:10px;margin-top:16px}
+.gg-grade .bar{display:grid;grid-template-columns:4.2em minmax(0,1fr) 5.4em;gap:10px;align-items:center;font-size:15px}
+.gg-grade .bar b{font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase}
+.gg-grade .track{position:relative;height:30px;background:#cfd6dc;overflow:hidden}
+.gg-grade .fill{position:absolute;inset:0 auto 0 0;background:var(--gg-navy)}
+.gg-grade .track span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font:600 14px Barlow,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.gg-grade .bar .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.gg-grade .v.pos{color:#2f7a52}.gg-grade .v.neg{color:#B23A2E}
+.gg-grade .note{font-size:13px;color:#4b5363;margin:10px 0 0}
+.gg-grade .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:0;margin-top:22px;border-top:2px solid var(--gg-ink)}
+.gg-grade .fig{padding:12px 12px 12px 0;border-bottom:1px solid var(--gg-line)}
+.gg-grade .fig b{display:block;font:700 30px/1.1 "Barlow Condensed",sans-serif}
+.gg-grade .fig span{font-size:14px;color:var(--gg-muted)}
+.gg-grade .fig.hit b{color:var(--gg-goldtext)}
+.gg-grade .sec{border-top:3px solid var(--gg-navy)}
+.gg-grade .sec h2{font-size:30px}
+.gg-grade .sub{color:var(--gg-muted);margin:.3em 0 0;max-width:70ch}
+.gg-grade .scroll{overflow-x:auto;margin-top:14px}
+.gg-grade table{width:100%;border-collapse:collapse;font-size:15px}
+.gg-grade th,.gg-grade td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--gg-line);vertical-align:middle}
+.gg-grade th{font:700 15px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.05em}
+.gg-grade td.n{font-variant-numeric:tabular-nums;white-space:nowrap}
+.gg-grade .tag{font:700 14px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.04em;padding:3px 8px;white-space:nowrap}
+.gg-grade .t-g{background:#2f7a52;color:#fff}.gg-grade .t-b{background:var(--gg-gold);color:#221a04}.gg-grade .t-s{background:#B23A2E;color:#fff}
+.gg-grade td button{min-height:40px;padding:4px 10px;font-size:14px}
+.gg-grade .empty{color:var(--gg-muted);padding:14px 0}
+.gg-grade .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:18px;margin-top:16px}
+.gg-grade .how p{margin:.3em 0 0;font-size:15px;color:var(--gg-muted)}
+.gg-grade .how h3{font-size:19px}
+.gg-grade .sbar{display:flex;gap:10px;margin-top:20px;max-width:720px}
+.gg-grade .sbar input{flex:1;background:#fffaf0;color:#1F2A44;border:2px solid var(--gg-gold);font-size:17px;min-height:50px}
+.gg-grade .sbar button{background:var(--gg-gold);color:#221a04;border-color:var(--gg-gold);min-height:50px}
+.gg-grade .sbar button:disabled{opacity:.6;cursor:progress}
+.gg-grade .sstat{min-height:1.5em;margin-top:8px;color:#d9d2c2;font-size:15px}
+.gg-grade .match{background:var(--gg-card);border-bottom:1px solid var(--gg-line);padding-block:20px}
+.gg-grade .match h2{font-size:clamp(24px,3.4vw,32px)}
+.gg-grade .mrow{display:flex;gap:14px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap}
+.gg-grade .mk{font:600 15px "Barlow Condensed",sans-serif;color:var(--gg-goldtext);letter-spacing:.04em}
+.gg-grade .alts{display:grid;gap:4px;margin-top:10px;font-size:14px}
+.gg-grade .alts a,.gg-grade #m-cert a{color:var(--gg-ink)}
+.gg-grade #m-cert a{font-weight:600}
+.gg-grade .srcs{margin-top:10px;font-size:14px;color:var(--gg-muted)}
+.gg-grade .srcs a{color:var(--gg-ink);margin-right:12px;overflow-wrap:anywhere}
+.gg-grade .toast{min-height:1.4em;font-size:14px;color:var(--gg-muted)}
+@media(max-width:600px){.gg-grade table{font-size:14px}.gg-grade .bar{grid-template-columns:3.6em minmax(0,1fr) 4.8em;font-size:14px}.site .btn{display:none}}
+@media(prefers-reduced-motion:no-preference){.gg-grade .fill{transition:width .25s ease}}
+</style>
+</head>
+<body>
+<header class="site">
+  <a class="home" href="/" aria-label="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="42" height="42" alt=""><b>Gavel <i>&amp;</i> Glove</b></a>
+  <span class="sp"></span>
+  <a class="btn" href="/shop">For sale</a>
+</header>
+
+<section class="gg-grade" id="gg-grade">
+  <header class="band top">
+    <div class="in">
+      <h1>Grade or skip</h1>
+      <p>For a card that looks clean by eye: does sending it to PSA beat selling it raw? Paste an eBay link or type the card, put in what you paid, and it pulls PSA 10 and PSA 9 sold prices for you.</p>
+      <form id="sf" class="sbar" role="search">
+        <input id="q" type="search" enterkeyhint="search" placeholder="eBay link, or 2022 Topps Chrome Albert Pujols #160" aria-label="eBay link or card name">
+        <button type="submit" id="go">Look up</button>
+      </form>
+      <div class="sstat" id="sstat" role="status"></div>
+    </div>
+  </header>
+
+  <div class="band match" id="match" hidden>
+    <div class="in">
+      <div class="mrow"><div><div class="mk">Matched card</div><h2 id="m-name"></h2><div class="sub" id="m-meta"></div></div><span class="tag" id="m-conf"></span></div>
+      <p class="sub" id="m-notes"></p>
+      <p class="sub" id="m-cert"></p>
+      <div class="alts" id="m-alts"></div>
+      <div class="srcs" id="m-src"></div>
+    </div>
+  </div>
+
+  <div class="band">
+    <div class="in cols">
+      <form id="f" autocomplete="off">
+        <fieldset>
+          <legend>Card</legend>
+          <label class="wide">Card name<input id="card" type="text" placeholder="2022 Topps Chrome Albert Pujols #160"></label>
+          <label>What you paid<small>Blank means you'd sell it raw instead</small><span class="pre" data-u="$"><input id="buy" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+          <label>Raw value<small>What it sells for ungraded</small><span class="pre" data-u="$"><input id="raw" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Graded sale prices</legend>
+          <label>PSA 10<span class="pre" data-u="$"><input id="p10" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+          <label>PSA 9<span class="pre" data-u="$"><input id="p9" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+          <label>PSA 8 or lower<small>Blank uses raw value</small><span class="pre" data-u="$"><input id="p8" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Odds</legend>
+          <label>Chance of a PSA 10<small>Modern chrome base: about 20 to 25%</small><span class="suf"><input id="gem" type="number" min="0" max="100" step="0.1" inputmode="decimal"></span></label>
+          <label>Chance of a PSA 9<small>Most of the rest</small><span class="suf"><input id="nine" type="number" min="0" max="100" step="0.1" inputmode="decimal"></span></label>
+        </fieldset>
+        <fieldset>
+          <legend>Costs</legend>
+          <label>PSA service<select id="tier">
+            <option value="31.99">Value Bulk, $31.99</option>
+            <option value="39.99">Value, $39.99</option>
+            <option value="custom">Other price</option>
+          </select></label>
+          <label>Grading fee<span class="pre" data-u="$"><input id="cost" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+          <label>Shipping per card<span class="pre" data-u="$"><input id="ship" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
+          <label>Selling fees<small>eBay final value fee</small><span class="suf"><input id="fee" type="number" min="0" max="60" step="0.01" inputmode="decimal"></span></label>
+          <label>Worth it at<small>Profit you need to bother</small><span class="pre" data-u="$"><input id="want" type="number" min="0" step="1" inputmode="decimal"></span></label>
+        </fieldset>
+        <div class="row">
+          <button type="button" id="save">Save this card</button>
+          <button type="button" class="ghost" id="copy">Copy summary</button>
+          <button type="button" class="ghost" id="reset">Clear</button>
+        </div>
+        <div class="toast" id="toast" role="status"></div>
+      </form>
+
+      <div>
+        <div class="slab" aria-live="polite">
+          <div class="label">
+            <div class="nm" id="o-name">Card</div>
+            <div class="sm" id="o-sub"></div>
+            <div class="vd" id="o-vd">Skip<small>Gavel &amp; Glove</small></div>
+          </div>
+          <div class="well">
+            <div class="big" id="o-edge">$0</div>
+            <div class="bigl" id="o-edgel">expected vs. selling raw, per card</div>
+            <div class="bars" id="o-bars"></div>
+            <p class="note">Bars show the chance of each grade. Amounts are the profit at that grade after fees, grading and shipping: over what you paid, or over selling raw if you leave that blank.</p>
+          </div>
+        </div>
+        <div class="figs" id="o-figs"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="band sec">
+    <div class="in">
+      <h2>Saved cards</h2>
+      <p class="sub">Kept in this browser. Tap a card to load it back into the calculator.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Card</th><th>Call</th><th>Expected</th><th>Paid</th><th></th></tr></thead>
+          <tbody id="list"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="band sec">
+    <div class="in">
+      <h2>How the call is made</h2>
+      <div class="how">
+        <div><h3>Every outcome is priced</h3><p>For a 10, a 9 and an 8 or lower, it takes the sale price, removes selling fees, grading and shipping, and compares that with selling the card raw.</p></div>
+        <div><h3>Weighted by the odds</h3><p>Each outcome counts by how likely you think the grade is. The total is what you'd expect to make per card you send in, over what you paid.</p></div>
+        <div><h3>Grade, borderline or skip</h3><p>Skip when selling raw beats grading. Grade when grading wins and the expected profit clears your "worth it" number. Borderline when grading wins but the profit is smaller than that.</p></div>
+      </div>
+      <p class="sub" style="margin-top:18px">Look up fills the PSA 10, PSA 9 and PSA 8 prices from the last 12 months of sales, the raw price from sold eBay listings, and the odds from the PSA pop report. An eBay link also fills what you paid from the listing price. Check the sold links before you send a card in. PSA prices as of December 2026: Value Bulk $31.99 per card, Value $39.99.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="foot"><span>Gavel &amp; Glove · Sports cards &amp; collectibles</span><a href="/">Home</a><a href="/auctions">Auction Watch</a></footer>
+
+<script>
+{
+const KEY='gg-grade-v1';
+const DEF={card:'',buy:'',raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10};
+const SAMPLE=[{card:'2025 Topps Chrome Dylan Sampson #308 Lightboard Logo',buy:3,raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10,sample:1}];
+const ids=Object.keys(DEF);
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const usd=(n,sign)=>{const a=Math.abs(n),s=a>=100?a.toFixed(0):a.toFixed(2);return (n<0?'−':sign&&n>0?'+':'')+'$'+s};
+const pct=n=>(n*100).toFixed(n<0.1?1:0)+'%';
+
+const read=()=>Object.fromEntries(ids.map(k=>[k,$(k).value]));
+const fill=o=>{ids.forEach(k=>{$(k).value=o[k]??''});calc()};
+
+function model(o){
+  const raw=num(o.raw),f=num(o.fee)/100,c=num(o.cost)+num(o.ship);
+  const p10=Math.min(Math.max(num(o.gem)/100,0),1);
+  const p9=Math.min(Math.max(num(o.nine)/100,0),1-p10);
+  const p8=1-p10-p9;
+  const pr8=o.p8===''||o.p8==null?raw:num(o.p8);
+  const R=raw*(1-f);
+  const net=p=>p*(1-f)-c-R;
+  const out=[['10',p10,num(o.p10)],['9',p9,num(o.p9)],['8−',p8,pr8]].map(([g,p,pr])=>({g,p,pr,e:net(pr)}));
+  const edge=out.reduce((s,x)=>s+x.p*x.e,0);
+  // break-even gem rate, keeping the 9s' share of the non-10s
+  const s=p10<1?p9/(1-p10):0, B=s*out[1].e+(1-s)*out[2].e, E=out[0].e;
+  let beGem=null; if(B>=0)beGem=0; else if(E>B)beGem=-B/(E-B);
+  // PSA 10 price needed at this gem rate
+  const rest=out[1].p*out[1].e+out[2].p*out[2].e;
+  const be10=p10>0?(c+R-rest/p10)/(1-f):null;
+  const spend=c, roi=edge/(spend||1);
+  const want=num(o.want);
+  // What you paid: blank counts the card at what it would net raw, so profit means "better than selling raw".
+  const paid=o.buy!==''&&o.buy!=null;
+  const buy=paid?num(o.buy):R;
+  const rawP=R-buy;               // sell it raw: profit over what you paid
+  const gradeP=rawP+edge;         // grade it, on average: profit over what you paid
+  out.forEach(x=>x.profit=x.e+rawP);
+  const call=edge<0?'Skip':gradeP>=want?'Grade':'Borderline';
+  return {out,edge,beGem,be10,roi,call,raw,R,c,f,paid,buy,rawP,gradeP};
+}
+
+function calc(){
+  const o=read(),m=model(o);
+  $('o-name').textContent=o.card.trim()||'Your card';
+  $('o-sub').textContent=`${m.paid?'Paid '+usd(m.buy)+' · ':''}raw ${usd(m.raw)} · ${num(o.gem)}% chance of a 10 · ${usd(m.c)} to grade`;
+  const col=m.call==='Grade'?'#6cc896':m.call==='Borderline'?'#D4A53A':'#ff8a7d';
+  $('o-vd').innerHTML=`<span style="color:${col}">${m.call}</span><small>Gavel &amp; Glove</small>`;
+  const big=$('o-edge'),v=m.paid?m.gradeP:m.edge;big.textContent=usd(v,1);big.className='big '+(v>=0?'pos':'neg');
+  $('o-edgel').textContent=m.paid
+    ?`expected ${m.gradeP>=0?'profit':'loss'} if you grade it, after what you paid. Selling raw: ${usd(m.rawP,1)}. Grading is ${usd(Math.abs(m.edge))} ${m.edge>=0?'better':'worse'}.`
+    :(m.edge>=0?'expected gain vs. selling raw, per card':'expected loss vs. selling raw, per card');
+  $('o-bars').innerHTML=m.out.map(x=>`<div class="bar"><b>PSA ${x.g}</b><div class="track"><div class="fill" style="width:${(x.p*100).toFixed(1)}%"></div><span>${pct(x.p)} · sells ${usd(x.pr)}</span></div><div class="v ${(m.paid?x.profit:x.e)>=0?'pos':'neg'}">${usd(m.paid?x.profit:x.e,1)}</div></div>`).join('');
+  const be=m.beGem==null?'Never':m.beGem>1?'Never':pct(m.beGem);
+  const figs=[
+    [be,'chance of a 10 needed to beat selling raw',m.beGem!=null&&m.beGem<=1&&num(o.gem)/100>=m.beGem],
+    [m.be10==null?'—':m.be10<0?'Any':usd(m.be10),'PSA 10 price needed at these odds',m.be10!=null&&num(o.p10)>=m.be10],
+    [(m.roi>=0?'+':'−')+Math.abs(m.roi*100).toFixed(0)+'%','return on the grading spend',m.roi>=0]];
+  $('o-figs').innerHTML=figs.map(([b,s,h])=>`<div class="fig${h?' hit':''}"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  return m;
+}
+
+let saved;
+try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){saved=null}
+if(!Array.isArray(saved))saved=SAMPLE.slice();
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
+function list(){
+  $('list').innerHTML=saved.length?saved.map((o,i)=>{const m=model(o),t=m.call==='Grade'?'t-g':m.call==='Borderline'?'t-b':'t-s';
+    return `<tr><td><button type="button" class="ghost" data-load="${i}" style="text-transform:none;font:600 15px Barlow,sans-serif;letter-spacing:0;border:0;padding:4px 0;text-align:left">${esc(o.card||'Untitled card')}</button>${o.sample?' <small style="color:var(--gg-muted)">(sample)</small>':''}</td><td><span class="tag ${t}">${m.call}</span></td><td class="n">${usd(m.paid?m.gradeP:m.edge,1)}</td><td class="n">${o.buy!==''&&o.buy!=null?usd(num(o.buy)):'—'}</td><td><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(o.card||'card')}">Remove</button></td></tr>`}).join('')
+  :'<tr><td colspan="5" class="empty">No saved cards yet.</td></tr>';
+}
+const toast=t=>{$('toast').textContent=t;clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').textContent='',3000)};
+
+$('f').addEventListener('input',e=>{
+  if(e.target.id==='tier'&&e.target.value!=='custom')$('cost').value=e.target.value;
+  if(e.target.id==='cost')$('tier').value=['31.99','39.99'].includes(String(num(e.target.value)))?String(num(e.target.value)):'custom';
+  calc();
+});
+$('f').addEventListener('change',e=>{if(e.target.id==='tier'&&e.target.value==='custom')$('cost').focus()});
+$('f').addEventListener('submit',e=>e.preventDefault());
+$('save').addEventListener('click',()=>{
+  const o=read(),i=saved.findIndex(x=>x.card&&x.card===o.card);
+  if(i>=0)saved[i]=o;else saved.unshift(o);
+  store();list();toast(i>=0?'Updated in saved cards.':'Saved.');
+});
+$('reset').addEventListener('click',()=>{fill({...DEF,raw:'',p10:'',p9:''});toast('Cleared. Fees and odds kept at the usual defaults.')});
+$('copy').addEventListener('click',async()=>{
+  const o=read(),m=calc();
+  const txt=`${o.card||'Card'}: ${m.call.toUpperCase()}. ${m.paid?`Paid ${usd(m.buy)}, expected ${usd(m.gradeP,1)} if graded, `:''}${usd(m.edge,1)} vs selling raw (${usd(m.raw)} raw, PSA 10 ${usd(num(o.p10))}, PSA 9 ${usd(num(o.p9))}, ${num(o.gem)}% chance of a 10, ${usd(m.c)} to grade). Chance of a 10 needed: ${m.beGem==null||m.beGem>1?'never':pct(m.beGem)}.`;
+  try{await navigator.clipboard.writeText(txt);toast('Summary copied.')}catch(e){toast(txt)}
+});
+$('list').addEventListener('click',e=>{
+  const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');
+  if(l){fill(saved[+l.dataset.load]);toast('Loaded.');$('f').scrollIntoView({block:'start'})}
+  if(d){const [x]=saved.splice(+d.dataset.del,1);store();list();toast(`Removed ${x.card||'card'}.`)}
+});
+
+fill({...SAMPLE[0]});
+list();
+
+// --- look up: the site's /api/grade reads an eBay link or a card name and finds the card's sold prices
+// on SportsCardsPro (raw, grade 8, PSA 9, PSA 10). Uses the same sign-in as the rest of the site.
+const live=t=>{const p=String(t||'').split('.');const exp=+(p[0]==='f'||p[0]==='g'?p[2]:p[0]);return exp>Date.now()?t:null};
+let token=null;
+try{token=live(localStorage.getItem('heritage-owner-token'))||live(localStorage.getItem('gg-friend-token'))}catch(e){}
+let busy=null;
+const st=(t,html)=>{$('sstat')[html?'innerHTML':'textContent']=t};
+const SIGN='Look up is for signed-in friends. <a href="/signin">Sign in</a>, or type the numbers in yourself.';
+if(!token)st(SIGN,1);
+
+async function search(q,id){
+  q=(q||'').trim();if(!q&&!id)return;
+  if(!token){st(SIGN,1);return}
+  busy?.abort();busy=new AbortController();
+  $('go').disabled=true;st(/^https?:/i.test(q)?'Reading the eBay listing and finding sold prices…':'Finding sold prices for “'+q+'”…');
+  try{
+    const r=await fetch('/api/grade?'+(id?'id='+encodeURIComponent(id):'q='+encodeURIComponent(q)),{headers:{Authorization:'Bearer '+token},signal:busy.signal});
+    const j=await r.json().catch(()=>({}));
+    if(r.status===401){token=null;st('Your sign-in has run out. <a href="/signin">Sign in again</a>.',1);return}
+    if(!r.ok)throw new Error(j.error||('Look up failed ('+r.status+')'));
+    show(j,q);
+  }catch(e){
+    if(e?.name==='AbortError')return;
+    st(e?.message||'Look up failed.');
+  }finally{$('go').disabled=false}
+}
+const n0=v=>v==null||v===''||!isFinite(+v)?'':String(Math.round(+v*100)/100);
+function show(r,q){
+  const P=r.prices||{},L=r.listing,C=r.card;
+  const any=['raw','psa10','psa9','psa8'].some(k=>P[k]!=null);
+  $('match').hidden=false;
+  const o=read();
+  o.card=C?(C.set.replace(/^\w+ Cards /i,'')+' '+C.name).trim():(L?L.title:r.query||q);
+  if(L&&L.price!=null)o.buy=n0(L.price);
+  const set=(k,v)=>{const x=n0(v);if(x!=='')o[k]=x};
+  set('raw',P.raw);set('p10',P.psa10);set('p9',P.psa9);o.p8=n0(P.psa8);
+  const pop=r.pop;if(pop&&pop.total){set('gem',pop.gemRate);set('nine',pop.nineRate)}
+  fill(o);
+  $('m-name').textContent=C?o.card:(L?L.title:r.query||q);
+  $('m-meta').textContent=[C&&C.set,pop&&pop.total?`PSA pop ${pop.total.toLocaleString()}: ${pop.gemRate}% PSA 10s, ${pop.nineRate}% 9s`:'',r.volume?r.volume.toLocaleString()+' sales a year':'',r.source==='ebay'&&r.found?r.found+' matching eBay listings':''].filter(Boolean).join(' · ');
+  const cl=$('m-conf');
+  if(C&&any){cl.textContent='Sold prices';cl.className='tag t-g'}
+  else if(any){cl.textContent='eBay asks only';cl.className='tag t-b'}
+  else{cl.textContent='No prices';cl.className='tag t-s'}
+  const N=r.counts||{},SRC={compsniper:'Sold prices, last 12 months',sportscardspro:'SportsCardsPro sold prices',ebay:'Middle asking prices'};
+  const have=[['raw','raw'],['psa10','PSA 10'],['psa9','PSA 9'],['psa8',r.source==='compsniper'?'PSA 8':'grade 8']].map(([k,l])=>P[k]!=null?`${l} ${usd(P[k])}${N[k]?` (${N[k]} sale${N[k]==1?'':'s'})`:''}`:`no ${l} price`).join(', ');
+  $('m-notes').textContent=(any?(SRC[r.source]||'Prices')+': '+have+'. ':'')+(r.note?r.note+' ':'')+(any?'Empty ones kept their old numbers.':'')+(pop&&pop.total?' Odds come from the PSA pop report.':' Odds are still your guess.');
+  $('m-cert').innerHTML=L?`From the listing <a href="${esc(L.url)}" target="_blank" rel="noopener">${esc(L.title)}</a>${L.price!=null?' · '+usd(L.price)+' went in as what you paid':''}${L.grade?' · already a '+esc(L.grade)+', so this is about regrading or cracking':''}`
+    :(C&&C.url?`<a href="${esc(C.url)}" target="_blank" rel="noopener">${r.source==='compsniper'?'PSA pop report':'See it on SportsCardsPro'}</a>`:'');
+  const alts=(r.alternatives||[]).filter(a=>a&&a.id);
+  $('m-alts').innerHTML=alts.length?'<span class="sub" style="margin:0">'+(C?'Not it? Try:':'Closest cards:')+'</span>'+alts.map(a=>`<button type="button" class="ghost" data-alt="${esc(a.id)}" style="text-transform:none;letter-spacing:0;font:500 15px Barlow,sans-serif;text-align:left;justify-self:start">${esc((a.set.replace(/^\w+ Cards /i,'')+' '+a.name).trim())}</button>`).join(''):'';
+  const src=(r.soldLinks||[]).filter(x=>/^https:\/\//.test(x.url));
+  $('m-src').innerHTML=src.length?'Check the sales yourself: '+src.map(x=>`<a href="${esc(x.url)}" target="_blank" rel="noopener">${esc(x.title)}</a>`).join(''):'';
+  st(any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.');
+}
+$('sf').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
+$('m-alts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)search($('q').value,b.dataset.alt)});
+}
+</script>
+</body>
+</html>

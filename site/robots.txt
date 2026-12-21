@@ -1,6 +1,7 @@
 User-agent: *
 Disallow: /consign
 Disallow: /auctions
+Disallow: /grade
 Disallow: /signin
 Disallow: /friend
 Disallow: /c/
