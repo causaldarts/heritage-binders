@@ -242,6 +242,18 @@ export async function ebayUserId(env) {
   const xml = await r.text();
   return r.ok ? unxml(tag(tag(xml, "User"), "UserID")) : "";
 }
+// Nolan's live listings read from his own eBay account, shaped like a Browse search result for /api/shop.
+// Used when eBay's search won't narrow to one seller. Returns null when the account isn't connected.
+export async function ownShopListings(env) {
+  const token = await userToken(env);
+  if (!token) return null;
+  return (await activeListings(env, token)).map((l) => ({
+    id: l.item_id, title: l.title, url: l.url, image: l.image, auction: l.auction, buyNow: !l.auction || l.bin > 0,
+    bestOffer: l.bestOffer, bid: l.price != null ? l.price / 100 : null, currency: "USD",
+    binPrice: l.auction && l.bin > 0 ? l.bin / 100 : null, bids: l.bids, endsAt: l.endsAt, listedAt: l.listedAt,
+    shipping: null, shipType: "", condition: "",
+  })).sort((a, b) => String(b.listedAt || "").localeCompare(String(a.listedAt || "")));
+}
 export async function ebayStatus(env) {
   const u = (await getDoc(env, USER_KEY)) || {};
   const s = (await getDoc(env, SYNC_KEY)) || {};
@@ -277,6 +289,10 @@ async function activeListings(env, token) {
         item_id: tag(x, "ItemID"), title: unxml(tag(x, "Title")), sku: unxml(tag(x, "SKU")),
         price: cents(price), image: bigImage(unxml(tag(tag(x, "PictureDetails"), "GalleryURL"))),
         url: unxml(tag(tag(x, "ListingDetails"), "ViewItemURL")) || "https://www.ebay.com/itm/" + tag(x, "ItemID"),
+        // For the public For Sale page when it reads straight from the account (see ownShopListings).
+        auction: tag(x, "ListingType") === "Chinese", bids: +tag(tag(x, "SellingStatus"), "BidCount") || 0,
+        bin: cents(tag(x, "BuyItNowPrice")), bestOffer: tag(tag(x, "BestOfferDetails"), "BestOfferEnabled") === "true",
+        endsAt: tag(tag(x, "ListingDetails"), "EndTime") || null, listedAt: tag(tag(x, "ListingDetails"), "StartTime") || null,
       });
     }
   }

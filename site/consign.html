@@ -377,9 +377,9 @@ function friendForm(f){
   ${rateFields(f?f.rate:-1)}
   ${f?`<div class="actions" style="justify-content:flex-start"><button type="button" class="ghost sm" id="reset">New private link</button><button type="button" class="ghost sm" id="resetLogin">New sign-in code</button><button type="button" class="danger sm" id="del">Delete friend</button></div>`:""}`,
   fd=>act(f?{action:"updateFriend",id:f.id,...withRate(fd)}:{action:"addFriend",...withRate(fd)},f?"Saved.":"Added "+fd.name+". Copy their link from the card."));
-  if(f)$("resetLogin").onclick=async()=>{if(await act({action:"resetLogin",id:f.id},"New sign-in code made. The old code no longer works and "+f.name+" is signed out."))$("dlg").close()};
-  if(f){$("reset").onclick=async()=>{if(await act({action:"resetLink",id:f.id},"New link made. The old one no longer works."))$("dlg").close()};
-        $("del").onclick=async()=>{if(await act({action:"deleteFriend",id:f.id},"Deleted."))$("dlg").close()}}
+  if(f)$("resetLogin").onclick=async()=>{if(!confirm("Make a new sign-in code for "+f.name+"? Their current code stops working and they're signed out."))return;if(await act({action:"resetLogin",id:f.id},"New sign-in code made. The old code no longer works and "+f.name+" is signed out."))$("dlg").close()};
+  if(f){$("reset").onclick=async()=>{if(!confirm("Make a new private link for "+f.name+"? The link they have now stops working."))return;if(await act({action:"resetLink",id:f.id},"New link made. The old one no longer works."))$("dlg").close()};
+        $("del").onclick=async()=>{if(!confirm("Delete "+f.name+"? This can't be undone."))return;if(await act({action:"deleteFriend",id:f.id},"Deleted."))$("dlg").close()}}
 }
 function soldForm(it){
   dialog(`<h3>Sold</h3><p class="muted" style="margin:0">${esc(it.title)}</p>
@@ -421,7 +421,7 @@ function editForm(it){
   ${locked?`<p class="muted">Paid out, so the sale numbers are locked. Undo the payment to change them.</p>`:""}
   <div class="actions" style="justify-content:flex-start"><button type="button" class="danger sm" id="rm">Remove card</button></div>`,
   fd=>act({action:"updateItem",id:it.id,...withRate(fd)},"Saved."));
-  $("rm").onclick=async()=>{if(await act({action:"removeItem",id:it.id},"Removed."))$("dlg").close()};
+  $("rm").onclick=async()=>{if(!confirm("Remove \u201c"+it.title+"\u201d? This can't be undone."))return;if(await act({action:"removeItem",id:it.id},"Removed."))$("dlg").close()};
 }
 function addCardsForm(f){
   dialog(`<h3>Add cards for ${esc(f.name)}</h3><p class="muted" style="margin:0">For cards you have but haven't listed, or ones going on CollX. eBay listings with ${esc(f.code)} in the Custom label add themselves.</p>
@@ -448,6 +448,7 @@ function payForm(f){
   <p class="muted" id="payStep" style="margin:10px 0 0">Tap <b>Open Venmo</b> to send it with everything filled in. Once it goes through, come back and tap <b>Mark paid</b>.</p>
   <div class="actions" style="justify-content:flex-start"><button type="button" class="gold" id="venmoGo">Open Venmo</button></div>`,
   async fd=>{
+    if(!overOk(+fd.amount))return false;
     const v=venmoUser(fd.venmo);
     if(v!==venmoUser(f.venmo))await api("/api/consign",{method:"POST",body:JSON.stringify({action:"updateFriend",id:f.id,venmo:v?"@"+v:""})}).catch(()=>{});
     return act({action:"markPaid",friendId:f.id,amount:fd.amount,method:fd.method,note:fd.note,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},`Recorded ${$$(Math.round(+fd.amount*100))} to ${f.name}.`);
@@ -455,9 +456,15 @@ function payForm(f){
   $("dok").textContent="Mark paid";
   const F=$("form").elements;
   const syncV=()=>{$("venmoGo").hidden=F.method.value!=="Venmo"};F.method.onchange=syncV;syncV();
+  // Paying more than is owed leaves a negative balance that quietly eats the friend's next sales: warn, then ask.
+  F.amount.insertAdjacentHTML("afterend",`<span class="muted" id="overWarn" hidden style="display:block;color:var(--red,#b23a2e);font-size:13px;margin-top:4px"></span>`);
+  const syncOver=()=>{const c=Math.round((+F.amount.value||0)*100),w=$("overWarn");w.hidden=!(c>owed);if(c>owed)w.textContent=`That's ${$$(c-owed)} more than the ${$$(owed)} owed.`};
+  F.amount.addEventListener("input",syncOver);syncOver();
+  function overOk(amt){const c=Math.round((+amt||0)*100);return c<=owed||confirm(`You're paying ${$$(c)} but only ${$$(owed)} is owed. The extra ${$$(c-owed)} will come out of ${f.name}'s future sales. Pay it anyway?`)}
   $("venmoGo").onclick=()=>{
     const v=venmoUser(F.venmo.value),amt=(+F.amount.value||0).toFixed(2);
     if(!v){const e=$("form").querySelector(".err");e.textContent="Add their Venmo username first.";e.hidden=false;F.venmo.focus();return}
+    if(!overOk(amt))return;
     window.open(`https://venmo.com/${encodeURIComponent(v)}?txn=pay&amount=${amt}&note=${encodeURIComponent(F.note.value)}`,"_blank","noopener");
     $("payStep").innerHTML=`Sent ${$$(Math.round(amt*100))} in Venmo? Tap <b>Mark paid</b> to record it. If it didn't go through, tap Cancel.`;
     $("dok").classList.add("gold");$("dok").focus();
@@ -519,7 +526,7 @@ function wire(){
     if(await act({action:"addCollxSales",sales:ready.map(r=>({order:r.order,friendId:r.friendId,title:r.title,sale:r.sale,received:r.received,soldAt:r.soldAt}))},`Saved ${ready.length} CollX row${ready.length===1?"":"s"}.`)){cx=cx.filter(r=>!orders.has(r.order));saveCx();render()}};
   q("[data-sold]",b=>b.onclick=()=>soldForm(I(b.dataset.sold)));
   q("[data-edit]",b=>b.onclick=()=>editForm(I(b.dataset.edit)));
-  q("[data-undo]",b=>b.onclick=()=>act({action:"undoPayout",id:b.dataset.undo},"Payment removed."));
+  q("[data-undo]",b=>b.onclick=()=>confirm("Undo this payment? Its cards go back to owed.")&&act({action:"undoPayout",id:b.dataset.undo},"Payment removed."));
   q("[data-pick]",c=>c.onchange=()=>{c.checked?picked.add(c.dataset.pick):picked.delete(c.dataset.pick)});
   if($("all"))$("all").onchange=e=>{q("[data-pick]",c=>{c.checked=e.target.checked;c.onchange()})};
   if($("link"))$("link").onclick=async()=>{const w=$("who").value;if(!w)return alertBox("Pick a friend first");if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"assign",friendId:w,ebayIds:[...picked]},`Moved ${n} to ${friendName(w)}.`))picked.clear(),render()};

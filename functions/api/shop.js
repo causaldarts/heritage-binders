@@ -6,7 +6,7 @@
 // visitors never hit eBay directly.
 import { json, getDoc, putDoc, isOwner } from "../_lib/auth.js";
 import { ebayProblem, sellerListings, sellerSports, sportFromTitle } from "../_lib/ebay.js";
-import { ebayUserId } from "../_lib/consign.js";
+import { ebayUserId, ownShopListings } from "../_lib/consign.js";
 
 const CACHE_KEY = "shop/listings";
 const SELLER_KEY = "shop/seller";
@@ -76,7 +76,12 @@ async function listings({ env }) {
   try {
     const seller = await sellerName(env);
     if (!seller) return json({ error: "The shop isn't set up yet.", items: [] }, 503);
-    const { items, total } = await sellerListings(env, seller);
+    let { items, total, ignored } = await sellerListings(env, seller);
+    // eBay's search wouldn't narrow to this seller: read the live listings from the connected account instead.
+    if (ignored) {
+      const own = await ownShopListings(env).catch(() => null);
+      if (own) { items = own; total = own.length; }
+    }
     const sports = await sellerSports(env, seller).catch(() => ({}));
     const sold = await recentSold(env);
     const doc = { at: Date.now(), seller, total, sold,

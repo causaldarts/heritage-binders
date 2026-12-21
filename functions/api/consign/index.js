@@ -93,7 +93,10 @@ const ACTIONS = {
   async deleteFriend(DB, b) {
     const n = await DB.prepare("SELECT COUNT(*) AS n FROM cs_items WHERE friend_id = ?").bind(b.id).first();
     if (n.n) throw new Error("Remove or move their cards first");
-    await DB.batch([DB.prepare("DELETE FROM cs_payouts WHERE friend_id = ?").bind(b.id), DB.prepare("DELETE FROM cs_friends WHERE id = ?").bind(b.id)]);
+    // Payments are tax records (the Taxes tab and CSV read them), so a friend who has been paid stays.
+    const p = await DB.prepare("SELECT COUNT(*) AS n FROM cs_payouts WHERE friend_id = ?").bind(b.id).first();
+    if (p.n) throw new Error("You've paid this friend before. Their payments are part of your tax records, so they can't be deleted.");
+    await DB.prepare("DELETE FROM cs_friends WHERE id = ?").bind(b.id).run();
   },
   // Link eBay listings (from the "not linked" list) to a friend.
   async assign(DB, b) {
