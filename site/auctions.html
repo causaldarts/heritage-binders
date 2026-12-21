@@ -50,6 +50,7 @@ input,select{font:inherit;color:var(--ink);background:#fffdf6;border:1px solid v
 .fl.two{grid-column:span 2}
 .form .go{grid-column:span 3;display:flex;gap:8px;justify-content:flex-end;align-items:center}
 .form .go .note{margin-right:auto}
+.form #more{display:none}
 
 /* All listings / Sleepers switch */
 .modes{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap;align-items:center}
@@ -121,6 +122,9 @@ dialog::backdrop{background:rgba(22,43,71,.45)}
   header h1{font-size:1.3rem}header .who{display:none}
   .form{grid-template-columns:1fr 1fr;padding:12px;gap:8px}
   .fl.two,.form .go{grid-column:1/-1}
+  /* Phone: only the player box shows until "Filters" is tapped, so results start on the first screen. */
+  .form.folded>.fl:not(.two){display:none}
+  .form #more{display:inline-flex}
   .row2{grid-template-columns:84px 1fr;gap:10px}
   .row2 .ph{width:84px;height:84px}
   .pr{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;text-align:left;gap:4px 10px;min-width:0}
@@ -129,7 +133,14 @@ dialog::backdrop{background:rgba(22,43,71,.45)}
   .facts{gap:2px 10px;font-size:12px}
   .ctable{font-size:13px}.ctable th,.ctable td{padding:5px 3px}
 }
+/* Same printed card-shop look as the public pages: flat paper, square corners, offset shadow. */
+html{background:var(--paper)}
+body{background:var(--paper)}
+.form,.box,.empty,dialog,.err,.signin,.it,.card,.res>div{border-radius:2px}
+button,.btn,input,select{border-radius:2px}
+.form{box-shadow:3px 3px 0 rgba(31,58,95,.12)}
 </style>
+<script src="/gg-bar.js" defer></script>
 </head>
 <body>
 <header>
@@ -213,7 +224,7 @@ function formHtml(f){
   return `<div class="modes" role="tablist"><button type="button" data-mode="all" class="${mode==="all"?"on":""}">All listings</button><button type="button" data-mode="sleepers" class="${mode==="sleepers"?"on":""}">Sleepers</button><span class="note">${mode==="sleepers"?"Misspelled and mislabeled listings most buyers never see":"Everything on eBay that matches the boxes"}</span>
   <span class="net" title="Broad also catches misspellings. Narrow keeps only titles with every word spelled right."><span>Net</span><button type="button" data-net="narrow" class="${net==="narrow"?"on":""}">Narrow</button><button type="button" data-net="broad" class="${net==="broad"?"on":""}">Broad</button></span></div>
   ${mode==="sleepers"?`<div class="explain">Type a player (up to 3, with commas) and <b>Find sleepers</b>. It looks for listings where the seller got it wrong: the <b>name misspelled</b> (Micheal Young, Chourio as Chorio), the <b>name left out</b> of the title, an <b>auto that never says auto</b>, or card words like <b>Bowmen</b> or <b>Refactor</b>. The other boxes still narrow it down.</div>`:""}
-  <form class="form" id="f" autocomplete="off">
+  <form class="form${matchMedia("(max-width:700px)").matches?" folded":""}" id="f" autocomplete="off">
   <label class="fl two">Player${mode==="sleepers"?"s":"s (commas for more than one)"}<input name="player" placeholder="e.g. Michael Young, Jackson Chourio" value="${esc(f.player)}"></label>
   <label class="fl">Team<input name="team" list="teams" placeholder="Any team" value="${esc(f.team)}"></label>
   <label class="fl">Sport<input name="sport" placeholder="Any sport" value="${esc(f.sport)}" list="sports"></label>
@@ -230,7 +241,7 @@ function formHtml(f){
   <label class="fl">Max price $<input name="max" type="number" min="0" step="1" placeholder="Any" value="${esc(f.max)}"></label>
   <label class="fl">Listing type${sel("type",[["auction","Auctions"],["bin","Buy It Now"],["all","Both"]],f.type)}</label>
   <label class="fl">Sort${sel("sort",[["ending","Ending soonest"],["bids","Ending soonest, with bids"],["fit","Best fit"],["glove","Highest Glove Score"],["new","Newly listed"],["low","Lowest price"],["high","Highest price"]],f.sort)}</label>
-  <div class="go"><span class="note" id="status"></span><button type="button" class="ghost" id="clear">Clear</button><button id="search">${mode==="sleepers"?"Find sleepers":"Search"}</button></div>
+  <div class="go"><span class="note" id="status"></span><button type="button" class="ghost" id="more" aria-expanded="false">Filters${(()=>{const n=Object.keys(DEFAULTS).filter(k=>!["mode","net","player","sport","type","sort","exclude"].includes(k)&&f[k]&&f[k]!==DEFAULTS[k]).length;return n?" ("+n+" set)":""})()}</button><button type="button" class="ghost" id="clear">Clear</button><button id="search">${mode==="sleepers"?"Find sleepers":"Search"}</button></div>
   </form><datalist id="sports"><option value="Baseball"><option value="Basketball"><option value="Football"><option value="Hockey"><option value="Soccer"></datalist>
   <datalist id="sets">${SETS.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   <div id="res"></div>`;
@@ -252,7 +263,8 @@ function start(){
     document.querySelectorAll(".net [data-net]").forEach(x=>x.classList.toggle("on",x.dataset.net===net));
     run(false);
   });
-  $("f").onsubmit=e=>{e.preventDefault();run(false)};
+  $("f").onsubmit=e=>{e.preventDefault();if(matchMedia("(max-width:700px)").matches){$("f").classList.add("folded");$("more").setAttribute("aria-expanded","false")}run(false)};
+  $("more").onclick=()=>{const fo=$("f").classList.toggle("folded");$("more").setAttribute("aria-expanded",String(!fo))};
   $("f").onchange=e=>{if(e.target.tagName==="SELECT")run(false)};
   $("clear").onclick=()=>{try{localStorage.setItem(FORM_KEY,JSON.stringify({mode}))}catch(e){}start()};
   loadTeams();

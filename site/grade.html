@@ -71,7 +71,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
 .gg-grade .bar b{font:700 16px "Barlow Condensed",sans-serif;text-transform:uppercase}
 .gg-grade .track{position:relative;height:30px;background:#cfd6dc;overflow:hidden}
 .gg-grade .fill{position:absolute;inset:0 auto 0 0;background:var(--gg-navy)}
-.gg-grade .track span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font:600 14px Barlow,sans-serif;color:#fff;white-space:nowrap;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.gg-grade .track span{position:absolute;left:8px;top:50%;transform:translateY(-50%);font:600 14px Barlow,sans-serif;color:#1f2a44;white-space:nowrap;background:rgba(255,253,246,.92);padding:1px 7px}
 .gg-grade .bar .v{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .gg-grade .v.pos{color:#2f7a52}.gg-grade .v.neg{color:#B23A2E}
 .gg-grade .note{font-size:13px;color:#4b5363;margin:10px 0 0}
@@ -113,6 +113,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
 @media(max-width:600px){.gg-grade table{font-size:14px}.gg-grade .bar{grid-template-columns:3.6em minmax(0,1fr) 4.8em;font-size:14px}.site .btn{display:none}}
 @media(prefers-reduced-motion:no-preference){.gg-grade .fill{transition:width .25s ease}}
 </style>
+<script src="/gg-bar.js" defer></script>
 </head>
 <body>
 <header class="site">
@@ -276,8 +277,10 @@ function model(o){
 
 function calc(){
   const o=read(),m=model(o);
-  $('o-name').textContent=o.card.trim()||'Your card';
-  $('o-sub').textContent=`${m.paid?'Paid '+usd(m.buy)+' · ':''}raw ${usd(m.raw)} · ${num(o.gem)}% chance of a 10 · ${usd(m.c)} to grade`;
+  // The starting card is an example: say so on the slab, so it never reads as a real result.
+  const ex=o.card.trim()===SAMPLE[0].card;
+  $('o-name').textContent=(ex?'Example: ':'')+(o.card.trim()||'Your card');
+  $('o-sub').textContent=`${ex?'Example numbers, not a look-up · ':''}${m.paid?'Paid '+usd(m.buy)+' · ':''}raw ${usd(m.raw)} · ${num(o.gem)}% chance of a 10 · ${usd(m.c)} to grade`;
   const col=m.call==='Grade'?'#6cc896':m.call==='Borderline'?'#D4A53A':'#ff8a7d';
   $('o-vd').innerHTML=`<span style="color:${col}">${m.call}</span><small>Gavel &amp; Glove</small>`;
   const big=$('o-edge'),v=m.paid?m.gradeP:m.edge;big.textContent=usd(v,1);big.className='big '+(v>=0?'pos':'neg');
@@ -357,6 +360,8 @@ async function search(q,id,deep){
     show(j,q);
   }catch(e){
     if(e?.name==='AbortError')return;
+    // Don't leave the example card showing as if it were this card's result.
+    if($('card').value.trim()===SAMPLE[0].card&&!/^https?:/i.test(q)){$('card').value=q;calc()}
     st(e?.message||'Look up failed.');
   }finally{$('go').disabled=false}
 }
