@@ -226,6 +226,7 @@ export async function onRequestGet({ request, env }) {
   const raw = String(url.searchParams.get("q") || "").replace(/\s+/g, " ").trim().slice(0, 400);
   const id = String(url.searchParams.get("id") || "").replace(/\D/g, "").slice(0, 12);
   const deep = !!id || url.searchParams.get("deep") === "1";
+  if (deep && who.role !== "owner") return json({ error: "Go deeper is for the owner only." }, 403);
   try {
     const key = "grade/v3/" + (id ? "id/" + id : (deep ? "deep/" : "quick/") + norm(raw).slice(0, 200));
     const c = await getDoc(env, key);

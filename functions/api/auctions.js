@@ -19,6 +19,7 @@ export async function onRequestGet({ request, env }) {
   try {
     if (url.searchParams.get("sold")) {
       if (soldProblem(env)) return json({ error: soldProblem(env) }, 503);
+      if (url.searchParams.get("deep") === "1" && who.role !== "owner") return json({ error: "Go deeper is for the owner only." }, 403);
       return json(await soldFor(env, url.searchParams.get("sold"), who, { deep: url.searchParams.get("deep") === "1" }));
     }
     if (url.searchParams.get("comps")) return json(await compsFor(env, url.searchParams.get("comps")));
