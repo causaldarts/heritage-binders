@@ -776,6 +776,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
 
 <script src="site-config.js"></script>
 <script src="/login.js"></script>
+<script src="/short-list.js"></script>
 <script>
 /* ===== binders: one per Topps Heritage set. Each set that is set up lives in its own file under sets/ ===== */
 const YEARS=Array.from({length:26},(_,i)=>2026-i);
@@ -1023,7 +1024,7 @@ function wantHTML(){
   const t=priceTotals();
   return `<div class="bp-head"><h2>Cards to add <span id="wantCount">(${need})</span></h2><p>${canEdit?"Bought one? Press Add and it goes into its pocket.":"The cards this binder is still missing."}${t&&need?` About <b>${money(t.need)}</b> to finish at current buy prices.`:""}</p></div>
   <div class="want-tools"><input type="search" id="wantSearch" placeholder="Search number, player or team" value="${esc(wantQ)}" aria-label="Search missing cards">${chip("all","All")}${chip("base","Base")}${chip("sp","SP")}</div>
-  ${need?`<div class="want-acts"><button type="button" class="chip" data-wa="copy">Copy numbers</button><button type="button" class="chip" data-wa="csv">CSV</button><button type="button" class="chip" data-wa="print">Print</button></div>`:""}
+  ${need?`<div class="want-acts"><button type="button" class="chip" data-wa="list">Short list</button><button type="button" class="chip" data-wa="copy">Copy numbers</button><button type="button" class="chip" data-wa="csv">CSV</button><button type="button" class="chip" data-wa="print">Print</button></div>`:""}
   <ul class="want-list" id="wantList">${wantListHTML()}</ul><div class="pg-foot"><span>Back page</span><span>${need} to go</span></div>`;
 }
 function gridHTML(){
@@ -1269,7 +1270,7 @@ function gridRows(){
 function tilesHTML(){const r=gridRows();return r.length?r.map(tileHTML).join(""):`<p class="pv-empty">No cards match.</p>`}
 function gCountText(){const r=gridRows().length;return r===cards.length?`${cards.length} cards · ${owned.size} in the binder`:`Showing ${r} of ${cards.length}`}
 function gridViewHTML(){
-  return `<div class="pv-head"><div><h2>All ${SET.year} cards</h2><p id="gCount">${gCountText()}</p></div>${gF==="need"&&cards.length>owned.size?`<div class="acts"><button type="button" class="btn" data-wa="copy">Copy numbers</button><button type="button" class="btn" data-wa="csv">CSV</button><button type="button" class="btn" data-wa="print">Print</button></div>`:""}</div>
+  return `<div class="pv-head"><div><h2>All ${SET.year} cards</h2><p id="gCount">${gCountText()}</p></div>${gF==="need"&&cards.length>owned.size?`<div class="acts"><button type="button" class="btn gold" data-wa="list">Short list</button><button type="button" class="btn" data-wa="copy">Copy numbers</button><button type="button" class="btn" data-wa="csv">CSV</button><button type="button" class="btn" data-wa="print">Print</button></div>`:""}</div>
   <div class="pv-tools"><input type="search" id="gSearch" placeholder="Search number, player or team" value="${esc(gQ)}" aria-label="Search cards">${G_FILTERS.map(([k,t])=>`<button type="button" class="chip" data-gf="${k}" aria-pressed="${gF===k}">${t}</button>`).join("")}</div>
   <div class="tiles" id="tiles">${tilesHTML()}</div>`;
 }
@@ -1394,7 +1395,7 @@ function statsHTML(){
     <section class="dcard bars"><h3>Breakdown</h3>${bar("Base",base)}${bar("Short prints",sp)}${bar("Rookies",rc)}<div class="row"><span>Your photos</span><div class="tb"><i style="width:${have?100*shots/have:0}%"></i></div><span>${shots}/${have}</span></div>
       <div class="acts"><button type="button" class="btn" data-go="teams">Team progress</button></div></section>
     <section class="dcard"><h3>Want list</h3><div class="stats"><div class="stat"><b>${need}</b><span>cards to find</span></div>${t?`<div class="stat"><b>${money(t.need)}</b><span>about, to finish</span></div>`:""}<div class="stat"><b>${need-cards.filter(c=>c.sp&&!owned.has(c.n)).length}</b><span>base missing</span></div><div class="stat"><b>${sp.length-h(sp)}</b><span>SPs missing</span></div></div>
-      ${need?`<div class="acts"><button type="button" class="btn gold" data-go="missing">Show missing</button><button type="button" class="btn" data-wa="copy">Copy numbers</button><button type="button" class="btn" data-wa="csv">CSV</button><button type="button" class="btn" data-wa="print">Print</button></div>`:""}</section>
+      ${need?`<div class="acts"><button type="button" class="btn gold" data-wa="list">Short list</button><button type="button" class="btn" data-go="missing">Show missing</button><button type="button" class="btn" data-wa="copy">Copy numbers</button><button type="button" class="btn" data-wa="csv">CSV</button><button type="button" class="btn" data-wa="print">Print</button></div>`:""}</section>
     ${(v=>v?`<section class="dcard sv"><h3>Set value</h3><div class="stats"><div class="stat"><b>${money(v.lo)}–${money(v.hi)}</b><span>complete set</span></div><div class="stat"><b>${usd(mid(v)*have/tot)}</b><span>your ${Math.floor(pct)}% share, about</span></div></div><p class="d-note">${esc(v.note)} · ${BASIS[v.basis]}.</p></section>`:"")(SETVAL[SET.year])}
   </div>`;
 }
@@ -1493,7 +1494,7 @@ $("tcdb").addEventListener("click",async e=>{
   if(await copyText(t)){b.textContent="Copied";setTimeout(()=>{b.textContent="Copy"},1600)}else toast("Your browser blocked copying.");
 });
 
-/* --- want list: copy, CSV, print --- */
+/* --- want list: short list, copy, CSV, print --- */
 function missingCards(){return cards.filter(c=>!owned.has(c.n))}
 function ranges(ns){
   const out=[]; let a=null,b=null;
@@ -1511,7 +1512,8 @@ function download(name,text,type){
 }
 async function wantAction(kind){
   const m=missingCards(); if(!m.length){toast("Nothing is missing. The set is complete.");return}
-  if(kind==="copy"){
+  if(kind==="list")ggShortList.open([{y:SET.year,miss:m}],SET.year);
+  else if(kind==="copy"){
     const t=ranges(m.map(c=>c.n).sort((a,b)=>a-b));
     toast(await copyText(t)?`Copied ${m.length} missing numbers.`:"Your browser blocked copying. Here they are: "+t.slice(0,200));
   }else if(kind==="csv"){
@@ -1783,10 +1785,16 @@ function buildJumps(){
   for(let i=99;i<cards.length-1;i+=100)h+=`<button class="btn" type="button" data-jump="${1+2*Math.floor(i/9)}">#${cards[i].n}</button>`;
   $("jumps").innerHTML=h+`<button class="btn" type="button" data-jump="${TEAM_PAGE}">Teams</button><button class="btn" type="button" data-jump="${WANT_PAGE}">Back page</button>`;
 }
-let opening=false;
+let opening=false, early=null;           // early: the binder record asked for before the page was ready to use it
+const docKey=y=>y===2026?"binder/collection":"binder/collection-"+y;
+async function readBinder(key){
+  if(early&&early.key===key){const got=early.got;early=null;const x=await got;if(x)return x}
+  const r=await api("collection?key="+encodeURIComponent(key));if(!r.ok)throw new Error("read");return r.json();
+}
 async function openSet(year){
   if(opening)return false; opening=true;
   try{
+    if(CLOUD&&!db)early={key:docKey(year),got:readBinder(docKey(year)).catch(()=>null)};   // don't wait for the checklist or the sign-in check
     if(!window.HERITAGE_SETS[year])await loadScript(READY[year]);
     const def=window.HERITAGE_SETS[year]; if(!def)throw new Error("missing");
     if($("dlg").open)$("dlg").close();
@@ -1869,14 +1877,13 @@ const photoStore={
 async function siteDb(){
   if(token){try{const r=await api("me");if(r.ok)setOwner(token);else if(r.status===401)setOwner(null)}catch(e){}}
   const wrap=(x,pend)=>({exists:!!x.exists,data:()=>x.data,metadata:{fromCache:false,hasPendingWrites:!!pend}});
-  const read=async key=>{const r=await api("collection?key="+encodeURIComponent(key));if(!r.ok)throw new Error("read");return r.json()};
   const write=async(key,d,merge)=>{
     const r=await api("collection?key="+encodeURIComponent(key)+(merge?"&merge=1":""),{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
     if(r.status===401){setOwner(null);const e=new Error("auth");e.code="auth";throw e}
     if(!r.ok){const e=new Error("write");e.code="unavailable";throw e}
   };
   return {doc:key=>({
-    get:async()=>wrap(await read(key)),
+    get:async()=>wrap(await readBinder(key)),
     set:d=>write(key,d,false),
     update:d=>write(key,d,true),
     onSnapshot:(next,err)=>{
@@ -1884,13 +1891,13 @@ async function siteDb(){
       const tick=async()=>{
         if(stop)return;
         if(document.visibilityState==="visible"){
-          try{const x=await read(key);fails=0;if(!stop)next(wrap(x,pending>0))}
+          try{const x=await readBinder(key);fails=0;if(!stop)next(wrap(x,pending>0))}
           catch(e){if(++fails===3&&!stop)err(e)}
         }
         if(!stop)setTimeout(tick,canEdit?60000:20000);
       };
       tick();
-      const vis=()=>{if(document.visibilityState==="visible"&&!stop)read(key).then(x=>{if(!stop)next(wrap(x,pending>0))}).catch(()=>{})};
+      const vis=()=>{if(document.visibilityState==="visible"&&!stop)readBinder(key).then(x=>{if(!stop)next(wrap(x,pending>0))}).catch(()=>{})};
       document.addEventListener("visibilitychange",vis);
       return ()=>{stop=true;document.removeEventListener("visibilitychange",vis)};
     }

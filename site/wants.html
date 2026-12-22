@@ -14,6 +14,7 @@
 <meta property="og:image" content="https://gavelandglove.com/brand/og-image.png">
 <meta property="og:url" content="https://gavelandglove.com/wants">
 <meta name="twitter:card" content="summary_large_image">
+<script>/* asked for first thing, while the rest of the page loads */window.WANTS=fetch("/api/missing").then(r=>{if(!r.ok)throw new Error("missing");return r.json()});WANTS.catch(()=>{})</script>
 <link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
@@ -75,6 +76,7 @@ details.set:not([open])>summary h2{margin-bottom:0}
 @media print{.have,.top{display:none}}
 </style>
 <script src="/gg-bar.js" defer></script>
+<script src="/short-list.js"></script>
 </head>
 <body>
 <header>
@@ -88,6 +90,7 @@ details.set:not([open])>summary h2{margin-bottom:0}
   <p class="lead">The cards still missing from the binders I'm building. Have any of them? I'll trade from what's <a href="/shop">for sale</a> or pay cash.</p>
   <div class="cta">
     <a class="btn red" href="https://ig.me/m/gavel_and_glove" rel="noopener">Message me on Instagram</a>
+    <button class="btn" type="button" id="short" hidden>Short list</button>
     <button class="btn ghost" type="button" id="copy">Copy the list</button>
   </div>
   <div class="tools" role="search">
@@ -96,6 +99,7 @@ details.set:not([open])>summary h2{margin-bottom:0}
     <div id="kinds" role="group" aria-label="Show" style="display:flex;flex-wrap:wrap;gap:6px"><button type="button" class="chip" data-k="all" aria-pressed="true">Every card</button><button type="button" class="chip" data-k="sp" aria-pressed="false">SPs</button><button type="button" class="chip" data-k="rc" aria-pressed="false">Rookies</button></div>
   </div>
   <p class="note" style="padding:0 0 10px;text-align:left">Have some? Tap the cards you have, then <b>I have these</b> to copy a message for Instagram.</p>
+  <p class="note" id="stale" style="padding:0 0 10px;text-align:left" hidden>Couldn't check for changes just now. This is the list from your last visit.</p>
   <div id="out" aria-live="polite"><p class="note">Loading the want list…</p></div>
   <div class="have" id="have" hidden><span id="haveN"></span><button class="btn" type="button" id="haveGo">I have these: copy a message</button><button class="btn ghost" type="button" id="haveClear" style="color:#fff8ec;border-color:#fff8ec">Clear</button></div>
   <a class="btn ghost top" href="#" id="toTop" hidden aria-label="Back to top">↑ Top</a>
@@ -104,28 +108,33 @@ details.set:not([open])>summary h2{margin-bottom:0}
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-window.HERITAGE_SETS=window.HERITAGE_SETS||{};
 let SETS=[], year="all", kind="all", openYears=null;
 const picked=new Set();   // "year#number" the visitor says they have
-const load=src=>new Promise((ok,no)=>{const t=document.createElement("script");t.src=src;t.onload=ok;t.onerror=no;document.head.append(t)});
+const SAVED="gg-wants";   // the last list this browser saw: shown at once, then checked against the server
+function use(sets){SETS=sets;if(year!=="all"&&!SETS.some(s=>String(s.y)===year))year="all";years();draw();$("#short").hidden=!SETS.length;ggShortList.update(forShort())}
 async function start(){
+  let old="";
+  try{old=localStorage.getItem(SAVED)||"";if(old){use(JSON.parse(old));fromHash()}}catch(e){old="";SETS=[]}
   try{
-    const counts=(await (await fetch("/api/summary")).json()).counts||{};
-    const ys=Object.keys(counts).map(Number).filter(y=>counts[y]>0).sort((a,b)=>b-a);
-    const got=await Promise.all(ys.map(async y=>{
-      try{
-        // Checklist and binder side by side (2026's binder is the one without a year in its name).
-        const [,r]=await Promise.all([HERITAGE_SETS[y]||load("/sets/"+y+".js"),
-          fetch("/api/collection?key="+encodeURIComponent(y===2026?"binder/collection":"binder/collection-"+y)).then(r=>r.json())]);
-        const S=HERITAGE_SETS[y]; if(!S)return null;
-        const owned=(r.data||{}).owned||{};
-        return {y,total:S.cards.length,teams:S.teams,miss:S.cards.filter(c=>owned[c[0]]!==true)};
-      }catch(e){return null}
-    }));
-    SETS=got.filter(s=>s&&s.miss.length);
-    years(); draw();
-  }catch(e){$("#out").innerHTML=`<p class="note">The want list didn't load just now. Try again in a minute.</p>`}
+    const sets=(await WANTS).sets, now=JSON.stringify(sets);
+    if(now!==old||!old)use(sets);
+    if(!old)fromHash();
+    try{localStorage.setItem(SAVED,now)}catch(e){}
+  }catch(e){
+    if(old)$("#stale").hidden=false;
+    else $("#out").innerHTML=`<p class="note">The want list didn't load just now. Try again in a minute.</p>`;
+  }
 }
+/* the short list (short-list.js): #list or #list-2025 in the address opens it, so it can be bookmarked */
+const forShort=()=>SETS.map(s=>({y:s.y,miss:s.miss.map(c=>({n:c[0],name:c[1],sp:c[3]}))}));
+const setHash=h=>{try{history.replaceState(null,"",location.pathname+location.search+h)}catch(e){}};
+function openShort(y){
+  if(!SETS.length)return;
+  y=SETS.some(s=>s.y===y)?y:SETS[0].y;
+  setHash("#list-"+y);
+  ggShortList.open(forShort(),y,{onYear:n=>setHash("#list-"+n),onClose:()=>setHash("")});
+}
+function fromHash(){const m=/^#list(?:-(\d{4}))?$/.exec(location.hash);if(m)openShort(+m[1])}
 function years(){
   if(SETS.length<2)return;
   $("#years").innerHTML=[["all","All"],...SETS.map(s=>[String(s.y),String(s.y)])].map(([k,l])=>`<button type="button" class="chip" data-y="${k}" aria-pressed="${k===year}">${l}</button>`).join("");
@@ -140,13 +149,17 @@ function draw(){
   // Only the newest year starts open (all of them once you search or filter); the rest fold up.
   if(!openYears)openYears=new Set(list.slice(0,1).map(s=>s.y));
   $("#out").innerHTML=list.length?list.map(s=>`<details class="set" data-set="${s.y}"${narrowed||openYears.has(s.y)?" open":""}><summary><h2>${s.y} Topps Heritage <small>${s.miss.length} needed of ${s.total}</small><a href="/heritage#y${s.y}">Open binder ›</a></h2></summary>
-    <ul class="list">${s.miss.map(c=>{const id=s.y+"#"+c[0];return `<li><label><input type="checkbox" data-have="${id}"${picked.has(id)?" checked":""} aria-label="I have #${c[0]} ${esc(c[1])}"><b>#${c[0]}</b><div>${esc(c[1])}${c[3]?'<i class="sp-tag">SP</i>':""}${c[4]?'<i class="rc-tag">RC</i>':""}<span>${esc(s.teams[c[2]]||"")}</span></div></label></li>`}).join("")}</ul></details>`).join("")
+    <ul class="list">${narrowed||openYears.has(s.y)?rowsHTML(s):""}</ul></details>`).join("")
     :`<p class="note">Nothing matches that.</p>`;
   haveBar();
 }
+// A folded year's cards are only drawn once it's opened.
+function rowsHTML(s){
+  return s.miss.map(c=>{const id=s.y+"#"+c[0];return `<li><label><input type="checkbox" data-have="${id}"${picked.has(id)?" checked":""} aria-label="I have #${c[0]} ${esc(c[1])}"><b>#${c[0]}</b><div>${esc(c[1])}${c[3]?'<i class="sp-tag">SP</i>':""}${c[4]?'<i class="rc-tag">RC</i>':""}<span>${esc(s.teams[c[2]]||"")}</span></div></label></li>`}).join("");
+}
 $("#q").addEventListener("input",draw);
 $("#kinds").addEventListener("click",e=>{const b=e.target.closest("[data-k]");if(!b)return;kind=b.dataset.k;document.querySelectorAll("#kinds .chip").forEach(x=>x.setAttribute("aria-pressed",String(x===b)));draw()});
-$("#out").addEventListener("toggle",e=>{const d=e.target.closest&&e.target.closest("details.set");if(d&&openYears)d.open?openYears.add(+d.dataset.set):openYears.delete(+d.dataset.set)},true);
+$("#out").addEventListener("toggle",e=>{const d=e.target.closest&&e.target.closest("details.set");if(d&&d.open&&!d.querySelector("li")){const s=shown().find(s=>s.y===+d.dataset.set);if(s)d.querySelector(".list").innerHTML=rowsHTML(s)}if(d&&openYears)d.open?openYears.add(+d.dataset.set):openYears.delete(+d.dataset.set)},true);
 $("#out").addEventListener("change",e=>{const c=e.target.closest("[data-have]");if(!c)return;c.checked?picked.add(c.dataset.have):picked.delete(c.dataset.have);haveBar()});
 function haveBar(){$("#have").hidden=!picked.size;$("#haveN").textContent=picked.size+" card"+(picked.size===1?"":"s")+" ticked"}
 $("#haveClear").addEventListener("click",()=>{picked.clear();draw()});
@@ -160,6 +173,7 @@ $("#haveGo").addEventListener("click",async()=>{
 addEventListener("scroll",()=>{$("#toTop").hidden=scrollY<1200},{passive:true});
 $("#toTop").addEventListener("click",e=>{e.preventDefault();scrollTo({top:0,behavior:"smooth"})});
 $("#years").addEventListener("click",e=>{const b=e.target.closest("[data-y]");if(!b)return;year=b.dataset.y;years();draw()});
+$("#short").addEventListener("click",()=>openShort(+year));
 $("#copy").addEventListener("click",async()=>{
   const txt="Gavel & Glove want list\n\n"+shown().map(s=>`${s.y} Topps Heritage (${s.miss.length} needed)\n`+s.miss.map(c=>`#${c[0]} ${c[1]}${c[3]?" (SP)":""}`).join("\n")).join("\n\n")+"\n\ngavelandglove.com/wants";
   try{await navigator.clipboard.writeText(txt);$("#copy").textContent="Copied"}catch(e){$("#copy").textContent="Couldn't copy"}
