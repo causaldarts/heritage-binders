@@ -24,6 +24,8 @@ binder page only downloads the cards on it.
 - `site/_routes.json` lets photos, fonts, brand art and checklists skip `functions/`. Their headers go in `site/_headers`.
 - Browsers keep photos for 30 days and fonts for a year. When you replace one, give the new file a new name.
 - `/api/shop` answers from its saved list and reads eBay again in the background once the list is 10 minutes old.
+- `/wants` makes one request, `/api/missing` (every missing card in the started binders), and first shows the list saved from the
+  last visit. The **Short list** (`site/short-list.js`, also in `/heritage`) opens by address too: `/wants#list-2025`.
 - `/consign` shows what's recorded first (`/api/consign?saved=1`), then checks eBay.
 
 ## Hosting on Cloudflare Pages
