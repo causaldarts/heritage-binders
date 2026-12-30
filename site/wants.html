@@ -166,7 +166,7 @@ $("#haveClear").addEventListener("click",()=>{picked.clear();draw()});
 $("#haveGo").addEventListener("click",async()=>{
   const by={};for(const id of picked){const [y,n]=id.split("#");(by[y]=by[y]||[]).push(+n)}
   const lines=Object.keys(by).sort((a,b)=>b-a).map(y=>{const S=SETS.find(s=>String(s.y)===y);return y+" Heritage: "+by[y].sort((a,b)=>a-b).map(n=>{const c=S&&S.miss.find(c=>c[0]===n);return "#"+n+(c?" "+c[1]:"")}).join(", ")});
-  const txt="Hi Nolan! I have these from your want list:\n"+lines.join("\n")+"\nWant to trade or buy?";
+  const txt="Hi! I have these from your want list:\n"+lines.join("\n")+"\nWant to trade or buy?";
   try{await navigator.clipboard.writeText(txt);$("#haveGo").textContent="Copied! Opening Instagram…";setTimeout(()=>{location.href="https://ig.me/m/gavel_and_glove"},900)}
   catch(e){prompt("Copy this message, then send it on Instagram:",txt)}
 });

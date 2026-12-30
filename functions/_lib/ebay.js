@@ -30,7 +30,7 @@ export function ebayProblem(env) {
   return missing.length ? "eBay setup is missing: " + missing.join(", ") : "";
 }
 // What friends and guests see instead of setting names when eBay isn't set up (the owner sees ebayProblem).
-export const EBAY_DOWN = "eBay look-ups aren't working on the site right now. Nolan will get it going again soon.";
+export const EBAY_DOWN = "eBay look-ups aren't working on the site right now. We'll get it going again soon.";
 export function ebayProblemFor(env, who) {
   const p = ebayProblem(env);
   return p && who?.role !== "owner" ? EBAY_DOWN : p;

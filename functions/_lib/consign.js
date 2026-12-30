@@ -1,6 +1,6 @@
 // Consignment tracker: friends' cards, eBay sync, payouts.
-// Money is kept in whole cents. A friend's payout on a sale = (sale - fees) - Nolan's cut.
-// Nolan's cut is a % of the net (sale - fees). By default it follows the standard tiers below, picked by the
+// Money is kept in whole cents. A friend's payout on a sale = (sale - fees) - the owner's cut.
+// The owner's cut is a % of the net (sale - fees). By default it follows the standard tiers below, picked by the
 // sale price; a friend or a card can instead have a flat %. In the database rate = -1 (TIERED) means "standard tiers".
 //
 // eBay sync needs a one-time eBay sign-in by the seller (user token), because sales and fees are private:
@@ -34,7 +34,7 @@ export async function cdb(env) {
     env.DB.prepare(`CREATE INDEX IF NOT EXISTS cs_items_ebay ON cs_items(ebay_id)`),
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_payouts (id TEXT PRIMARY KEY, friend_id TEXT NOT NULL, amount INTEGER NOT NULL,
       paid_at INTEGER NOT NULL, method TEXT, note TEXT)`),
-    // Every listing of Nolan's that the sync has seen, so new ones can be linked to a friend.
+    // Every listing of the owner's that the sync has seen, so new ones can be linked to a friend.
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS cs_ebay (item_id TEXT PRIMARY KEY, title TEXT, image TEXT, url TEXT, price INTEGER,
       sku TEXT, state TEXT, sale INTEGER, fees INTEGER, sold_at INTEGER, order_id TEXT, hidden INTEGER DEFAULT 0,
       first_seen INTEGER, last_seen INTEGER)`),
@@ -89,7 +89,7 @@ export async function cdb(env) {
 // ---------- money ----------
 const TIERS_KEY = "consign/tiers-v1";
 export const TIERED = -1;
-// Standard tiers, picked by the sale price (cents). min: the least Nolan takes on a sale in that tier.
+// Standard tiers, picked by the sale price (cents). min: the least the owner takes on a sale in that tier.
 export const TIERS = [
   { under: 5000, pct: 25, min: 150 },   // under $50: 25%, at least $1.50
   { under: 25000, pct: 20 },            // $50 to $249.99
@@ -103,9 +103,9 @@ export function parseRate(v, fallback) {
   if (v === "" || v == null) return fallback;
   return Math.min(100, Math.max(0, +v || 0));
 }
-// Nolan's cut on one sale. The tier minimum never takes more than the net.
-// The friend always gets at least this much per card (or everything after fees, if that's less): Nolan's cut gives way first.
-// Nolan, Dec 12 2026. Cards already paid out keep the numbers they were paid on.
+// The owner's cut on one sale. The tier minimum never takes more than the net.
+// The friend always gets at least this much per card (or everything after fees, if that's less): the owner's cut gives way first.
+// Since Dec 12 2026. Cards already paid out keep the numbers they were paid on.
 export const FRIEND_MIN = 100;
 export function cutOf(sale, net, rate) {
   let cut, pct, min = false;
@@ -116,12 +116,12 @@ export function cutOf(sale, net, rate) {
     cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
     pct = t.pct; min = cut > byPct;
   }
-  const most = Math.max(0, net - FRIEND_MIN);        // the most Nolan can take and still leave the friend $1
+  const most = Math.max(0, net - FRIEND_MIN);        // the most the owner can take and still leave the friend $1
   const floor = cut > most;
   if (floor) { cut = most; min = false; }
   return { cut, pct, min, floor };
 }
-// A lot: several cards sold together for one price. Nolan's cut is figured on the lot total (tier by the lot's price),
+// A lot: several cards sold together for one price. The owner's cut is figured on the lot total (tier by the lot's price),
 // the friend still gets at least $1 a card, and the sale, fees and cut are shared across the cards by asking price
 // (evenly if none has one), so each card shows its part and the totals add up exactly.
 export function lotSplit(cards, sale, fees, rate) {
@@ -149,7 +149,7 @@ export function split(item) {
   }
   if (item.lot_id && item.lot_cut != null)            // part of a lot: its share of the cut taken on the whole lot
     return { net, cut: item.lot_cut, payout: net - item.lot_cut, pct: item.lot_pct, min: false, floor: false };
-  if (item.cut_fixed != null) {                     // a dollar cut agreed for this card (Nolan, Dec 17 2026); never more than the net
+  if (item.cut_fixed != null) {                     // a dollar cut agreed for this card (Dec 17 2026); never more than the net
     const cut = Math.max(0, Math.min(item.cut_fixed, net));
     return { net, cut, payout: net - cut, pct: net > 0 ? Math.round(cut / net * 1000) / 10 : 0, min: false, floor: false, fixed: true };
   }
@@ -180,7 +180,7 @@ export function ebaySetupProblem(env) {
   const m = ["EBAY_CLIENT_ID", "EBAY_CLIENT_SECRET", "EBAY_RUNAME"].filter((k) => !env[k]);
   return m.length ? "eBay sync needs these Cloudflare settings: " + m.join(", ") : "";
 }
-// "state" sent to eBay and checked on the way back, so only a sign-in Nolan started is accepted.
+// "state" sent to eBay and checked on the way back, so only a sign-in the owner started is accepted.
 export async function makeState(env) {
   const exp = String(Date.now() + 15 * 60e3);
   return exp + "." + (await sign(env, "consign-state|" + exp));
@@ -224,7 +224,7 @@ async function userToken(env) {
   await putDoc(env, USER_KEY, u);
   return u.access;
 }
-// Nolan's eBay user name, read with his eBay sign-in (Trading API GetUser). Used by the public For sale page.
+// The owner's eBay user name, read with their eBay sign-in (Trading API GetUser). Used by the public For sale page.
 export async function ebayUserId(env) {
   const token = await userToken(env);
   if (!token) return "";
@@ -237,7 +237,7 @@ export async function ebayUserId(env) {
   const xml = await r.text();
   return r.ok ? unxml(tag(tag(xml, "User"), "UserID")) : "";
 }
-// Nolan's live listings read from his own eBay account, shaped like a Browse search result for /api/shop.
+// The owner's live listings read from their own eBay account, shaped like a Browse search result for /api/shop.
 // Used when eBay's search won't narrow to one seller. Returns null when the account isn't connected.
 export async function ownShopListings(env) {
   const token = await userToken(env);
@@ -261,7 +261,7 @@ const tag = (xml, t) => { const m = new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" 
 const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
-// All of Nolan's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.
+// All of the owner's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.
 async function activeListings(env, token) {
   const first = await activePage(token, 1);          // says how many pages there are; the rest load side by side
   const rest = await Promise.all(Array.from({ length: Math.min(first.pages, 10) - 1 }, (_, i) => activePage(token, i + 2)));
@@ -324,17 +324,17 @@ async function orders(env, token, since, until, maxPages = 10) {
 
 // ---------- sport rules ----------
 // Card Dealer Pro owns the eBay Custom label, so most listings carry no friend code. Instead, a listing's sport
-// can decide whose it is (Nolan, Dec 2026: basketball -> Ryan, football -> Nick, NASCAR -> Connor).
-// Order of say: Nolan's own choice on /consign (moving a card) > a friend code in the Custom label > sport rule.
-// Everything else is Nolan's own ("Nolan" bucket). cs_ebay.hidden: 0 = not decided yet, 1 = Nolan put it in his bucket
-// by hand (rules never take it), 2 = in Nolan's bucket because no rule matched (a later rule or code can still take it).
+// can decide whose it is (basketball, football and NASCAR each go to one friend).
+// Order of say: the owner's own choice on /consign (moving a card) > a friend code in the Custom label > sport rule.
+// Everything else is the owner's own. cs_ebay.hidden: 0 = not decided yet, 1 = the owner put it in their bucket
+// by hand (rules never take it), 2 = in the owner's bucket because no rule matched (a later rule or code can still take it).
 export const RULE_SPORTS = [
   { key: "basketball", label: "Basketball", aspect: /basketball/i, title: /\b(basketball|nba|wnba|ncaa ?b|march madness)\b/i, code: "RYANW" },
   { key: "football", label: "Football", aspect: /^(american )?football$/i, title: /\b(football|nfl)\b/i, code: "NICKW" },
   { key: "racing", label: "NASCAR / racing", aspect: /racing|nascar|motor/i, title: /\b(nascar|racing|daytona)\b/i, code: "CFLYNN" },
 ];
 const RULES_KEY = "consign/sport-rules";
-// { basketball: friendId|null, ... }. Until Nolan saves his own, each sport goes to the friend with the matching code, if any.
+// { basketball: friendId|null, ... }. Until the owner saves their own, each sport goes to the friend with the matching code, if any.
 export async function sportRules(env, DB) {
   const saved = await getDoc(env, RULES_KEY);
   if (saved) return saved;
@@ -440,14 +440,14 @@ export async function sync(env) {
           .bind(l.title, l.image, l.url, l.price, now, it.id));
         continue;
       }
-      if (seen.get(l.item_id)?.hidden === 1) continue;     // Nolan put it in his own bucket by hand
+      if (seen.get(l.item_id)?.hidden === 1) continue;     // the owner put it in their own bucket by hand
       const f = byCode.get(codeOf(l.sku)) || friendById.get(rules[sportOf.get(l.item_id)]);
       if (!f) {
-        // No friend: Nolan's card, once its sport is known (until then it shows as "checking").
+        // No friend: the owner's card, once its sport is known (until then it shows as "checking").
         if (sportOf.has(l.item_id) && !seen.get(l.item_id)?.hidden) stmts.push(DB.prepare("UPDATE cs_ebay SET hidden = 2 WHERE item_id = ?").bind(l.item_id));
         continue;
       }
-      // A relisted card: same friend, same title, waiting "with Nolan" after its last listing ended.
+      // A relisted card: same friend, same title, waiting "with the owner" after its last listing ended.
       const again = items.find((i) => i.friend_id === f.id && i.status === "holding" && i.title === l.title);
       if (again) {
         stmts.push(DB.prepare("UPDATE cs_items SET ebay_id = ?, status = 'listed', image = ?, url = ?, list_price = ?, note = NULL, updated = ? WHERE id = ?")
@@ -460,7 +460,7 @@ export async function sync(env) {
       byEbay.set(l.item_id, { ebay_id: l.item_id });
     }
 
-    // 2. Sales: fill in sale price and eBay's fee. A cancelled or refunded order puts the card back "with Nolan".
+    // 2. Sales: fill in sale price and eBay's fee. A cancelled or refunded order puts the card back "with the owner".
     const soldIds = new Set();
     for (const s of sold) {
       if (!s.item_id) continue;
@@ -476,7 +476,7 @@ export async function sync(env) {
         sold_at = excluded.sold_at, order_id = excluded.order_id, last_seen = excluded.last_seen`)
         .bind(s.item_id, s.title, s.sku, s.sale, s.fees, s.sold_at, s.order_id, now, now));
       if (it && it.id) {
-        // Don't overwrite numbers Nolan has corrected by hand on an order we've already recorded.
+        // Don't overwrite numbers the owner has corrected by hand on an order we've already recorded.
         if (it.order_id !== s.order_id) stmts.push(DB.prepare(
           "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
           .bind(s.sale, s.fees, s.sold_at, s.order_id, now, it.id));
@@ -492,7 +492,7 @@ export async function sync(env) {
       }
     }
 
-    // 3. Listings that disappeared without a sale ended unsold: the card is back "with Nolan".
+    // 3. Listings that disappeared without a sale ended unsold: the card is back "with the owner".
     for (const it of items) {
       if (it.status === "listed" && it.ebay_id && !liveIds.has(it.ebay_id) && !soldIds.has(it.ebay_id)) {
         stmts.push(DB.prepare("UPDATE cs_items SET status = 'holding', note = 'Listing ended without a sale', updated = ? WHERE id = ?").bind(now, it.id));
@@ -519,13 +519,13 @@ export async function syncIfStale(env, minutes) {
 // ---------- a whole year of eBay sales ----------
 // The regular sync only looks back a few days. This pulls every eBay sale of the year, works out each card's sport
 // (eBay's Sport item specific via GetItem, else the title), and gives it to a friend by the same rules as new listings:
-// a friend code in the Custom label, else the sport rule. Everything else stays Nolan's. A card Nolan already moved by
+// a friend code in the Custom label, else the sport rule. Everything else stays the owner's. A card the owner already moved by
 // hand, or that's already on a friend's list, is left alone. Run it again any time: it only adds what's missing.
 // Each call does a slice of the work (Cloudflare caps outside calls per request), so the owner page calls it until done.
 const IMPORT_KEY = (y) => "consign/import-" + y;
-export const TIERS_FROM = Date.UTC(2026, 11, 11, 6, 0);    // before the tiers, Nolan took a flat 20%
+export const TIERS_FROM = Date.UTC(2026, 11, 11, 6, 0);    // before the tiers, the owner took a flat 20%
 export const TRACKER_FROM = Date.UTC(2026, 11, 10, 6, 0);  // sales before the tracker existed were paid outside it
-const yearRange = (y) => [Date.UTC(y, 0, 1, 6), Date.UTC(y + 1, 0, 1, 6)];   // Jan 1 to Jan 1, Nolan's time (Central)
+const yearRange = (y) => [Date.UTC(y, 0, 1, 6), Date.UTC(y + 1, 0, 1, 6)];   // Jan 1 to Jan 1, Central time
 async function itemDetails(env, token, itemId) {
   const body = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
 <ItemID>${String(itemId).replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics></GetItemRequest>`;
@@ -589,7 +589,7 @@ export async function importYear(env, year, { restart } = {}) {
     if (d?.image && !e.image) e.image = d.image;
     stmts.push(DB.prepare("UPDATE cs_ebay SET sport = ?, image = COALESCE(image, ?) WHERE item_id = ?").bind(e.sport, d?.image || null, e.item_id));
   }
-  // 3. Give each sorted sale to its friend; the rest are Nolan's.
+  // 3. Give each sorted sale to its friend; the rest are the owner's.
   for (const e of open) {
     const coded = byCode.get(codeOf(e.sku));
     if (!coded && e.sport == null) continue;                 // not checked yet: next call
@@ -609,10 +609,10 @@ export async function importYear(env, year, { restart } = {}) {
   await putDoc(env, IMPORT_KEY(year), st);
   const added = (await DB.prepare(`SELECT f.name, COUNT(*) AS n FROM cs_items i JOIN cs_friends f ON f.id = i.friend_id
     WHERE i.platform = 'ebay' AND i.sold_at >= ? AND i.sold_at < ? GROUP BY f.name ORDER BY f.name`).bind(from, to).all()).results;
-  const nolan = (await DB.prepare(`SELECT COUNT(*) AS n FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
+  const mine = (await DB.prepare(`SELECT COUNT(*) AS n FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
     WHERE i.id IS NULL AND e.state = 'sold' AND e.sold_at >= ? AND e.sold_at < ?`).bind(from, to).first()).n;
   return { year, orders: st.orders, more: !!st.more, remaining, checked: batch.length,
-    friends: Object.fromEntries(added.map((r) => [r.name, r.n])), nolan, done: !remaining };
+    friends: Object.fromEntries(added.map((r) => [r.name, r.n])), mine, done: !remaining };
 }
 export async function importStatus(env, year) { return (await getDoc(env, IMPORT_KEY(year))) || null; }
 
@@ -643,7 +643,7 @@ export function totals(items, payouts) {
 }
 // ---------- consignment agreement ----------
 // Change AGREEMENT_VERSION whenever the wording changes: friends are then asked to accept again.
-export const AGREEMENT_VERSION = "2026-12-12";
+export const AGREEMENT_VERSION = "2026-12-29";
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 function cutWords(rate) {
   if (!isTiered(rate)) return `${+rate}% of what's left`;
@@ -657,7 +657,7 @@ function cutWords(rate) {
 }
 export function agreementTerms(friendName, rate) {
   return [
-    `This is between ${friendName} ("you") and Nolan at Gavel & Glove ("me") for the cards you leave with me to sell.`,
+    `This is between ${friendName} ("you") and Gavel & Glove ("me") for the cards you leave with me to sell.`,
     "Your cards stay yours until they sell. I'm holding them and selling them for you.",
     "I list your cards on eBay and CollX, and sometimes sell them in person. I set prices at current market value, and I'll check with you first on any card you ask me to.",
     `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest, and always at least $1 a card (or everything after fees, if a card brings in less than that).`,
@@ -672,7 +672,7 @@ export function agreementTerms(friendName, rate) {
 async function agreementOf(DB, friendId) {
   return DB.prepare("SELECT version, name, accepted_at, terms FROM cs_agreements WHERE friend_id = ? ORDER BY accepted_at DESC LIMIT 1").bind(friendId).first();
 }
-// The typed name has to share a word with the friend's name ("Nick" and "Nicholas Williamson" both pass for Nick Williamson).
+// The typed name has to share a word with the friend's name ("Sam" and "Samuel Jones" both pass for Sam Jones).
 export function nameFits(typed, name) {
   const ws = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
   const a = ws(typed), b = ws(name);

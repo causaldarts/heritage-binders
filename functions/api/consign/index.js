@@ -38,7 +38,7 @@ async function state(env) {
     payouts: P.map((p) => ({ id: p.id, friendId: p.friend_id, amount: p.amount, paidAt: p.paid_at, method: p.method || "", note: p.note || "" })),
     inbox: inbox.results.map((e) => ({ ebayId: e.item_id, title: e.title, image: e.image || "", url: e.url || "https://www.ebay.com/itm/" + e.item_id,
       price: e.price, sku: e.sku || "", state: e.state, sale: e.sale, fees: e.fees, soldAt: e.sold_at,
-      sport: e.sport, bucket: e.hidden ? "nolan" : "checking" })),
+      sport: e.sport, bucket: e.hidden ? "mine" : "checking" })),
     rules: await sportRules(env, DB), ruleSports: RULE_SPORTS.map(({ key, label }) => ({ key, label })),
     ebay: await ebayStatus(env),
     imported: await importStatus(env, new Date(Date.now() - 6 * 36e5).getUTCFullYear()),
@@ -61,7 +61,7 @@ export async function onRequestGet({ request, env }) {
 }
 
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
-// CollX orders from its sales export that Nolan sorted as his own (friends' ones live on as cards, order_id "collx:<order>").
+// CollX orders from its sales export that the owner sorted as their own (friends' ones live on as cards, order_id "collx:<order>").
 const COLLX_MINE = "consign/collx-mine";
 // A date from a form ("2026-05-14") as noon Central time that day; blank or bad means now.
 const dateOf = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || "")); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], 18) : Date.now(); };
@@ -134,7 +134,7 @@ const ACTIONS = {
   async updateItem(DB, b) {
     const it = await DB.prepare("SELECT * FROM cs_items WHERE id = ?").bind(b.id).first();
     if (!it) throw new Error("Card not found");
-    if (b.friendId === "nolan") {                    // Move it to Nolan's own cards: rules won't take it back.
+    if (b.friendId === "mine") {                    // Move it to the owner's own cards: rules won't take it back.
       if (it.payout_id) throw new Error("This card is part of a payout. Undo the payout first.");
       const stmts = [DB.prepare("DELETE FROM cs_items WHERE id = ?").bind(it.id)];
       if (it.ebay_id) stmts.push(DB.prepare("UPDATE cs_ebay SET hidden = 1 WHERE item_id = ?").bind(it.ebay_id));
@@ -203,7 +203,7 @@ const ACTIONS = {
       VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, title, ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx",
       sale, Math.max(0, sale - got), when < TIERS_FROM && f.rate < 0 ? 20 : f.rate, when, now, now).run();
   },
-  // Sorted rows from CollX's sales export: each goes to a friend as a sold card, or is marked as Nolan's own.
+  // Sorted rows from CollX's sales export: each goes to a friend as a sold card, or is marked as the owner's own.
   // An order can be split into several rows (cards for different friends); each row has its own amounts.
   async addCollxSales(DB, b, env) {
     const rows = (Array.isArray(b.sales) ? b.sales : []).slice(0, 300);
@@ -214,7 +214,7 @@ const ACTIONS = {
     for (const r of rows) {
       const order = str(r.order, 40).replace(/[^\w-]/g, "");
       if (!order) continue;
-      if (r.friendId === "nolan") { if (!mine.orders.includes(order)) mine.orders.push(order); continue; }
+      if (r.friendId === "mine") { if (!mine.orders.includes(order)) mine.orders.push(order); continue; }
       const f = friends.get(r.friendId);
       if (!f) throw new Error("Pick who each CollX order belongs to");
       const got = cents(r.received), sale = cents(r.sale) ?? got;
@@ -228,7 +228,7 @@ const ACTIONS = {
     if (stmts.length) await DB.batch(stmts);
     await putDoc(env, COLLX_MINE, mine);
   },
-  // Sales from before the tracker that Nolan already paid outside it: one payment record that covers exactly those cards.
+  // Sales from before the tracker that the owner already paid outside it: one payment record that covers exactly those cards.
   async paidBefore(DB, b) {
     const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(b.friendId).first();
     if (!f) throw new Error("Friend not found");
