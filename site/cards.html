@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Cards">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Cards</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{
+  --paper:#f3ebda;--surface:#fbf6ea;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--body);line-height:1.45}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:3px solid var(--navy);background:var(--surface)}
+header img{width:44px;height:44px;display:block}
+h1{margin:0;flex:1;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+h2{margin:0 0 6px;font:700 1.25rem/1.15 var(--cond);letter-spacing:.02em;color:var(--navy)}
+main{max-width:1100px;margin:0 auto;padding:14px 12px 120px}
+p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}a{color:var(--navy)}
+label{display:block;font-weight:600;margin-top:12px}
+input[type=text],input[type=search]{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
+label input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--navy)}
+button,.btn{font:600 1.05rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:10px 14px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button.warn{background:transparent;color:var(--red);border:1.5px solid var(--red)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--navy);border:1.5px solid var(--line-2);padding:8px 12px}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
+.tabs .end{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 10px;align-items:start}
+.c{display:block;padding:0;min-height:0;background:none;color:var(--ink);text-align:left;text-transform:none;letter-spacing:0;font:500 .88rem/1.25 var(--body);position:relative}
+.c .im{display:block;aspect-ratio:5/7;background:#e4d8bb;border:1px solid var(--line-2);overflow:hidden}
+.c img{width:100%;height:100%;object-fit:contain;display:block}
+.c .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:5px;overflow-wrap:anywhere}
+.c small{color:var(--muted);font-size:.8rem;display:block}
+.c[aria-pressed=true] .im{outline:4px solid var(--red);outline-offset:-1px}
+.c .tick{position:absolute;top:6px;right:6px;background:var(--red);color:#fff8ec;font:700 .95rem/26px var(--cond);min-width:26px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:3px solid var(--navy);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.bar>div{max-width:1100px;margin:0 auto}.bar p{margin:0 0 8px}
+.err,.ok{padding:9px 11px;margin:10px 0;border:1px solid #d79b8f;background:#f6d9d2;color:#7a2219}.ok{border-color:#9dbba9;background:#e2eee5;color:#234a37}
+.empty{border:1px solid var(--line-2);background:var(--surface);padding:18px;margin-top:12px}.empty ol{padding-left:20px;margin:8px 0}.empty li{margin:6px 0}
+dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);padding:16px;max-width:620px;width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto}dialog::backdrop{background:rgba(22,43,71,.5)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.two img{width:100%;display:block;background:#e4d8bb;border:1px solid var(--line-2)}.two figcaption{font-size:.85rem;color:var(--muted);margin-top:3px}figure{margin:0}
+.pair{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.pair b{font:700 1.1rem var(--cond);color:var(--navy)}
+.pair img{width:100%;max-height:190px;object-fit:contain;display:block;background:#e4d8bb}
+.pair .none{border:1.5px dashed var(--line-2);color:var(--muted);display:grid;place-items:center;min-height:90px;text-align:center;font-size:.9rem;padding:6px}
+.pair .acts{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap}.pair .acts button{flex:1;padding:6px 8px;font-size:.95rem}
+progress{width:100%;height:12px;accent-color:var(--navy)}
+@media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+</style>
+</head>
+<body>
+<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Cards</h1><button id="add" hidden>Add photos</button></header>
+<main id="main"><p class="note">Loading…</p></main>
+<input type="file" id="files" accept="image/*" multiple hidden>
+<dialog id="review" aria-labelledby="rT"></dialog>
+<dialog id="card" aria-labelledby="cT"></dialog>
+<script src="/gg-bar.js" defer></script>
+<script>
+// The owner's card photo library. Photos come in from the iPhone's Photos app (front, back, front, back...), get
+// trimmed to the card, and are kept on the site (functions/api/cards). To list a card: find it, tap Save to phone,
+// and its photos are the newest ones in Photos, ready to pick in eBay or Card Dealer Pro.
+const $=id=>document.getElementById(id), KEY="heritage-owner-token", BOXKEY="gg-cards-box";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const n1=(n,w)=>n.toLocaleString()+" "+w+(n===1?"":"s");
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}};
+const token=store(KEY);
+let cards=[],reader=false,tab="have",q="",shown=60,picking=false,picked=[],msg="",bad=false,readLeft=0;
+
+async function api(method,path,body,raw){
+  const h={Authorization:"Bearer "+token};
+  if(body&&!raw){h["Content-Type"]="application/json";body=JSON.stringify(body)}
+  let r;try{r=await fetch("/api/cards"+path,{method,headers:h,body,cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){signin();throw new Error("Sign in again to keep going.")}
+  if(!r.ok)throw new Error(j.error||"That didn't work. Try again.");
+  return j;
+}
+function signin(){$("add").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/cards">Sign in</a></div>`}
+function say(t,isBad){msg=t;bad=!!isBad;draw()}
+
+/* ---------- the grid ---------- */
+const words=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
+function list(){
+  const w=words(q);
+  return cards.filter(c=>(tab==="noname"?!c.title:c.status===tab)&&(!w.length||w.every(x=>words(c.title+" "+c.box).join(" ").includes(x))));
+}
+function shell(){
+  $("add").hidden=false;
+  $("main").innerHTML=`<div id="note"></div><label for="q" style="position:absolute;left:-9999px">Search cards</label><input type="search" id="q" placeholder="Search player, set, box" autocomplete="off" autocorrect="off"><div class="tabs" id="tabs"></div><div id="grid"></div><div id="bar"></div>`;
+  $("q").oninput=e=>{q=e.target.value;shown=60;draw()};
+  draw();
+}
+function draw(){
+  if(!$("grid"))return;
+  const count=s=>cards.filter(c=>c.status===s).length, noname=cards.filter(c=>!c.title).length, L=list();
+  if(tab==="noname"&&!noname)return tab="have",draw();
+  $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(readLeft?`<p class="note" role="status">Naming ${n1(readLeft,"card")}…</p>`:"");
+  $("tabs").innerHTML=[["have","To list",count("have")],["listed","Listed",count("listed")]].concat(noname?[["noname","No name",noname]]:[]).map(([k,t,n])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t} ${n.toLocaleString()}</button>`).join("")+(cards.length?`<button class="end" id="pick" aria-pressed="${picking}">${picking?"Cancel":"Select"}</button>`:"");
+  $("grid").innerHTML=!cards.length?`<div class="empty"><h2>Add your first cards</h2><ol><li>In the Camera app, photograph each card on a plain surface that isn't the color of its border: front, then back, then the next card.</li><li>Tap Add photos and pick them all. They're paired up for you.</li><li>When you want to list one, find it here and tap Save to phone.</li></ol></div>`
+    :(tab==="noname"&&reader&&!readLeft?`<p><button class="ghost" id="nameAll">Name ${n1(noname,"card")} from the photos</button></p>`:"")+(L.length?`<div class="grid">${L.slice(0,shown).map(tile).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:16px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${q?`Nothing here matches “${esc(q)}”.`:"No cards here."}</p>`);
+  if($("pick"))$("pick").onclick=()=>{picking=!picking;picked=[];msg="";draw()};
+  if($("more"))$("more").onclick=()=>{shown+=120;draw()};
+  if($("nameAll"))$("nameAll").onclick=()=>nameCards(cards.filter(c=>!c.title));
+  drawBar();
+}
+function tile(c){
+  const i=picked.indexOf(c.id);
+  return `<button class="c" data-id="${c.id}"${picking?` aria-pressed="${i>=0}"`:""}><span class="im"><img src="/api/cards/thumb?id=${c.id}" alt="" loading="lazy"></span>${i>=0?`<span class="tick">${i+1}</span>`:""}<span class="t">${esc(c.title||"No name yet")}</span>${c.box?`<small>${esc(c.box)}</small>`:""}</button>`;
+}
+$("main").onclick=e=>{
+  const t=e.target.closest("[data-tab]"), c=e.target.closest("[data-id]");
+  if(t){tab=t.dataset.tab;shown=60;msg="";return draw()}
+  if(!c)return;
+  const id=c.dataset.id;
+  if(!picking)return openCard(id);
+  if(picked.includes(id))picked=picked.filter(x=>x!==id);
+  else if(picked.length>=MAXPICK)return say(`That's ${MAXPICK} cards, the most for one go. Save these, then pick the next ones.`);
+  else picked.push(id);
+  if(msg){msg="";return draw()}
+  for(const b of document.querySelectorAll(".c")){        // marks only, so the pictures don't reload
+    const i=picked.indexOf(b.dataset.id),k=b.querySelector(".tick");
+    b.setAttribute("aria-pressed",i>=0);if(k)k.remove();
+    if(i>=0)b.querySelector(".im").insertAdjacentHTML("afterend",`<span class="tick">${i+1}</span>`);
+  }
+  drawBar();
+};
+
+/* ---------- photos back to the phone ---------- */
+// iPhones only open the share sheet straight from a tap, so the photos have to be here before the button is pressed.
+const MAXPICK=25, got=new Map();     // photo id -> Promise<Blob>
+function fetchPhoto(id){
+  if(!got.has(id)){
+    const p=fetch("/_blob/"+id).then(r=>{if(!r.ok)throw new Error();return r.blob()});
+    p.catch(()=>got.delete(id));got.set(id,p);
+    if(got.size>120)got.delete(got.keys().next().value);
+  }
+  return got.get(id);
+}
+const slug=c=>(c.title||"card "+c.id.slice(0,6)).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,70);
+async function filesFor(list){
+  const out=[];
+  for(const [i,c] of list.entries())for(const side of ["front","back"])if(c[side]){
+    const b=await fetchPhoto(c[side]), num=list.length>1?String(i+1).padStart(2,"0")+"-":"";
+    out.push(new File([b],num+slug(c)+"-"+side+".jpg",{type:b.type||"image/jpeg",lastModified:Date.now()}));
+  }
+  return out;
+}
+// "shared" | "saved" (downloaded, on a computer) | "" (closed without saving)
+async function toPhone(files){
+  if(navigator.maxTouchPoints>0&&navigator.canShare&&navigator.canShare({files})){
+    try{await navigator.share({files});return "shared"}
+    catch(e){if(e.name==="AbortError")return "";throw new Error("The phone didn't open the share sheet. Press and hold a photo, then tap Save to Photos.")}
+  }
+  for(const f of files){const a=document.createElement("a"),u=URL.createObjectURL(f);a.href=u;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(u),6e4);await new Promise(r=>setTimeout(r,250))}
+  return "saved";
+}
+let ready=null,readyFor="",savedN=0;
+function drawBar(){
+  const el=$("bar");
+  if(!picking){el.innerHTML="";readyFor="";return}
+  const key=picked.join(), L=picked.map(id=>cards.find(c=>c.id===id)).filter(Boolean), photos=L.reduce((n,c)=>n+(c.back?2:1),0);
+  if(key!==readyFor){
+    readyFor=key;ready=null;savedN=0;
+    if(L.length)filesFor(L).then(f=>{if(readyFor===key){ready=f;drawBar()}},()=>{if(readyFor===key){readyFor="";say("Some photos didn't load. Check your connection, then tap Select and try again.",true)}});
+  }
+  el.innerHTML=`<div class="bar"><div><p>${!L.length?"Tap the cards you want. Photos save in the order you tap.":savedN?`Photos saved. Pick the newest ${savedN} in eBay or Card Dealer Pro.`:`${n1(L.length,"card")}, ${n1(photos,"photo")}`}</p><div class="row"><button id="bSave"${ready?"":" disabled"}>${L.length&&!ready?"Getting photos…":"Save to phone"}</button><button class="ghost" id="bMark"${L.length?"":" disabled"}>Mark ${tab==="listed"?"not listed":"listed"}</button></div></div></div>`;
+  $("bSave").onclick=async()=>{try{const f=ready;if(await toPhone(f)){savedN=f.length;drawBar()}}catch(e){say(e.message,true)}};
+  $("bMark").onclick=async()=>{const st=tab==="listed"?"have":"listed",ids=picked.slice();if(await change(ids,{status:st})){picking=false;picked=[];say(`${n1(ids.length,"card")} moved to ${st==="listed"?"Listed":"To list"}.`)}};
+}
+async function change(ids,patch){
+  try{await api("PATCH","",{ids,...patch});cards.forEach(c=>{if(ids.includes(c.id))Object.assign(c,patch)});return true}
+  catch(e){say(e.message,true);return false}
+}
+
+/* ---------- one card ---------- */
+function openCard(id){
+  const c=cards.find(x=>x.id===id),d=$("card");if(!c)return;
+  let files=null;
+  d.innerHTML=`<h2 id="cT">${esc(c.title||"No name yet")}</h2><div class="two">${["front","back"].filter(s=>c[s]).map(s=>`<figure><img src="/_blob/${c[s]}" alt="${s==="front"?"Front":"Back"} of the card"><figcaption>${s==="front"?"Front":"Back"}</figcaption></figure>`).join("")}</div>
+  <div class="row"><button id="cSave" disabled>Getting photos…</button><button class="ghost" id="cMark">${c.status==="listed"?"Mark not listed":"Mark listed"}</button></div>
+  <p id="cMsg" role="status" class="note"></p>
+  <label for="cName">Name</label><input type="text" id="cName" maxlength="120" value="${esc(c.title)}" placeholder="2024 Bowman Chrome Paul Skenes" autocomplete="off">
+  <label for="cBox">Where it is</label><input type="text" id="cBox" maxlength="60" value="${esc(c.box)}" placeholder="Box 3" autocomplete="off">
+  <div class="row" style="margin-top:14px"><button class="ghost" id="cCopy">Copy name</button><button class="warn" id="cDel">Delete</button><button class="ghost" id="cClose">Close</button></div>`;
+  const note=t=>{if($("cMsg"))$("cMsg").textContent=t};
+  const save=async()=>{
+    const title=$("cName").value.replace(/\s+/g," ").trim(),box=$("cBox").value.replace(/\s+/g," ").trim();
+    if(title===c.title&&box===c.box)return true;
+    try{await api("PATCH","",{ids:[id],title,box});Object.assign(c,{title,box});$("cT").textContent=title||"No name yet";note("Saved.");return true}catch(e){note(e.message);return false}
+  };
+  $("cName").onchange=$("cBox").onchange=save;
+  const load=()=>filesFor([c]).then(f=>{files=f;$("cSave").disabled=false;$("cSave").textContent="Save to phone"},()=>{$("cSave").disabled=false;$("cSave").textContent="Try again";note("The photos didn't load. Check your connection.")});
+  load();
+  $("cSave").onclick=async()=>{
+    if(!files){$("cSave").disabled=true;note("");return load()}
+    try{const how=await toPhone(files);if(how)note(how==="shared"?`Done. If you chose Save Image${files.length>1?"s":""}, ${files.length>1?"they're the newest photos":"it's the newest photo"} on your phone. Pick ${files.length>1?"them":"it"} in eBay or Card Dealer Pro.`:"Downloaded.")}catch(e){note(e.message)}
+  };
+  $("cMark").onclick=async()=>{if(await save()&&await change([id],{status:c.status==="listed"?"have":"listed"})){d.close();say(`Moved to ${c.status==="listed"?"Listed":"To list"}.`)}};
+  $("cCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("cName").value);note("Name copied.")}catch(e){$("cName").select();note("Press Copy to copy the name.")}};
+  let sure=false;
+  $("cDel").onclick=async()=>{
+    if(!sure){sure=true;$("cDel").textContent="Tap to delete";note("This removes the card and its photos from the site for good.");return}
+    try{await api("DELETE","",{ids:[id]});cards=cards.filter(x=>x.id!==id);d.close();say("Card deleted.")}catch(e){note(e.message)}
+  };
+  $("cClose").onclick=async()=>{if(await save())d.close()};
+  d.onclose=()=>draw();
+  d.showModal();
+}
+
+/* ---------- adding photos ---------- */
+const EDGE=1600;                                  // eBay's zoom size
+function canvas(w,h){const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c}
+function paint(src,sx,sy,sw,sh,edge){
+  const k=Math.min(1,edge/Math.max(sw,sh)),c=canvas(sw*k,sh*k),g=c.getContext("2d");
+  g.imageSmoothingQuality="high";g.drawImage(src,sx,sy,sw,sh,0,0,c.width,c.height);return c;
+}
+const jpeg=(c,qual)=>new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(new Error("photo")),"image/jpeg",qual));
+const b64=(c,qual)=>c.toDataURL("image/jpeg",qual).split(",")[1];
+// Finds the card on a plain background: what differs from the colour around the edge of the photo. Gives null, and
+// the photo stays whole, unless that is one block with the proportions of a card or a graded slab.
+function findCard(bmp){
+  const c=paint(bmp,0,0,bmp.width,bmp.height,360),w=c.width,h=c.height,d=c.getContext("2d").getImageData(0,0,w,h).data;
+  const m=Math.max(2,Math.round(Math.min(w,h)*.025)),edge=[[],[],[]];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(x<m||y<m||x>=w-m||y>=h-m){const i=(y*w+x)*4;for(let k=0;k<3;k++)edge[k].push(d[i+k])}
+  const mid=edge.map(a=>a.sort((p,r)=>p-r)[a.length>>1]);
+  const spread=edge.reduce((s,a)=>s+a[Math.floor(a.length*.9)]-a[Math.floor(a.length*.1)],0)/3;
+  if(spread>70)return null;                       // a busy background
+  const cut=Math.max(60,spread*2),rows=new Uint16Array(h),cols=new Uint16Array(w);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const i=(y*w+x)*4;if(Math.abs(d[i]-mid[0])+Math.abs(d[i+1]-mid[1])+Math.abs(d[i+2]-mid[2])>cut){rows[y]++;cols[x]++}}
+  const span=(a,min)=>{let s=-1,e=-1;for(let i=0;i<a.length;i++)if(a[i]>=min){if(s<0)s=i;e=i+1}return s<0?null:[s,e]};
+  const X=span(cols,h*.1),Y=span(rows,w*.1);if(!X||!Y)return null;
+  const bw=X[1]-X[0],bh=Y[1]-Y[0],shape=Math.min(bw,bh)/Math.max(bw,bh);
+  if(shape<.52||shape>.82||bw*bh<w*h*.06)return null;
+  const pad=Math.max(bw,bh)*.02,k=bmp.width/w,x0=Math.max(0,X[0]-pad),y0=Math.max(0,Y[0]-pad);
+  return [x0*k,y0*k,(Math.min(w,X[1]+pad)-x0)*k,(Math.min(h,Y[1]+pad)-y0)*k];
+}
+async function prepare(file,trim){
+  const bmp=await createImageBitmap(file),r=(trim&&findCard(bmp))||[0,0,bmp.width,bmp.height],c=paint(bmp,...r,EDGE);
+  if(bmp.close)bmp.close();
+  const blob=await jpeg(c,.88);
+  return {blob,url:URL.createObjectURL(blob),thumb:b64(paint(c,0,0,c.width,c.height,300),.72)};
+}
+// Photos in the order they were taken: by number when the names are the camera's (IMG_1234), else as they were picked.
+function inOrder(files){
+  const p=files.map(f=>/^(\D*)(\d+)\D*$/.exec(f.name.replace(/\.[^.]*$/,"")));
+  if(!p.every(m=>m&&m[1]===p[0][1])||new Set(p.map(m=>m[2])).size<files.length)return files;
+  return files.map((f,i)=>[+p[i][2],f]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+}
+let pics=[],pairs=[],source=[],fronts=false,trim=true,run=0,busy=false;
+$("add").onclick=()=>{$("files").value="";$("files").click()};
+$("files").onchange=e=>{const f=[...e.target.files];if(f.length){source=inOrder(f);prep()}};
+async function prep(){
+  const mine=++run,d=$("review");pics.forEach(p=>URL.revokeObjectURL(p.url));pics=[];let failed=0;
+  if(!d.open)d.showModal();
+  d.onclose=()=>{run++;pics.forEach(p=>URL.revokeObjectURL(p.url));pics=[];source=[]};
+  d.oncancel=e=>{if(busy)e.preventDefault()};
+  for(const [i,f] of source.entries()){
+    d.innerHTML=`<h2 id="rT">Getting photos ready</h2><p class="note" role="status">${i+1} of ${source.length}</p><progress max="${source.length}" value="${i}"></progress>`;
+    let p=null;try{p=await prepare(f,trim)}catch(err){failed++}
+    if(mine!==run){if(p)URL.revokeObjectURL(p.url);return}
+    if(p)pics.push(p);
+  }
+  pairUp();review(failed?`${n1(failed,"photo")} couldn't be opened and ${failed===1?"was":"were"} left out. Check the pairs below.`:"");
+}
+function pairUp(){pairs=[];for(let i=0;i<pics.length;i+=fronts?1:2)pairs.push(fronts?[pics[i]]:[pics[i],pics[i+1]].filter(Boolean))}
+function review(err){
+  const d=$("review"),top=d.scrollTop,box=$("rBox")?$("rBox").value:store(BOXKEY);
+  d.innerHTML=`<h2 id="rT">${n1(pairs.length,"card")} from ${n1(pics.length,"photo")}</h2>${err?`<p class="err" role="alert">${esc(err)}</p>`:""}
+  <p class="note">Check that each front has its own back. If one card is missing a back, tap No back and the rest move up. If trimming cut into a card, turn it off.</p>
+  <label><input type="checkbox" id="rTrim"${trim?" checked":""}>Trim photos to the card</label><label><input type="checkbox" id="rFronts"${fronts?" checked":""}>These are all fronts, no backs</label>
+  <label for="rBox">Where these cards are (optional)</label><input type="text" id="rBox" maxlength="60" value="${esc(box)}" placeholder="Box 3" autocomplete="off">
+  <div style="margin-top:10px">${pairs.map((p,i)=>`<div class="pair"><b>${i+1}</b><img src="${p[0].url}" alt="Front of card ${i+1}" loading="lazy">${p[1]?`<img src="${p[1].url}" alt="Back of card ${i+1}" loading="lazy">`:`<span class="none">No back</span>`}${p[1]?`<div class="acts"><button class="ghost" data-swap="${i}">Swap</button><button class="ghost" data-split="${i}">No back</button></div>`:""}</div>`).join("")}</div>
+  <div class="row" style="position:sticky;bottom:-16px;background:var(--surface);padding:12px 0 16px"><button id="rGo"${pairs.length?"":" disabled"}>Save ${n1(pairs.length,"card")}</button><button class="ghost" id="rNo">Cancel</button></div>`;
+  d.scrollTop=top;
+  $("rTrim").onchange=e=>{trim=e.target.checked;prep()};
+  $("rFronts").onchange=e=>{fronts=e.target.checked;pairUp();review()};
+  $("rNo").onclick=()=>d.close();$("rGo").onclick=upload;
+  d.onclick=e=>{
+    const s=e.target.closest("[data-swap]"),x=e.target.closest("[data-split]");
+    if(s){pairs[+s.dataset.swap].reverse();review()}
+    if(x){                                          // this front stands alone; its "back" is really the next front
+      const i=+x.dataset.split,rest=pairs.slice(i).flat(),one=[rest.shift()],more=[];
+      for(let k=0;k<rest.length;k+=2)more.push(rest.slice(k,k+2));
+      pairs=[...pairs.slice(0,i),one,...more];review();
+    }
+  };
+}
+async function upload(){
+  const d=$("review"),box=$("rBox").value.replace(/\s+/g," ").trim(),total=pairs.length,added=[];let err="";
+  store(BOXKEY,box);busy=true;d.onclick=null;
+  while(pairs.length){
+    d.innerHTML=`<h2 id="rT">Saving your cards</h2><p class="note" role="status">${total-pairs.length+1} of ${total}. Keep this page open.</p><progress max="${total}" value="${total-pairs.length}"></progress>`;
+    const [f,b]=pairs[0],form=new FormData();
+    form.append("front",f.blob,"front.jpg");if(b)form.append("back",b.blob,"back.jpg");form.append("thumb",f.thumb);form.append("box",box);
+    try{const {card}=await api("POST","",form,true);cards.unshift(card);added.push(card);got.set(card.front,Promise.resolve(f.blob));if(b)got.set(card.back,Promise.resolve(b.blob));pairs.shift()}
+    catch(e){err=e.message;break}
+  }
+  busy=false;
+  if(err){pics=pairs.flat();review((added.length?`${n1(added.length,"card")} saved. The ones below aren't yet. `:"")+err)}
+  else{d.close();tab="have";q="";if($("q"))$("q").value="";say(`${n1(added.length,"card")} saved. You can delete those photos from your phone.`)}
+  if(reader&&added.length)nameCards(added);
+}
+window.addEventListener("beforeunload",e=>{if(busy)e.preventDefault()});
+
+/* ---------- naming from the photos ---------- */
+async function nameCards(list){
+  readLeft+=list.length;draw();
+  for(const c of list){
+    try{
+      if(cards.includes(c)&&!c.title){
+        const im=[];for(const s of ["front","back"])if(c[s])im.push(await createImageBitmap(await fetchPhoto(c[s])));
+        const H=1100,ws=im.map(b=>b.width*H/b.height),cv=canvas(ws.reduce((a,b)=>a+b,0),H),g=cv.getContext("2d");let x=0;
+        im.forEach((b,i)=>{g.drawImage(b,x,0,ws[i],H);x+=ws[i];if(b.close)b.close()});
+        const {card}=await api("POST","?read="+c.id,b64(cv,.85),true);
+        if(!c.title)c.title=card.title;
+      }
+      readLeft--;
+    }catch(e){readLeft=Math.max(0,readLeft-(list.length-list.indexOf(c)));say(e.message+" The cards are saved; the rest still need names.",true);return}
+    if(!$("card").open)draw();
+  }
+  draw();
+}
+
+(async()=>{
+  if(!token)return signin();
+  try{const j=await api("GET","");cards=j.cards;reader=j.reader;shell()}
+  catch(e){if(!$("main").querySelector(".empty"))$("main").innerHTML=`<p class="err">${esc(e.message)}</p>`}
+})();
+</script>
+</body>
+</html>
