@@ -9,6 +9,7 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
+- `/cards`: owner only. Photo library of every card, for listing from the phone.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
@@ -40,6 +41,18 @@ binder page only downloads the cards on it.
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
   Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_FRIEND_DAILY` (lookups a day for each consignment friend, 50),
   `COMPSNIPER_GUEST_DAILY` (lookups a day shared by everyone with a guest code, 100), `OWNER_2FA` = `off` (see below).
+
+## Card photo library (`/cards`, owner only)
+- **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts
+  camera files in number order, pairs them, trims each to the card when the background is plain, and saves them at 1,600 px.
+  *Where it is* is free text, like `Box 3`, for the whole batch.
+- **Out.** Search, open a card, *Save to phone* (the iPhone share sheet, then *Save Images*). They become the newest photos on
+  the phone, ready for the eBay app or Card Dealer Pro's *upload from your phone*. *Select* does up to 25 cards, in tapped order.
+- **Names.** With the secret `ANTHROPIC_API_KEY` set, each card is named from its photos (`functions/_lib/cardread.js`, Claude
+  Haiku, one request a card, owner only). Without it, names are typed or dictated.
+- **Storage.** `card_photos` in D1 holds the records and small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
+  1 GB and 1,000 uploads a day, so about 500 cards a day). Bind an R2 bucket as `CARD_PHOTOS` (10 GB free) and new photos go
+  there instead; older ones keep working. A photo's address is a long random id, like the binder photos.
 
 ## Sign-in safety and spending limits (`/security`, owner only)
 - **Tries.** One address gets 10 in 15 minutes. After 100 failed tries on the whole site in an hour, the owner password only

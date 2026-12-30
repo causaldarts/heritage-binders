@@ -36,3 +36,7 @@
 /security*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
+
+/cards*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
