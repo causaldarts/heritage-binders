@@ -86,7 +86,7 @@ td small{color:var(--muted);font-weight:400}
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
 import * as M from "/ranker-math.js?v=5712797c";
-import * as P from "/ranker-pull.js?v=219e3eda";
+import * as P from "/ranker-pull.js?v=b7a1f4af";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -110,14 +110,15 @@ async function api(method,path="",body){
   return j;
 }
 function signin(){$("refresh").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/ranker">Sign in</a></div>`}
-function say(t,isBad){msg=t;bad=!!isBad;busy="";draw()}
+// If drawing itself fails, say so plainly instead of leaving the last "getting stats" line up for good.
+function say(t,isBad){msg=t;bad=!!isBad;busy="";try{draw()}catch(e){$("main").innerHTML=`<div class="empty"><h2>This page needs a reload</h2><p>Something didn't load right. Nothing you saved is lost.</p><button onclick="location.reload()">Reload</button></div>`}}
 
 /* ---------- stats from MLB ---------- */
-const pull=(names=[])=>P.pull({setup,prices,owned,names});
+const pull=(names=[])=>P.pull({setup,prices,owned,names,step:(n,all)=>{busy=`Getting stats from MLB: ${n} of ${all}…`;const e=$("note")?.querySelector("[data-busy]");if(e)e.textContent=busy}});
 async function update(){
   if(busy)return;
-  busy="Getting this season's stats from MLB…";msg="";draw();
-  try{const s=await pull();await api("PUT","?part=stats",s);stats=s;say(`Stats updated. ${s.players.length.toLocaleString()} hitters priced.`)}catch(e){say(e.message,true)}
+  busy="Getting stats from MLB…";msg="";
+  try{draw();const s=await pull();await api("PUT","?part=stats",s);stats=s;say(`Stats updated. ${s.players.length.toLocaleString()} hitters priced.`)}catch(e){say(e.message,true)}
 }
 
 /* ---------- loading a file ---------- */
@@ -129,8 +130,8 @@ async function sheetRows(buf){                 // the first sheet with Player an
 function fileDate(name){const m=/(\d{1,2})[_.-](\d{1,2})[_.-](?:20)?(\d\d)(?!\d)/.exec(name),two=x=>x.padStart(2,"0");return m&&+m[1]<13&&+m[2]<32?`20${m[3]}-${two(m[1])}-${two(m[2])}`:new Date().toISOString().slice(0,10)}
 async function load(f){
   if(busy)return;
-  busy="Reading the file…";msg="";draw();
-  try{
+  busy="Reading the file…";msg="";
+  try{draw();
     if(/\.json$/i.test(f.name)){
       let b=null;try{b=JSON.parse(await f.text())}catch(e){}
       if(b?.kind!=="gg-ranker-setup")throw new Error("That isn't a ranker setup file.");
@@ -200,7 +201,7 @@ function draw(){
     $("pick").onclick=()=>$("file").click();
   }
   $("pick").disabled=!!busy;
-  $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="note" role="status">${esc(busy)}</p>`:"");
+  $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="ok" role="status" data-busy>${esc(busy)}</p>`:"");
   $("model").hidden=false;paint();
   $("model").innerHTML=`<div class="in"><div class="seg" role="group" aria-label="Which model"><button data-pick="mine" aria-pressed="${mine}">My model</button><button data-pick="list" aria-pressed="${!mine}">${esc(by())}</button></div><p>${mine?"Your own numbers: stats, age and draft slot. Nobody's price is copied from the list.":`Copies ${esc(setup.listBy?by()+"'s":"the list's")} prices for players on that list, and estimates the rest.`}${mine&&!setup.mine?" Load the new setup file to turn on your newest model.":""}</p></div>`;
   $("when").textContent=stats?`${stats.season} stats, pulled ${day(stats.at)}. List prices from ${day(setup.listDate+"T12:00")}.`:"";

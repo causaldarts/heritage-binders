@@ -1,19 +1,22 @@
 // Pulls hitting stats from MLB's free API in this browser and scores every hitter. Used by /ranker and /collection.
 import * as M from "./ranker-math.js?v=5712797c";
+const WAIT = 25_000;                          // a request MLB hasn't answered by then is tried again, not waited on forever
 async function mlb(url, quiet) {
   for (let i = 0; ; i++) {
-    try { const r = await fetch(url); if (r.ok) return await r.json(); if (quiet && r.status === 404) return {}; throw new Error(); }
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(WAIT) }); if (r.ok) return await r.json(); if (quiet && r.status === 404) return {}; throw new Error(); }
     catch (e) { if (i === 2) throw new Error("MLB's stats site didn't answer. The last numbers are still here; try again in a few minutes."); await new Promise((f) => setTimeout(f, 800 * (i + 1))); }
   }
 }
 // names: players to keep even if they pitch or reached the majors. owned: players with a card on /collection, noted so it
 // knows when a new name needs a fresh pull.
-export async function pull({ setup, prices, owned = [], names = [] }) {
-  const plan = M.seasonPlan(), S = plan.season, years = plan.weight < 1 ? [S, S - 1, S - 2] : [S, S - 1], seasons = {}, drafts = {}, TS = M.trendSeason(plan); let wins = [];
+// step(done, total) is told as each answer arrives.
+export async function pull({ setup, prices, owned = [], names = [], step = () => {} }) {
+  let done = 0; const TOTAL_WINDOWS = 12, get = async (...a) => { const j = await mlb(...a); step(++done, total); return j; };
+  const plan = M.seasonPlan(), S = plan.season, years = plan.weight < 1 ? [S, S - 1, S - 2] : [S, S - 1], seasons = {}, drafts = {}, TS = M.trendSeason(plan), total = years.length * M.SPORT_IDS.length + 6 + 1 + TOTAL_WINDOWS; let wins = [];
   await Promise.all([
-    ...years.map(async (y) => { const got = {}; await Promise.all(M.SPORT_IDS.map(async (s) => { got[s] = await mlb(M.statsUrl(s, y)); })); seasons[y] = M.readSeason(got); }),
-    ...[0, 1, 2, 3, 4, 5].map(async (i) => { drafts[S - i] = await mlb(M.draftUrl(S - i), true); }),
-    (async () => { const L = M.windowUrls(TS, await mlb(M.leaguesUrl(TS))); wins = await Promise.all(L.map(async (w) => { const [last, prev] = await Promise.all([mlb(w.last), mlb(w.prev)]); return { rookie: w.rookie, last, prev }; })); })(),
+    ...years.map(async (y) => { const got = {}; await Promise.all(M.SPORT_IDS.map(async (s) => { got[s] = await get(M.statsUrl(s, y)); })); seasons[y] = M.readSeason(got); }),
+    ...[0, 1, 2, 3, 4, 5].map(async (i) => { drafts[S - i] = await get(M.draftUrl(S - i), true); }),
+    (async () => { const L = M.windowUrls(TS, await get(M.leaguesUrl(TS))); wins = await Promise.all(L.map(async (w) => { const [last, prev] = await Promise.all([get(w.last), get(w.prev)]); return { rookie: w.rookie, last, prev }; })); })(),
   ]);
   const keep = new Set([...[...Object.keys(setup.list), ...Object.keys(prices)].map(Number), ...names.map(M.nameKey)]), mine = [...new Set(owned.map(M.nameKey))];
   const players = M.rank(setup, seasons, M.readDrafts(drafts), plan, keep, M.readTrends(wins));
