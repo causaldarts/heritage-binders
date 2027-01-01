@@ -6,6 +6,7 @@
 import { getDoc, putDoc } from "./auth.js";
 import { cdb, userToken, cents, unxml } from "./consign.js";
 import { ownedDb } from "./owned.js";
+import { browseListing, warmUp } from "./listing.js";
 import { PHOTO_TYPES, putPhoto, deletePhoto } from "./photos.js";
 
 const KEY = "owned/buys", DAY = 864e5, MAX_PICS = 4;
@@ -84,23 +85,31 @@ export const buysStatus = async (env) => {
   return { at: s.at || null, error: s.error || "", mail: { on: !!m.at, at: m.at || null, last: m.last || null } };
 };
 
+const tidyPics = (urls) => [...new Set(urls.filter(copyable).map((u) => u.replace(/\/s-l\d+\./i, "/s-l960.")))].slice(0, MAX_PICS);
 // What a listing says: its category (a card, a box, something else), the player, and its photos.
 export function readItem(xml) {
   const item = el(xml, "Item"), spec = els(el(item, "ItemSpecifics"), "NameValueList").find((n) => /^player/i.test(text(n, "Name")));
-  const pics = els(el(item, "PictureDetails"), "PictureURL").map(unxml).filter(copyable);
+  const pics = els(el(item, "PictureDetails"), "PictureURL").map(unxml);
   const sport = els(el(item, "ItemSpecifics"), "NameValueList").find((n) => /^sport$/i.test(text(n, "Name")));
   return { cat: text(el(item, "PrimaryCategory"), "CategoryName") || "?", sport: sport ? text(sport, "Value").slice(0, 40) : "",
     qty: Math.max(1, (+text(item, "Quantity") || 1) - (+text(el(item, "SellingStatus"), "QuantitySold") || 0)), player: spec && els(spec, "Value").length === 1 ? text(spec, "Value").slice(0, 80) : "",
-    pics: [...new Set(pics.map((u) => u.replace(/\/s-l\d+\./i, "/s-l960.")))].slice(0, MAX_PICS) };
+    pics: tidyPics(pics) };
 }
-const getItem = (token, id) => trading(token, "GetItem", `<ItemID>${id.replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics><DetailLevel>ReturnAll</DetailLevel>`).then(readItem).catch(() => null);
+// Browse first, then GetItem while eBay still has it (see listing.js).
+async function getItem(env, token, id) {
+  const b = await browseListing(env, id);
+  if (b && b.qty != null) return { ...b, pics: tidyPics(b.pics) };
+  const old = await trading(token, "GetItem", `<ItemID>${id.replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics><DetailLevel>ReturnAll</DetailLevel>`).then(readItem).catch(() => null);
+  return old || (b && { ...b, qty: 10, pics: tidyPics(b.pics) });
+}
 // A few listings per call, so a long backlog stays inside Cloudflare's limits. The page calls until none are left.
 export async function lookUp(env) {
   const DB = await ownedDb(env), L = (await DB.prepare("SELECT key, item FROM owned_buys WHERE platform = 'ebay' AND done = '' AND dead = 0 AND cat IS NULL AND looked < 3 ORDER BY looked, at DESC LIMIT 10").all()).results;
   if (!L.length) return;
   const token = await userToken(env);
   if (!token) return;
-  const got = await Promise.all(L.map((b) => getItem(token, b.item)));
+  await warmUp(env);
+  const got = await Promise.all(L.map((b) => getItem(env, token, b.item)));
   await DB.batch(L.map((b, i) => got[i] ? DB.prepare("UPDATE owned_buys SET cat = ?, player = ?, pics = ?, looked = looked + 1 WHERE key = ?").bind(got[i].cat, got[i].player, JSON.stringify(got[i].pics), b.key)
     : DB.prepare("UPDATE owned_buys SET looked = looked + 1 WHERE key = ?").bind(b.key)));
 }
@@ -112,7 +121,8 @@ export async function lookUpLists(env) {
     WHERE i.id IS NULL AND e.state = 'active' AND e.hidden IN (1, 2) AND l.cat IS NULL AND COALESCE(l.looked, 0) < 3 ORDER BY l.looked, e.item_id LIMIT 12`).all()).results;
   const token = L.length && (await userToken(env));
   if (!token) return;
-  const got = await Promise.all(L.map((b) => getItem(token, b.item)));
+  await warmUp(env);
+  const got = await Promise.all(L.map((b) => getItem(env, token, b.item)));
   await DB.batch(L.map((b, i) => DB.prepare(`INSERT INTO owned_lists (item, cat, sport, player, pics, qty, looked) VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT(item) DO UPDATE SET
     cat = excluded.cat, sport = excluded.sport, player = excluded.player, pics = excluded.pics, qty = excluded.qty, looked = looked + 1`)
     .bind(b.item, got[i]?.cat ?? null, got[i]?.sport ?? null, got[i]?.player ?? null, got[i] ? JSON.stringify(got[i].pics) : null, got[i]?.qty ?? 1)));

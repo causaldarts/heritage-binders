@@ -10,6 +10,7 @@
 import { getDoc, putDoc, same, sign } from "./auth.js";
 import { browse, SPORTS_CARD_SINGLES } from "./ebay.js";
 import { unsell } from "./owned.js";
+import { browseListing, warmUp } from "./listing.js";
 
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -214,6 +215,7 @@ export async function finishSignIn(env, code) {
   // A fresh sign-in clears the old "eBay stopped accepting the sign-in" error.
   const sync = (await getDoc(env, SYNC_KEY)) || {};
   if (sync.error) await putDoc(env, SYNC_KEY, { ...sync, error: "" });
+  await ebayUserId(env, { fresh: true }).catch(() => {});
 }
 export async function disconnect(env) { await putDoc(env, USER_KEY, {}); }
 export async function userToken(env) {
@@ -225,18 +227,23 @@ export async function userToken(env) {
   await putDoc(env, USER_KEY, u);
   return u.access;
 }
-// The owner's eBay user name, read with their eBay sign-in (Trading API GetUser). Used by the public For sale page.
-export async function ebayUserId(env) {
+// The owner's eBay user name, for the public For sale page and the sport check. It is asked for once (Trading API GetUser,
+// gone on or before 2027-06-30) and kept, so nothing needs that call afterwards. A new eBay sign-in asks again.
+export const SELLER_KEY = "shop/seller";
+export async function ebayUserId(env, { fresh } = {}) {
+  const saved = (await getDoc(env, SELLER_KEY))?.name || "";
+  if (saved && !fresh) return saved;
   const token = await userToken(env);
-  if (!token) return "";
+  if (!token) return saved;
   const r = await fetch("https://api.ebay.com/ws/api.dll", {
     method: "POST",
     body: '<?xml version="1.0" encoding="utf-8"?><GetUserRequest xmlns="urn:ebay:apis:eBLBaseComponents"></GetUserRequest>',
     headers: { "content-type": "text/xml", "X-EBAY-API-SITEID": "0", "X-EBAY-API-COMPATIBILITY-LEVEL": "1349",
       "X-EBAY-API-CALL-NAME": "GetUser", "X-EBAY-API-IAF-TOKEN": token },
   });
-  const xml = await r.text();
-  return r.ok ? unxml(tag(tag(xml, "User"), "UserID")) : "";
+  const name = r.ok ? unxml(tag(tag(await r.text(), "User"), "UserID")) : "";
+  if (name && name !== saved) await putDoc(env, SELLER_KEY, { name, at: Date.now() });
+  return name || saved;
 }
 // The owner's live listings read from their own eBay account, shaped like a Browse search result for /api/shop.
 // Used when eBay's search won't narrow to one seller. Returns null when the account isn't connected.
@@ -523,7 +530,7 @@ export async function syncIfStale(env, minutes) {
 
 // ---------- a whole year of eBay sales ----------
 // The regular sync only looks back a few days. This pulls every eBay sale of the year, works out each card's sport
-// (eBay's Sport item specific via GetItem, else the title), and gives it to a friend by the same rules as new listings:
+// (eBay's Sport item specific via Browse or GetItem, else the title), and gives it to a friend by the same rules as new listings:
 // a friend code in the Custom label, else the sport rule. Everything else stays the owner's. A card the owner already moved by
 // hand, or that's already on a friend's list, is left alone. Run it again any time: it only adds what's missing.
 // Each call does a slice of the work (Cloudflare caps outside calls per request), so the owner page calls it until done.
@@ -531,7 +538,10 @@ const IMPORT_KEY = (y) => "consign/import-" + y;
 export const TIERS_FROM = Date.UTC(2026, 11, 11, 6, 0);    // before the tiers, the owner took a flat 20%
 export const TRACKER_FROM = Date.UTC(2026, 11, 10, 6, 0);  // sales before the tracker existed were paid outside it
 const yearRange = (y) => [Date.UTC(y, 0, 1, 6), Date.UTC(y + 1, 0, 1, 6)];   // Jan 1 to Jan 1, Central time
+const ruleSport = (v) => (RULE_SPORTS.find((s) => s.aspect.test(v)) || {}).key || "";
 async function itemDetails(env, token, itemId) {
+  const b = await browseListing(env, itemId);
+  if (b) return { sport: b.sport ? ruleSport(b.sport) : null, image: bigImage(b.pics[0]) };
   const body = `<?xml version="1.0" encoding="utf-8"?><GetItemRequest xmlns="urn:ebay:apis:eBLBaseComponents">
 <ItemID>${String(itemId).replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics></GetItemRequest>`;
   const r = await fetch("https://api.ebay.com/ws/api.dll", {
@@ -544,8 +554,7 @@ async function itemDetails(env, token, itemId) {
   let sport = null;
   for (const m of tag(xml, "ItemSpecifics").matchAll(/<NameValueList>([\s\S]*?)<\/NameValueList>/g)) {
     if (unxml(tag(m[1], "Name")).toLowerCase() !== "sport") continue;
-    const v = unxml(tag(m[1], "Value"));
-    sport = (RULE_SPORTS.find((s) => s.aspect.test(v)) || {}).key || "";
+    sport = ruleSport(unxml(tag(m[1], "Value")));
   }
   return { sport, image: bigImage(unxml(tag(tag(xml, "PictureDetails"), "GalleryURL")) || unxml(tag(tag(xml, "PictureDetails"), "PictureURL"))) };
 }
@@ -581,7 +590,8 @@ export async function importYear(env, year, { restart } = {}) {
     .bind(from, to).all()).results;
   // 2. Sport for sales not checked yet: eBay's item specifics first (a few per call), else the title.
   const need = open.filter((e) => e.sport == null && !byCode.has(codeOf(e.sku)));
-  const batch = need.slice(0, Math.max(0, 30 - calls));
+  const batch = need.slice(0, Math.max(0, 20 - calls));   // up to two lookups each
+  if (batch.length) await warmUp(env);
   const found = new Map();
   for (let i = 0; i < batch.length; i += 6) {
     const got = await Promise.all(batch.slice(i, i + 6).map((e) => itemDetails(env, token, e.item_id).catch(() => null)));
