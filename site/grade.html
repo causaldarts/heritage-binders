@@ -233,10 +233,12 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
 
 <footer class="foot"><span>Gavel &amp; Glove · Sports cards &amp; collectibles</span><a href="/">Home</a><a href="/auctions">Auction Watch</a></footer>
 
+<script src="/grade-math.js?v=18a6f4ec"></script>
 <script>
 {
+const {model}=ggGrade;
 const KEY='gg-grade-v1';
-const DEF={card:'',buy:'',raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10};
+const DEF={card:'',buy:'',raw:7,p10:62,p9:20,p8:'',...ggGrade.USUAL};
 const SAMPLE=[{card:'2025 Topps Chrome Dylan Sampson #308 Lightboard Logo',buy:3,raw:7,p10:62,p9:20,p8:'',gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10,sample:1}];
 const ids=Object.keys(DEF);
 const $=i=>document.getElementById(i);
@@ -247,34 +249,6 @@ const pct=n=>(n*100).toFixed(n<0.1?1:0)+'%';
 
 const read=()=>Object.fromEntries(ids.map(k=>[k,$(k).value]));
 const fill=o=>{ids.forEach(k=>{$(k).value=o[k]??''});calc()};
-
-function model(o){
-  const raw=num(o.raw),f=num(o.fee)/100,c=num(o.cost)+num(o.ship);
-  const p10=Math.min(Math.max(num(o.gem)/100,0),1);
-  const p9=Math.min(Math.max(num(o.nine)/100,0),1-p10);
-  const p8=1-p10-p9;
-  const pr8=o.p8===''||o.p8==null?raw:num(o.p8);
-  const R=raw*(1-f);
-  const net=p=>p*(1-f)-c-R;
-  const out=[['10',p10,num(o.p10)],['9',p9,num(o.p9)],['8−',p8,pr8]].map(([g,p,pr])=>({g,p,pr,e:net(pr)}));
-  const edge=out.reduce((s,x)=>s+x.p*x.e,0);
-  // break-even gem rate, keeping the 9s' share of the non-10s
-  const s=p10<1?p9/(1-p10):0, B=s*out[1].e+(1-s)*out[2].e, E=out[0].e;
-  let beGem=null; if(B>=0)beGem=0; else if(E>B)beGem=-B/(E-B);
-  // PSA 10 price needed at this gem rate
-  const rest=out[1].p*out[1].e+out[2].p*out[2].e;
-  const be10=p10>0?(c+R-rest/p10)/(1-f):null;
-  const spend=c, roi=edge/(spend||1);
-  const want=num(o.want);
-  // What you paid: blank counts the card at what it would net raw, so profit means "better than selling raw".
-  const paid=o.buy!==''&&o.buy!=null;
-  const buy=paid?num(o.buy):R;
-  const rawP=R-buy;               // sell it raw: profit over what you paid
-  const gradeP=rawP+edge;         // grade it, on average: profit over what you paid
-  out.forEach(x=>x.profit=x.e+rawP);
-  const call=edge<0?'Skip':gradeP>=want?'Grade':'Borderline';
-  return {out,edge,beGem,be10,roi,call,raw,R,c,f,paid,buy,rawP,gradeP};
-}
 
 function calc(){
   const o=read(),m=model(o);
@@ -333,7 +307,9 @@ $('list').addEventListener('click',e=>{
   if(d){const [x]=saved.splice(+d.dataset.del,1);store();list();toast(`Removed ${x.card||'card'}.`)}
 });
 
-fill({...SAMPLE[0]});
+// A card sent here from /cards ("Open in the calculator"), else the example.
+let sent=null;try{sent=JSON.parse(sessionStorage.getItem('gg-grade-load')||'null');sessionStorage.removeItem('gg-grade-load')}catch(e){}
+fill(sent?{...DEF,...sent}:{...SAMPLE[0]});
 list();
 
 // --- look up: the site's /api/grade reads an eBay link or a card name and finds the card's sold prices

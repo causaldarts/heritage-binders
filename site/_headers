@@ -1,6 +1,6 @@
 # Every page: only our own scripts run, only our own addresses get data or forms, and no other site can frame us.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob: https:; connect-src 'self' https://cloudflareinsights.com https://statsapi.mlb.com; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'
   Strict-Transport-Security: max-age=31536000
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
@@ -34,5 +34,17 @@
   Referrer-Policy: no-referrer
 
 /security*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+
+/cards*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+
+/ranker*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+
+/collection*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer

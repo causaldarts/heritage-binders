@@ -9,6 +9,7 @@
 // The refresh token eBay hands back is kept in the private D1 database, never in this repo.
 import { getDoc, putDoc, same, sign } from "./auth.js";
 import { browse, SPORTS_CARD_SINGLES } from "./ebay.js";
+import { unsell } from "./owned.js";
 
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -215,7 +216,7 @@ export async function finishSignIn(env, code) {
   if (sync.error) await putDoc(env, SYNC_KEY, { ...sync, error: "" });
 }
 export async function disconnect(env) { await putDoc(env, USER_KEY, {}); }
-async function userToken(env) {
+export async function userToken(env) {
   const u = await getDoc(env, USER_KEY);
   if (!u || !u.refresh) return null;
   if (u.access && u.accessExp > Date.now() + 60e3) return u.access;
@@ -258,7 +259,7 @@ export async function ebayStatus(env) {
 
 // ---------- eBay reads ----------
 const tag = (xml, t) => { const m = new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">").exec(xml); return m ? m[1] : ""; };
-const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+export const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
 // All of the owner's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.
@@ -461,13 +462,16 @@ export async function sync(env) {
     }
 
     // 2. Sales: fill in sale price and eBay's fee. A cancelled or refunded order puts the card back "with the owner".
-    const soldIds = new Set();
+    const soldIds = new Set(), undone = [];
     for (const s of sold) {
       if (!s.item_id) continue;
       const it = byEbay.get(s.item_id);
       if (s.dead) {
         if (it && it.id && it.order_id === s.order_id && !it.payout_id) stmts.push(DB.prepare(
           "UPDATE cs_items SET status = 'holding', sale = NULL, fees = NULL, sold_at = NULL, order_id = NULL, note = 'Sale was cancelled', updated = ? WHERE id = ?").bind(now, it.id));
+        // The owner's own card comes back to /collection, and the order no longer counts as a sale.
+        stmts.push(DB.prepare("UPDATE cs_ebay SET state = CASE state WHEN 'sold' THEN 'ended' ELSE state END, sale = NULL, fees = NULL, order_id = NULL WHERE item_id = ? AND order_id = ?").bind(s.item_id, s.order_id));
+        undone.push("ebay:" + s.item_id + ":" + s.order_id);
         continue;
       }
       soldIds.add(s.item_id);
@@ -502,6 +506,7 @@ export async function sync(env) {
       stmts.push(DB.prepare("UPDATE cs_ebay SET state = 'ended' WHERE item_id = ? AND state = 'active'").bind(id));
 
     for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+    if (undone.length) await unsell(env, undone);
     await putDoc(env, SYNC_KEY, { at: now, error: "", ordersFrom: now, listings: live.length, orders: sold.length });
     return { ok: true, listings: live.length, orders: sold.length };
   } catch (e) {

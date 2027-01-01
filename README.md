@@ -9,6 +9,9 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
+- `/ranker`: owner only. Hitter prospect ranker for 1st Bowman autos.
+- `/collection`: owner only. Every card owned: what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
+- `/cards`: owner only. Photo library of every card, for listing from the phone.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
@@ -40,6 +43,69 @@ binder page only downloads the cards on it.
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
   Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_FRIEND_DAILY` (lookups a day for each consignment friend, 50),
   `COMPSNIPER_GUEST_DAILY` (lookups a day shared by everyone with a guest code, 100), `OWNER_2FA` = `off` (see below).
+
+## Prospect ranker (`/ranker`, owner only)
+- **Stats** come from MLB's free Stats API (`statsapi.mlb.com`, no key), straight into the browser: two seasons of minor-league
+  hitting plus six drafts. *Update stats* pulls them; in season a visit does it by itself once a day. The scored result is kept in D1.
+- **Who is in it:** every minor-league hitter who batted this season or was just drafted (about 3,400). Pitchers and players who
+  have reached the majors are left out unless they're on the list or have a price. A misspelled name offers the closest ones.
+- **Two models**, switched at the top; the whole screen turns blue or gold to say which is on. *My model* (`mine` in the setup
+  file) prices everyone from stats alone, with a minimum weight on power, walks, strikeouts, whiffs and steals. The other (`model`, labelled
+  with the file's `listBy`) is trained to line up with a rankings list the owner follows, and adds back each listed player's gap to it,
+  so those ratings equal the list's. In both, more power, walks or steals, or fewer strikeouts or
+  whiffs, can never lower a price.
+- **Colors** put a stat on a red-to-green scale against hitters with 60+ plate appearances in the player's own league
+  (`leagueCuts`, `standing`); two leagues are weighed by playing time.
+- **Two lists:** by expected price, and by best buy (needs a price, except when a search names someone without one).
+- **Team:** a model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
+- **30-day trend and advanced stats** are shown on each player and can be filtered, but don't move the expected price: tested
+  against the list, they made the match worse. A trend needs 40 plate appearances in both windows and a 150-point OPS move.
+- **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
+- The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
+  rankings workbook can be loaded the same way.
+
+## Collection (`/collection`, owner only)
+- **In.** Load an Excel or CSV list and check which column is which. Loading a newer copy of the same list adds new cards, moves ones
+  it says are sold, and updates market values. Three copies of a card stay three rows, each with its own price. The list itself is
+  not in this repo.
+- **Tabs.** Bowman cards have their own tab (`/collection#bowman`), everything else is in *Collection* (`tabOf`, by the card's name, unless
+  the card was moved by hand or its list was loaded as Bowman). Purchases go to the right tab, and a sale takes the card off either.
+- **Gain** is the market value less what was paid, never the model. *Price* and *Grade* use the deep `/api/grade` lookup (2 or 3
+  CompSniper requests); the answer is kept in `owned.prices` and sets the market value. Another version of the card is asked about first.
+- **The owner's baseball listings** on eBay become cards (`planListings`, table `owned_lists`); friends' consignments are left out, and
+  look-alikes and lots are asked about. Sales that match no card are added as sold (`owned.via = 'sale'`).
+- **Own photos**: `POST /api/owned?photos=<card id>`, up to 10 a card, shrunk to 1600 pixels in the browser.
+- **Model value** (`site/collection-math.js`): the ranker's price for the player's base 1st Bowman Chrome auto, times what that
+  parallel usually sells for against a base (`TIMES`, from Prospect Pulse; `LIKE` covers parallels with no rate yet). Pitchers and
+  big leaguers have no model value, so the list's market value shows instead. New players trigger a fresh stats pull
+  (`site/ranker-pull.js`).
+- **Sales.** eBay sales come from the `/consign` connection; CollX sales from its sorter, when one of the owner's own is saved with the
+  card's name. A sale that clearly names one card takes one copy off by itself (first bought goes first), with a *Put it back*
+  button. Anything less clear is asked about. A cancelled eBay order puts the card back.
+- **Purchases** (`functions/_lib/buys.js`). eBay ones come from the account's own orders, through the same connection (GetOrders as the
+  buyer, 90 days back at most), and each listing is read once for its category, player and photos. A single card is added by itself;
+  lots, sets and boxes are asked about, and so are cards bought before the list was first loaded. The cost is price, shipping and tax,
+  shared over an order by price. CollX has no connection, so *Connect CollX* makes a small Google Apps Script for the Gmail that gets
+  CollX's order confirmations; it posts them to `/api/buys` with a key that can only add purchases. Up to 4 photos a card are
+  copied to this site, since eBay drops them after a sale. A card that is on the list too isn't added twice.
+
+## Card photo library (`/cards`, owner only)
+- **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts
+  camera files in number order, pairs them, trims each to the card when the background is plain, and saves them at 1,600 px.
+  *Where it is* is free text, like `Box 3`, for the whole batch.
+- **Out.** Search, open a card, *Save to phone* (the iPhone share sheet, then *Save Images*). They become the newest photos on
+  the phone, ready for the eBay app or Card Dealer Pro's *upload from your phone*. *Select* does up to 25 cards, in tapped order.
+- **Identifying.** After an upload each card's front goes to eBay's image search (`functions/_lib/cardmatch.js`, same eBay keys, free) and
+  the wording most of the look-alike listings share becomes its suggested name. With the secret `ANTHROPIC_API_KEY` set, Claude
+  Haiku then reads the front and back, with those listings as a hint (`functions/_lib/cardread.js`, one request a card, owner only).
+  Suggestions wait under *To check*: agree, pick another listing's name, or type one. A name the owner typed or agreed with is
+  never replaced unless they tap *Identify again*.
+- **Should I grade it?** Looks the card up through `/api/grade` (the exact PSA card, 2 or 3 CompSniper requests) and makes the call
+  with the same maths as `/grade` (`site/grade-math.js`). No raw or PSA 10 sales: no call. Pop reports under 20 cards aren't used
+  for the odds. When the priced card looks like a different parallel it asks first, and makes no call until that's settled. *Worth grading* lists the cards that came out as Grade.
+- **Storage.** `card_photos` in D1 holds the records and small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
+  1 GB and 1,000 uploads a day, so about 500 cards a day). Bind an R2 bucket as `CARD_PHOTOS` (10 GB free) and new photos go
+  there instead; older ones keep working. A photo's address is a long random id, like the binder photos.
 
 ## Sign-in safety and spending limits (`/security`, owner only)
 - **Tries.** One address gets 10 in 15 minutes. After 100 failed tries on the whole site in an hour, the owner password only
@@ -128,6 +194,7 @@ keeps only titles with every word spelled right, and Sleepers tries the likelies
 
 Results are kept 3 minutes per set of boxes. Browse API allows 5,000 calls a day by default, so that's
 hundreds of Sleepers runs. Tests: `node --test tests/*.test.js` (eBay is faked, no keys needed).
+After editing a script that pages import, run `STAMP=1 node --test tests/versions.test.js` so browsers don't keep the old one.
 
 
 **Guest codes** (owner: *Guest codes* button on `/auctions`). For friends who don't consign: an 8-character code that

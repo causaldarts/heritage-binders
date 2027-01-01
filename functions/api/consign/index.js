@@ -3,6 +3,7 @@
 // POST /api/consign {action, ...} -> changes (see ACTIONS below)
 import { isOwner, json, getDoc, putDoc } from "../../_lib/auth.js";
 import { lotSplit, cdb, cents, newId, newLink, newLogin, ebayStatus, sync, syncIfStale, itemOut, totals, disconnect, split, parseRate, TIERED, TIERS, AGREEMENT_VERSION, sportRules, saveSportRules, RULE_SPORTS, importYear, importStatus, TRACKER_FROM, TIERS_FROM } from "../../_lib/consign.js";
+import { saveOwnCollx } from "../../_lib/owned.js";
 
 async function guard(request, env) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -210,11 +211,11 @@ const ACTIONS = {
     if (!rows.length) throw new Error("Nothing to save");
     const friends = new Map((await DB.prepare("SELECT * FROM cs_friends").all()).results.map((f) => [f.id, f]));
     const mine = (await getDoc(env, COLLX_MINE)) || { orders: [] };
-    const now = Date.now(), stmts = [], seen = {};
+    const now = Date.now(), stmts = [], seen = {}, own = [];
     for (const r of rows) {
       const order = str(r.order, 40).replace(/[^\w-]/g, "");
       if (!order) continue;
-      if (r.friendId === "mine") { if (!mine.orders.includes(order)) mine.orders.push(order); continue; }
+      if (r.friendId === "mine") { if (!mine.orders.includes(order)) mine.orders.push(order); own.push({ ...r, order }); continue; }
       const f = friends.get(r.friendId);
       if (!f) throw new Error("Pick who each CollX order belongs to");
       const got = cents(r.received), sale = cents(r.sale) ?? got;
@@ -227,6 +228,8 @@ const ACTIONS = {
     }
     if (stmts.length) await DB.batch(stmts);
     await putDoc(env, COLLX_MINE, mine);
+    // The owner's own sales with a card name come off /collection.
+    await saveOwnCollx(env, own.map((r) => ({ order: r.order, title: str(r.title, 400), sale: cents(r.sale) ?? cents(r.received), net: cents(r.received), soldAt: dateOf(r.soldAt) })));
   },
   // Sales from before the tracker that the owner already paid outside it: one payment record that covers exactly those cards.
   async paidBefore(DB, b) {

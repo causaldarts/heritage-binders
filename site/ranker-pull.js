@@ -1,0 +1,29 @@
+// Pulls hitting stats from MLB's free API in this browser and scores every hitter. Used by /ranker and /collection.
+import * as M from "./ranker-math.js?v=5712797c";
+const WAIT = 25_000;                          // a request MLB hasn't answered by then is tried again, not waited on forever
+async function mlb(url, quiet) {
+  for (let i = 0; ; i++) {
+    try { const r = await fetch(url, { signal: AbortSignal.timeout(WAIT) }); if (r.ok) return await r.json(); if (quiet && r.status === 404) return {}; throw new Error(); }
+    catch (e) { if (i === 2) throw new Error("MLB's stats site didn't answer. The last numbers are still here; try again in a few minutes."); await new Promise((f) => setTimeout(f, 800 * (i + 1))); }
+  }
+}
+// names: players to keep even if they pitch or reached the majors. owned: players with a card on /collection, noted so it
+// knows when a new name needs a fresh pull.
+// step(done, total) is told as each answer arrives.
+export async function pull({ setup, prices, owned = [], names = [], step = () => {} }) {
+  let done = 0; const TOTAL_WINDOWS = 12, get = async (...a) => { const j = await mlb(...a); step(++done, total); return j; };
+  const plan = M.seasonPlan(), S = plan.season, years = plan.weight < 1 ? [S, S - 1, S - 2] : [S, S - 1], seasons = {}, drafts = {}, TS = M.trendSeason(plan), total = years.length * M.SPORT_IDS.length + 6 + 1 + TOTAL_WINDOWS; let wins = [];
+  await Promise.all([
+    ...years.map(async (y) => { const got = {}; await Promise.all(M.SPORT_IDS.map(async (s) => { got[s] = await get(M.statsUrl(s, y)); })); seasons[y] = M.readSeason(got); }),
+    ...[0, 1, 2, 3, 4, 5].map(async (i) => { drafts[S - i] = await get(M.draftUrl(S - i), true); }),
+    (async () => { const L = M.windowUrls(TS, await get(M.leaguesUrl(TS))); wins = await Promise.all(L.map(async (w) => { const [last, prev] = await Promise.all([get(w.last), get(w.prev)]); return { rookie: w.rookie, last, prev }; })); })(),
+  ]);
+  const keep = new Set([...[...Object.keys(setup.list), ...Object.keys(prices)].map(Number), ...names.map(M.nameKey)]), mine = [...new Set(owned.map(M.nameKey))];
+  const players = M.rank(setup, seasons, M.readDrafts(drafts), plan, keep, M.readTrends(wins));
+  if (players.length < 300) throw new Error("MLB sent back too few players, so nothing was changed. Try again later.");
+  // The site saves up to 1.9 MB; if a season ever outgrows that, the lowest prices go first (never anyone in `keep`).
+  for (let over = JSON.stringify(players).length - 1_650_000, i = players.length - 1; over > 0 && i > 0; i--) if (!keep.has(players[i].id)) over -= JSON.stringify(players.splice(i, 1)[0]).length;
+  return { at: Date.now(), season: S, trends: TS, owned: mine, cuts: M.leagueCuts(seasons[S].size > 1500 ? seasons[S] : seasons[S - 1]), players };
+}
+// Due for new numbers: saved before every hitter was kept, or older than a day in season.
+export const stale = (stats) => !stats?.cuts || (Date.now() - stats.at > 864e5 && M.seasonPlan().season === new Date().getUTCFullYear());
