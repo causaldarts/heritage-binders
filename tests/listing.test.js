@@ -12,7 +12,9 @@ const item = (x = {}) => ({ categoryPath: "Sports Mem, Cards & Fan Shop|Sports T
   additionalImages: [{ imageUrl: "https://i.ebayimg.com/images/g/b/s-l1600.jpg" }, { imageUrl: "https://evil.example/c.jpg" }],
   localizedAspects: [{ name: "Sport", value: "Basketball" }, { name: "Player/Athlete", value: "Ken Griffey, Jr." }], estimatedAvailabilities: [{ estimatedAvailableQuantity: 2 }], ...x });
 const now = Date.now();
-const fresh = async () => { const env = { DB: d1(), ADMIN_PASSWORD: "pw", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" }; await cdb(env); await ownedDb(env);
+const DB = d1();
+const fresh = async () => { const env = { DB, ADMIN_PASSWORD: "pw", EBAY_CLIENT_ID: "i", EBAY_CLIENT_SECRET: "s" }; await cdb(env); await ownedDb(env);
+  for (const t of ["cs_ebay", "cs_items", "cs_friends", "owned_lists"]) DB.raw.exec("DELETE FROM " + t); DB.raw.exec("DELETE FROM docs WHERE k LIKE 'shop/%'");
   await putDoc(env, "consign/ebay-user", { refresh: "r", access: "a", accessExp: now + 1e7 }); return env; };
 
 test("Browse details read like the old ones", () => {

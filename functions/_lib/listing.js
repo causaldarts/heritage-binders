@@ -10,7 +10,7 @@ const several = (v) => /[|;,]/.test(v.replace(/,\s*(jr|sr|ii|iii|iv)\b\.?/gi, ""
 // The same facts readItem (buys.js) takes from GetItem. qty is null when eBay only says "more than 10".
 export function fromBrowse(it) {
   const a = it.estimatedAvailabilities?.[0] || {}, player = String(spec(it, /^player/i)).trim();
-  return { cat: String(it.categoryPath || "").split("|").join(":") || "?", sport: String(spec(it, /^sport$/i)).trim().slice(0, 40),
+  return { title: String(it.title || ""), cat: String(it.categoryPath || "").split("|").join(":") || "?", sport: String(spec(it, /^sport$/i)).trim().slice(0, 40),
     qty: a.estimatedAvailableQuantity != null ? Math.max(1, +a.estimatedAvailableQuantity || 1) : a.availabilityThreshold != null ? null : 1,
     player: player && !several(player) ? player.slice(0, 80) : "",
     pics: [it.image, ...(it.additionalImages || [])].map((x) => x?.imageUrl).filter(Boolean) };

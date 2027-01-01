@@ -242,4 +242,20 @@ which need your eBay sign-in, not just the app keys.
 3. Cloudflare Pages → *Settings → Variables and Secrets*: add `EBAY_RUNAME` = that RuName. Redeploy.
 4. Open `/consign` → *Connect eBay* → sign in and agree. The sign-in renews itself for about 18 months.
 
+### eBay's June 2027 switch-off
+
+eBay ends every Trading API call on or before June 30, 2027. What used it, and what replaces it:
+
+| Was | Now | Needs |
+|---|---|---|
+| `GetItem` (category, player, photos of a listing) | Browse API (`functions/_lib/listing.js`); `GetItem` only for listings Browse doesn't know | nothing |
+| `GetUser` (the account's user name) | asked for once and kept (doc `shop/seller`) | nothing |
+| `GetMyeBaySelling` (live listings) | GraphQL `sellerListingSearch` (`functions/_lib/ebaynew.js`) | `sell.listing.read` |
+| `GetOrders` as the buyer (purchases) | GraphQL `buyerOrders` (same file) | `buy.order.read` |
+
+The last two need *Update sign-in* on `/consign` once. Until June 30 the old calls stay in charge and the new ones are only compared
+with them (once a day when they agree, hourly when not); `/consign` shows the result. If an old call fails, its replacement steps in, but only
+if it has matched before. From June 30 the replacements are asked first. If eBay refuses a permission, `/consign` offers a smaller set.
+The new purchases call gives no card title: a new purchase is named from its listing, or as *eBay item <number>* when eBay no longer shows it.
+
 The token is kept in the D1 database, never in this repo.

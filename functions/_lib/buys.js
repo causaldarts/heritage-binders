@@ -4,9 +4,10 @@
 // owned_buys keeps every purchase seen. done: '' = not decided yet, added = in the collection, have = it was already there,
 // no = left out, kept = refunded but still here. The page decides which is which (matchBuys in site/collection-math.js).
 import { getDoc, putDoc } from "./auth.js";
-import { cdb, userToken, cents, unxml } from "./consign.js";
-import { ownedDb } from "./owned.js";
+import { cdb, userToken, cents, signInMode, unxml } from "./consign.js";
+import { compareBought, either, newBought, pairUp } from "./ebaynew.js";
 import { browseListing, warmUp } from "./listing.js";
+import { ownedDb } from "./owned.js";
 import { PHOTO_TYPES, putPhoto, deletePhoto } from "./photos.js";
 
 const KEY = "owned/buys", DAY = 864e5, MAX_PICS = 4;
@@ -70,15 +71,31 @@ export async function syncBuys(env, minutes) {
   try {
     const token = await userToken(env);
     if (!token) return;
-    const from = now - (s.at && now - s.at < 40 * DAY ? 45 : 89) * DAY, all = [];
-    for (let page = 1, more = true; more && page <= 8; page++) {
-      const xml = await trading(token, "GetOrders", `<CreateTimeFrom>${new Date(from).toISOString()}</CreateTimeFrom><CreateTimeTo>${new Date(now - 2 * 60e3).toISOString()}</CreateTimeTo>
-<OrderRole>Buyer</OrderRole><OrderStatus>All</OrderStatus><Pagination><EntriesPerPage>100</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination><DetailLevel>ReturnAll</DetailLevel>`);
-      all.push(...readOrders(xml)); more = text(xml, "HasMoreOrders") === "true";
-    }
-    await saveBuys(env, all);
+    const from = now - (s.at && now - s.at < 40 * DAY ? 45 : 89) * DAY;
+    const all = await either(env, "buys", { allowed: (await signInMode(env)) === "all", old: () => tradingBuys(token, from, now),
+      fresh: () => newBought(token, from, now - 2 * 60e3, share), compare: (a, b) => compareBought(a, b, from) });
+    await saveBuys(env, all.some((b) => !b.title) ? await named(env, token, all) : all);
     await putDoc(env, KEY, { at: now, error: "" });
   } catch (e) { await putDoc(env, KEY, { ...s, tried: now, error: e.message }); }
+}
+async function tradingBuys(token, from, now) {
+  const all = [];
+  for (let page = 1, more = true; more && page <= 8; page++) {
+    const xml = await trading(token, "GetOrders", `<CreateTimeFrom>${new Date(from).toISOString()}</CreateTimeFrom><CreateTimeTo>${new Date(now - 2 * 60e3).toISOString()}</CreateTimeTo>
+<OrderRole>Buyer</OrderRole><OrderStatus>All</OrderStatus><Pagination><EntriesPerPage>100</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination><DetailLevel>ReturnAll</DetailLevel>`);
+    all.push(...readOrders(xml)); more = text(xml, "HasMoreOrders") === "true";
+  }
+  return all;
+}
+// Purchases from the new API come without a title. Ones already on file keep their key and title; for the rest the listing
+// says it, when eBay still shows it. Otherwise the card goes in under its item number, for the owner to name.
+async function named(env, token, rows) {
+  const known = (await (await ownedDb(env)).prepare("SELECT key, item, title, at FROM owned_buys WHERE platform = 'ebay'").all()).results;
+  const pairs = pairUp(rows, known);
+  await warmUp(env);
+  let left = 15;
+  const titles = await Promise.all(pairs.map(([r, k]) => k || left-- <= 0 ? null : browseListing(env, r.item)));
+  return pairs.map(([r, k], i) => ({ ...r, key: k ? k.key : r.key, title: k?.title || titles[i]?.title || "eBay item " + r.item }));
 }
 export const buysStatus = async (env) => {
   const s = (await getDoc(env, KEY)) || {}, m = (await getDoc(env, MAIL)) || {};

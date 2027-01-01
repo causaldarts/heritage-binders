@@ -11,6 +11,7 @@ import { getDoc, putDoc, same, sign } from "./auth.js";
 import { browse, SPORTS_CARD_SINGLES } from "./ebay.js";
 import { unsell } from "./owned.js";
 import { browseListing, warmUp } from "./listing.js";
+import { checkStatus, compareListings, either, forgetChecks, newListings, SHUTOFF } from "./ebaynew.js";
 
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -171,10 +172,11 @@ function cutOfBeforeFloor(sale, net, rate) {
 export const statusOf = (it) => (it.status === "sold" && it.payout_id ? "paid" : it.status);
 
 // ---------- eBay user sign-in ----------
-const SCOPES = [
-  "https://api.ebay.com/oauth/api_scope",
-  "https://api.ebay.com/oauth/api_scope/sell.fulfillment.readonly",
-].join(" ");
+// What a sign-in asks eBay for. "" is the original set (sign-ins from before January 2027); "sell" adds the new listings
+// call and "all" the new purchases call too. Renewing a sign-in can't ask for more than it was given, so the set is kept with it.
+const API = "https://api.ebay.com/oauth/api_scope", BASE = [API, API + "/sell.fulfillment.readonly"];
+const SCOPES = { "": BASE, sell: [...BASE, API + "/sell.listing.read"], all: [...BASE, API + "/sell.listing.read", API + "/buy.order.read"] };
+const scopes = (mode) => (SCOPES[mode] || BASE).join(" ");
 const USER_KEY = "consign/ebay-user";
 const SYNC_KEY = "consign/sync";
 
@@ -183,17 +185,18 @@ export function ebaySetupProblem(env) {
   return m.length ? "eBay sync needs these Cloudflare settings: " + m.join(", ") : "";
 }
 // "state" sent to eBay and checked on the way back, so only a sign-in the owner started is accepted.
-export async function makeState(env) {
-  const exp = String(Date.now() + 15 * 60e3);
+export async function makeState(env, mode = "") {
+  const exp = Date.now() + 15 * 60e3 + (SCOPES[mode] && mode ? "-" + mode : "");
   return exp + "." + (await sign(env, "consign-state|" + exp));
 }
+export const stateMode = (s) => (/^\d+-(\w+)\./.exec(s || "") || [])[1] || "";
 export async function stateOk(env, s) {
-  const m = /^(\d+)\.([\w-]+)$/.exec(s || "");
-  return !!m && +m[1] > Date.now() && same(m[2], await sign(env, "consign-state|" + m[1]));
+  const m = /^(\d+(?:-\w+)?)\.([\w-]+)$/.exec(s || "");
+  return !!m && parseInt(m[1], 10) > Date.now() && same(m[2], await sign(env, "consign-state|" + m[1]));
 }
 export function authUrl(env, state) {
   return "https://auth.ebay.com/oauth2/authorize?client_id=" + encodeURIComponent(env.EBAY_CLIENT_ID) +
-    "&redirect_uri=" + encodeURIComponent(env.EBAY_RUNAME) + "&response_type=code&scope=" + encodeURIComponent(SCOPES) +
+    "&redirect_uri=" + encodeURIComponent(env.EBAY_RUNAME) + "&response_type=code&scope=" + encodeURIComponent(scopes(stateMode(state))) +
     "&state=" + encodeURIComponent(state);
 }
 async function tokenCall(env, body) {
@@ -206,15 +209,16 @@ async function tokenCall(env, body) {
   if (!r.ok) throw new Error("eBay sign-in failed (" + r.status + "): " + (j.error_description || j.error || ""));
   return j;
 }
-export async function finishSignIn(env, code) {
+export async function finishSignIn(env, code, mode = "") {
   const j = await tokenCall(env, { grant_type: "authorization_code", code, redirect_uri: env.EBAY_RUNAME });
   await putDoc(env, USER_KEY, {
     refresh: j.refresh_token, refreshExp: Date.now() + (j.refresh_token_expires_in || 0) * 1000,
-    access: j.access_token, accessExp: Date.now() + (j.expires_in || 7200) * 1000, connected: Date.now(),
+    access: j.access_token, accessExp: Date.now() + (j.expires_in || 7200) * 1000, connected: Date.now(), mode,
   });
   // A fresh sign-in clears the old "eBay stopped accepting the sign-in" error.
   const sync = (await getDoc(env, SYNC_KEY)) || {};
   if (sync.error) await putDoc(env, SYNC_KEY, { ...sync, error: "" });
+  await forgetChecks(env);
   await ebayUserId(env, { fresh: true }).catch(() => {});
 }
 export async function disconnect(env) { await putDoc(env, USER_KEY, {}); }
@@ -222,11 +226,13 @@ export async function userToken(env) {
   const u = await getDoc(env, USER_KEY);
   if (!u || !u.refresh) return null;
   if (u.access && u.accessExp > Date.now() + 60e3) return u.access;
-  const j = await tokenCall(env, { grant_type: "refresh_token", refresh_token: u.refresh, scope: SCOPES });
+  const j = await tokenCall(env, { grant_type: "refresh_token", refresh_token: u.refresh, scope: scopes(u.mode) });
   u.access = j.access_token; u.accessExp = Date.now() + (j.expires_in || 7200) * 1000;
   await putDoc(env, USER_KEY, u);
   return u.access;
 }
+// What the saved sign-in covers: "", "sell" or "all".
+export const signInMode = async (env) => ((await getDoc(env, USER_KEY)) || {}).mode || "";
 // The owner's eBay user name, for the public For sale page and the sport check. It is asked for once (Trading API GetUser,
 // gone on or before 2027-06-30) and kept, so nothing needs that call afterwards. A new eBay sign-in asks again.
 export const SELLER_KEY = "shop/seller";
@@ -260,7 +266,8 @@ export async function ownShopListings(env) {
 export async function ebayStatus(env) {
   const u = (await getDoc(env, USER_KEY)) || {};
   const s = (await getDoc(env, SYNC_KEY)) || {};
-  return { setup: ebaySetupProblem(env), connected: !!u.refresh, connectedAt: u.connected || null,
+  return { mode: u.mode || "", shutoff: SHUTOFF, checks: u.refresh ? { listings: await checkStatus(env, "listings"), buys: await checkStatus(env, "buys") } : {},
+    setup: ebaySetupProblem(env), connected: !!u.refresh, connectedAt: u.connected || null,
     expires: u.refreshExp || null, lastSync: s.at || null, error: s.error || "" };
 }
 
@@ -271,6 +278,9 @@ const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-
 
 // All of the owner's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.
 async function activeListings(env, token) {
+  return either(env, "listings", { allowed: !!(await signInMode(env)), old: () => tradingListings(token), fresh: () => newListings(token), compare: compareListings });
+}
+async function tradingListings(token) {
   const first = await activePage(token, 1);          // says how many pages there are; the rest load side by side
   const rest = await Promise.all(Array.from({ length: Math.min(first.pages, 10) - 1 }, (_, i) => activePage(token, i + 2)));
   return [first, ...rest].flatMap((p) => p.list);
