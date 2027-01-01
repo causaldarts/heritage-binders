@@ -85,9 +85,9 @@ td small{color:var(--muted);font-weight:400}
 <script type="module">
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
-import * as M from "/ranker-math.js";
-import * as P from "/ranker-pull.js";
-import {xlsxSheets} from "/sheet.js";
+import * as M from "/ranker-math.js?v=5712797c";
+import * as P from "/ranker-pull.js?v=219e3eda";
+import {xlsxSheets} from "/sheet.js?v=71b315bd";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();

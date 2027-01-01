@@ -87,10 +87,10 @@ dialog select{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 1
 // Owner-only collection: what each card cost, what the ranker's model says it's worth, and what sold. Sales come from the
 // eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was. Purchases come from
 // eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos.
-import * as C from "/collection-math.js";
-import {xlsxSheets,csvRows} from "/sheet.js";
-import {nameKey} from "/ranker-math.js";
-import * as P from "/ranker-pull.js";
+import * as C from "/collection-math.js?v=92d2f78a";
+import {xlsxSheets,csvRows} from "/sheet.js?v=71b315bd";
+import {nameKey} from "/ranker-math.js?v=5712797c";
+import * as P from "/ranker-pull.js?v=219e3eda";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
@@ -322,7 +322,7 @@ $("file").onchange=async e=>{
     const S=(/\.csv$/i.test(f.name)?[csvRows(await f.text())]:await xlsxSheets(await f.arrayBuffer())).map(rows=>({rows,...C.guess(rows)})).filter(s=>s.rows.length>1);
     if(!S.length)throw new Error("That file has no rows in it.");
     sheet={S,i:S.reduce((a,s,i)=>s.hits*1e5+s.rows.length>S[a].hits*1e5+S[a].rows.length?i:a,0),each:true,drop:false,to:tab==="bowman"?"bowman":""};mapper();
-  }catch(x){say(/Excel file/.test(x.message)?x.message:"Couldn't read that file. Save it as .xlsx or .csv and try again.",true)}
+  }catch(x){say(/Excel file|no rows/.test(x.message)?x.message:x instanceof TypeError||x instanceof ReferenceError?"Something on this page went wrong, not your file. Reload the page and try again.":"Couldn't read that file. Save it as .xlsx or .csv and try again.",true)}
 };
 function mapper(){
   const s=sheet.S[sheet.i],heads=s.rows[s.head]||[],wide=Math.max(...s.rows.slice(0,30).map(r=>r.length)),name=i=>String(heads[i]??"").trim()||"Column "+(i+1);

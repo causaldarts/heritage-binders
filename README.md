@@ -189,6 +189,7 @@ keeps only titles with every word spelled right, and Sleepers tries the likelies
 
 Results are kept 3 minutes per set of boxes. Browse API allows 5,000 calls a day by default, so that's
 hundreds of Sleepers runs. Tests: `node --test tests/*.test.js` (eBay is faked, no keys needed).
+After editing a script that pages import, run `STAMP=1 node --test tests/versions.test.js` so browsers don't keep the old one.
 
 
 **Guest codes** (owner: *Guest codes* button on `/auctions`). For friends who don't consign: an 8-character code that

@@ -1,5 +1,5 @@
 // Pulls hitting stats from MLB's free API in this browser and scores every hitter. Used by /ranker and /collection.
-import * as M from "./ranker-math.js";
+import * as M from "./ranker-math.js?v=5712797c";
 async function mlb(url, quiet) {
   for (let i = 0; ; i++) {
     try { const r = await fetch(url); if (r.ok) return await r.json(); if (quiet && r.status === 404) return {}; throw new Error(); }
