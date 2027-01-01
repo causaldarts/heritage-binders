@@ -69,6 +69,8 @@ binder page only downloads the cards on it.
 - **Team:** a model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
 - **30-day trend and advanced stats** are shown on each player and can be filtered, but don't move the expected price: tested
   against the list, they made the match worse. A trend needs 40 plate appearances in both windows and a 150-point OPS move.
+- **Quality of contact** (exit velocity, hard-hit, barrels, expected wOBA) comes from Baseball Savant's public file, which tracks only
+  Triple-A and the Florida State League. Shown, never priced; if Savant doesn't answer, the pull goes on without it.
 - **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
 - The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
   rankings workbook can be loaded the same way.

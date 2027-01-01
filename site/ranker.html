@@ -92,10 +92,10 @@ svg.ch{display:block;width:100%;height:auto;margin:6px 0}.ch text{font:15px var(
 <script type="module">
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
-import * as M from "/ranker-math.js?v=b034a13e";
-import * as P from "/ranker-pull.js?v=95a0da54";
+import * as M from "/ranker-math.js?v=13b4bfb3";
+import * as P from "/ranker-pull.js?v=642447c8";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
-import * as C from "/collection-math.js?v=b0c3a810";
+import * as C from "/collection-math.js?v=46067c5a";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem("heritage-owner-token")||localStorage.getItem("gg-friend-token")||""}catch(e){return ""}})();
@@ -196,7 +196,7 @@ function rows(){
 const avg=x=>{const n=parseFloat(x);return n>=10?n/1000:n},rt=x=>parseFloat(x)/100;
 const NUM={youngest:["Age from",(p,x)=>p.age>=+x],oldest:["Age under",(p,x)=>p.age<+x],team:["Team",(p,x)=>p.org===x],pos:["Position",(p,x)=>x==="OF"?/^(OF|LF|CF|RF)$/.test(p.pos):p.pos===x],
   pa:["Plate appearances, at least",(p,x)=>p.s&&p.s[0]>=+x],ops:["OPS, at least",(p,x)=>p.s&&p.s[4]+p.s[5]>=(parseFloat(x)>=10?parseFloat(x)/1000:parseFloat(x))],iso:["ISO, at least",(p,x)=>p.a&&p.a[0]>=avg(x)],
-  k:["Strikeout %, under",(p,x)=>p.s&&p.s[6]<rt(x)],bb:["Walk %, at least",(p,x)=>p.s&&p.s[7]>=rt(x)],sb:["Steals, at least",(p,x)=>p.s&&p.s[2]>=+x],con:["Contact %, at least",(p,x)=>p.a&&p.a[3]>=rt(x)]};
+  k:["Strikeout %, under",(p,x)=>p.s&&p.s[6]<rt(x)],bb:["Walk %, at least",(p,x)=>p.s&&p.s[7]>=rt(x)],sb:["Steals, at least",(p,x)=>p.s&&p.s[2]>=+x],con:["Contact %, at least",(p,x)=>p.a&&p.a[3]>=rt(x)],hh:["Hard-hit %, at least",(p,x)=>p.x?.some(r=>r[3]>=rt(x))]};
 // Filters: what the auto should sell for, and how the price compares with that.
 const WORTH={a:["Worth $100 or more",f=>f>=100],b:["Worth $50 or more",f=>f>=50],c:["Worth $25 or more",f=>f>=25],d:["Worth under $25",f=>f<25]};
 const DEAL={s:["Strong buys (4.5+)",x=>x>=4.5],b:["Buys (4.0+)",x=>x>=4],l:["Lean buys and up (3.5+)",x=>x>=3.5],f:["Close to fair (2.5 to 3.4)",x=>x!=null&&x>=2.5&&x<3.5],o:["Overpriced (under 2.5)",x=>x!=null&&x<2.5]};
@@ -210,7 +210,8 @@ const pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 const tint=at=>at==null||Math.abs(at-50)<3?"":`background:rgba(${at>50?"40,140,80":"200,60,40"},${(Math.abs(at-50)/50*.62).toFixed(2)})`;
 const stand=(p,k,v)=>M.standing(stats.cuts,p.lg,k,v);
 // A number with its color. Its place in the league is there as words too, for screen readers and a long press.
-function shade(p,k,v,text){const at=stand(p,k,v);return at==null?esc(text):`<span class="sh" style="${tint(at)}" title="Better than ${at}% of the league">${esc(text)}</span>`}
+const shade=(p,k,v,text)=>paintAt(stand(p,k,v),text);
+function paintAt(at,text){return at==null?esc(text):`<span class="sh" style="${tint(at)}" title="Better than ${at}% of the league">${esc(text)}</span>`}
 function strip(p){
   const s=p.s;if(!s)return `<span class="st"></span>`;
   return `<span class="st">${[["OPS","ops",s[4]+s[5],d3],["ISO","iso",p.a?.[0]??s[5]-s[3],d3],["BB","bb",s[7],pc],["K","k",s[6],pc],["SB","sb",s[2]/s[0],()=>s[2]]].map(([t,k,v,f])=>{const at=stand(p,k,v);return `<span style="${tint(at)}"${at==null?"":` title="Better than ${at}% of the league"`}>${f(v)}<small>${t}</small></span>`}).join("")}</span>`;
@@ -364,7 +365,7 @@ function compare(){
   const R=tray.map(id=>row(stats.players.find(p=>p.id===id))),d=$("dlg"),c=(k,f,t)=>r=>{const v=r.p.s?f(r.p):null;return v==null?"–":shade(r.p,k,v,t(v,r.p))};
   const T=[["Expected",r=>usd(r.fair)],["Price",r=>usd(r.price)],["Rating",r=>r.score==null?"–":r.score.toFixed(1)],["Age",r=>r.p.age],["Level",r=>r.p.lv||"–"],["Position",r=>r.p.pos],["Plate appearances",r=>r.p.s?.[0]??"–"],
     ["AVG",c("avg",p=>p.s[3],d3)],["OBP",c("obp",p=>p.s[4],d3)],["SLG",c("slg",p=>p.s[5],d3)],["OPS",c("ops",p=>p.s[4]+p.s[5],d3)],["ISO",c("iso",p=>p.a?.[0],d3)],["Home runs",c("hr",p=>p.s[1]/p.s[0],(v,p)=>p.s[1])],["Steals",c("sb",p=>p.s[2]/p.s[0],(v,p)=>p.s[2])],["Steal success",c("sbp",p=>p.a?.[10],pc)],
-    ["Strikeouts",c("k",p=>p.s[6],pc)],["Walks",c("bb",p=>p.s[7],pc)],["Contact",c("contact",p=>p.a?.[3],pc)],["Hitting vs league",c("hit",p=>p.s[9],v=>v)],["Line drives",c("ld",p=>p.a?.[7],pc)]];
+    ["Strikeouts",c("k",p=>p.s[6],pc)],["Walks",c("bb",p=>p.s[7],pc)],["Contact",c("contact",p=>p.a?.[3],pc)],["Hitting vs league",c("hit",p=>p.s[9],v=>v)],["Line drives",c("ld",p=>p.a?.[7],pc)],["Exit velocity",r=>r.p.x?r.p.x[0][2].toFixed(1):"–"],["Hard-hit",r=>r.p.x?pc(r.p.x[0][3]):"–"]];
   d.className="big-d";d.innerHTML=`<h2 id="dT">Compare</h2><div class="wide-t"><table class="cmp"><tr><th></th>${R.map(r=>`<th><b>${esc(r.p.n)}</b><br><small>${esc(r.p.org)}</small></th>`).join("")}</tr>${T.map(([t,f])=>`<tr><th>${t}</th>${R.map(r=>`<td>${f(r)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Colors compare each player with their own league.</p><div class="row"><button class="ghost" id="x">Close</button></div>`;
   $("x").onclick=()=>d.close();if(!d.open)d.showModal();
 }
@@ -377,6 +378,8 @@ function open(id){
   const tr=p.tr||[],T=M.trend(p.tr),ln=(k,f)=>`<tr><th>${k}</th>${[0,1].map(i=>`<td>${tr[i]?f(tr[i]):"–"}</td>`).join("")}</tr>`;
   const trends=tr[0]||tr[1]?`<h3>Last 30 days${stats.trends&&M.seasonPlan().season!==new Date().getFullYear()?` of the ${stats.trends} season`:""}${hot(p)}</h3><table class="t3"><tr><th></th><th>Last 30</th><th>30 before</th></tr>${ln("Plate appearances",x=>x[0])}${ln("AVG / OBP / SLG",x=>slash(0,[x[1],x[2],x[3]]))}${ln("OPS",x=>S("ops",x[2]+x[3],d3(x[2]+x[3])))}${ln("HR / SB",x=>x[4]+" / "+x[5])}${ln("Strikeouts",x=>S("k",x[6],pc(x[6])))}${ln("Walks",x=>S("bb",x[7],pc(x[7])))}</table>${T?"":`<p class="note">Too few plate appearances to call a trend.</p>`}`:"";
   const A=p.a,AD=[["Isolated power",d3,"iso"],["BABIP",d3,"babip"],["Walks per strikeout",x=>x.toFixed(2),"bbk"],["Contact on swings",pc,"contact"],["Swings at pitches seen",pc],["Pitches per plate appearance",x=>x.toFixed(2)],["Ground balls",pc,"gb"],["Line drives",pc,"ld"],["Fly balls",pc],["Pop-ups",pc,"pop"]];
+  const FX=[x=>x.toFixed(1)+" mph",pc,pc,d3];
+  const contact=p.x?p.x.map(r=>`<h3>Quality of contact, ${r[0]==="A"?"Single-A":"Triple-A"}</h3><table><tr><th>Balls in play</th><td>${r[1]}</td></tr>${M.HIT.map(([k,t],i)=>`<tr><th>${t}</th><td>${paintAt(M.standing(stats.cuts,[["x"+r[0],1]],k,r[i+2]),FX[i](r[i+2]))}</td></tr>`).join("")}</table>`).join("")+`<p class="note">From Baseball Savant, which tracks only Triple-A and part of Single-A in the minors. Shown only; it doesn't move the price.</p>`:"";
   const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f,c],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${c?S(c,A[i],f(A[i])):f(A[i])}</td></tr>`).join("")}</table>`:"";
   // What each skill adds to or takes off the owner's model's price.
   const moves=which!=="list"&&p.d&&s?`<h3>What moves this price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill.</p>`:"";
@@ -387,7 +390,7 @@ function open(id){
 <table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.fair)}${rt(r)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]&&!prices[id].n?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
 <p class="note">${prices[id]?`${prices[id].n?`Middle of the last ${prices[id].n} sales found`:"Your price from"} ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>`:`<div class="row"><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>`}<div id="hist"></div>${ladder(r.fair)}
-${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${trends}${adv}<h3>Year by year</h3><div id="career" class="wide-t"><p class="note">Loading…</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><button class="ghost" id="x">Close</button></div>`;
+${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${contact}${trends}${adv}<h3>Year by year</h3><div id="career" class="wide-t"><p class="note">Loading…</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><button class="ghost" id="x">Close</button></div>`;
   $("dlg").className="";$("x").onclick=()=>$("dlg").close();
   $("cb").onclick=()=>{tray=tray.includes(id)?tray.filter(x=>x!==id):[...tray,id].slice(-4);drawTray();open(id)};
   career(id);chart(id);

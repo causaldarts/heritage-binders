@@ -228,6 +228,32 @@ export function weighted(p, w) {
 // What a driver does to the price under these weights, in percent.
 export const driven = (p, i, w = EVEN) => Math.round((Math.exp(part(p, i) * w[i]) - 1) * 100);
 
+// ---------- exit velocity (Baseball Savant) ----------
+// Only Triple-A and part of Single-A (the Florida State League) are tracked in the minors. These are shown, never priced.
+export const SAVANT = { AAA: "AAA", A: "A" };
+export const savantUrl = (lv, y) => `https://baseballsavant.mlb.com/statcast-search-minors/csv?all=true&player_type=batter&minors=true&hfGT=R%7C&hfSea=${y}%7C&hfLevel=${SAVANT[lv]}%7C&group_by=name&min_pitches=0&min_results=0&min_pas=0&sort_col=pitches&sort_order=desc`;
+export const HIT = [["ev", "Average exit velocity"], ["hh", "Hard-hit balls (95+ mph)"], ["brl", "Barrels"], ["xw", "Expected wOBA"]];
+const BALLS = 25;                            // fewer balls in play say too little
+// One level's file -> Map of player id -> [level, balls in play, exit velocity, hard-hit share, barrel share, expected wOBA]
+export function readSavant(lv, csv) {
+  const [head, ...L] = String(csv).replace(/^\uFEFF/, "").trim().split(/\r?\n/).map((l) => l.split('"').map((t, i) => i % 2 ? t.replace(/,/g, " ") : t).join("").split(","));   // commas inside quotes don't count
+  const at = (k) => head.indexOf(k), I = ["player_id", "bip", "launch_speed", "hardhit_percent", "barrels_per_bbe_percent", "xwoba"].map(at), out = new Map();
+  if (I.includes(-1)) return out;
+  for (const r of L) {
+    const [id, n, ev, hh, brl, xw] = I.map((i) => r[i] === "" || r[i] == null ? NaN : +r[i]);
+    if (n >= BALLS && [id, ev, hh, brl, xw].every(Number.isFinite)) out.set(id, [lv, n, +ev.toFixed(1), +(hh / 100).toFixed(3), +(brl / 100).toFixed(3), +xw.toFixed(3)]);
+  }
+  return out;
+}
+// Adds them to the players, and their level's range to cuts (as league "xAAA" or "xA").
+export function addSavant(players, cuts, levels) {
+  for (const got of levels) {
+    const L = [...got.values()].filter((r) => r[1] >= 50); if (L.length < 20) continue;
+    cuts["x" + L[0][0]] = Object.fromEntries(HIT.map(([k], i) => { const v = L.map((r) => r[i + 2]).sort((a, b) => a - b); return [k, Array.from({ length: 21 }, (_, q) => v[Math.round(q / 20 * (v.length - 1))])]; }));
+    for (const p of players) if (got.has(p.id)) (p.x ||= []).push(got.get(p.id));
+  }
+}
+
 // ---------- one player's seasons ----------
 export const careerUrl = (id) => `${API}/people/${id}/stats?stats=yearByYear&group=hitting&leagueListId=milb_all&fields=stats,splits,season,stat,plateAppearances,homeRuns,stolenBases,caughtStealing,avg,obp,slg,strikeOuts,baseOnBalls,sport,id,team,league`;
 // One line per season and level, newest first. MLB adds a total for each season (sport 21), which is left out; someone traded

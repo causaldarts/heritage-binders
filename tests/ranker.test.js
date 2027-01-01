@@ -166,3 +166,12 @@ test("a career line has one row per season and level", () => {
   const L = M.readCareer({ stats: [{ splits: [x("2025", 14, 100), x("2026", 13, 40), x("2026", 13, 60), x("2026", 13, 100), x("2026", 12, 50), x("2026", 21, 150)] }] });
   assert.deepEqual(L.map((r) => [r.season, r.lv, r.pa]), [[2026, "AA", 50], [2026, "A+", 100], [2025, "A", 100]]);
 });
+
+test("exit velocity is read from Baseball Savant's file and placed inside its level", () => {
+  const row = (id, n, ev) => `${n},${id},"Last, First ${id}",${ev},40,10,0.35`;
+  const csv = "\uFEFF" + ['"bip","player_id","player_name","launch_speed","hardhit_percent","barrels_per_bbe_percent","xwoba"', ...[...Array(21)].map((_, i) => row(i + 1, 60, 80 + i)), row(50, 24, 99), row(51, 30, "")].join("\n");
+  const got = M.readSavant("A", csv); assert.equal(got.size, 21); assert.deepEqual(got.get(3), ["A", 60, 82, 0.4, 0.1, 0.35]);
+  const P = [{ id: 21 }, { id: 99 }], cuts = {}; M.addSavant(P, cuts, [got, new Map()]);
+  assert.equal(P[0].x.length, 1); assert.equal(P[1].x, undefined); assert.equal(M.standing(cuts, [["xA", 1]], "ev", 100), 100); assert.equal(M.standing(cuts, [["xA", 1]], "ev", 90), 50);
+  assert.equal(M.readSavant("A", "<html>").size, 0);
+});
