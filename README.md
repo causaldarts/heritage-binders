@@ -75,8 +75,14 @@ binder page only downloads the cards on it.
   *Where it is* is free text, like `Box 3`, for the whole batch.
 - **Out.** Search, open a card, *Save to phone* (the iPhone share sheet, then *Save Images*). They become the newest photos on
   the phone, ready for the eBay app or Card Dealer Pro's *upload from your phone*. *Select* does up to 25 cards, in tapped order.
-- **Names.** With the secret `ANTHROPIC_API_KEY` set, each card is named from its photos (`functions/_lib/cardread.js`, Claude
-  Haiku, one request a card, owner only). Without it, names are typed or dictated.
+- **Identifying.** After an upload each card's front goes to eBay's image search (`functions/_lib/cardmatch.js`, same eBay keys, free) and
+  the wording most of the look-alike listings share becomes its suggested name. With the secret `ANTHROPIC_API_KEY` set, Claude
+  Haiku then reads the front and back, with those listings as a hint (`functions/_lib/cardread.js`, one request a card, owner only).
+  Suggestions wait under *To check*: agree, pick another listing's name, or type one. A name the owner typed or agreed with is
+  never replaced unless they tap *Identify again*.
+- **Should I grade it?** Looks the card up through `/api/grade` (the exact PSA card, 2 or 3 CompSniper requests) and makes the call
+  with the same maths as `/grade` (`site/grade-math.js`). No raw or PSA 10 sales: no call. Pop reports under 20 cards aren't used
+  for the odds. When the priced card looks like a different parallel it asks first, and makes no call until that's settled. *Worth grading* lists the cards that came out as Grade.
 - **Storage.** `card_photos` in D1 holds the records and small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
   1 GB and 1,000 uploads a day, so about 500 cards a day). Bind an R2 bucket as `CARD_PHOTOS` (10 GB free) and new photos go
   there instead; older ones keep working. A photo's address is a long random id, like the binder photos.

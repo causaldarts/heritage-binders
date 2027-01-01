@@ -7,16 +7,18 @@ Write the title a seller would give it on eBay, at most 80 characters, in this o
 year, brand and set, player, "RC" or "1st Bowman", insert or parallel name, "Auto" or "Relic", serial numbering such as /99, card number such as #BCP-50, grade such as PSA 10.
 Take the year, set and card number from the printing on the back when it is legible. Name a colour parallel only when you are sure of it. Never guess: a shorter title is better than a wrong one.
 If you can't tell who is on the card, give an empty title.`;
+// What eBay sellers call cards that look like this one: a help with the set and parallel, but often a different card.
+const HINTS = (titles) => `\n\nListings with similar photos, for reference only. They can be a different card, year or parallel, and the photo always wins:\n` + titles.map((t) => "- " + t).join("\n");
 const SCHEMA = { type: "object", properties: { title: { type: "string" } }, required: ["title"], additionalProperties: false };
 
 export const canRead = (env) => !!env.ANTHROPIC_API_KEY;
-export async function readCard(env, b64) {
+export async function readCard(env, b64, titles = []) {
   const SLOT = "@@photo@@";
   const body = JSON.stringify({
     model: MODEL,
     max_tokens: 4000,
     output_config: { effort: "low", format: { type: "json_schema", schema: SCHEMA } },
-    messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: SLOT } }, { type: "text", text: ASK }] }],
+    messages: [{ role: "user", content: [{ type: "image", source: { type: "base64", media_type: "image/jpeg", data: SLOT } }, { type: "text", text: ASK + (titles.length ? HINTS(titles) : "") }] }],
   }).replace(SLOT, () => b64);
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
