@@ -18,7 +18,11 @@
 .gg-bar a:hover,.gg-bar button:hover{background:rgba(255,255,255,.12)}
 .gg-bar a[aria-current]{background:#fbf6ea;color:#1f3a5f}
 .gg-bar .gg-sp{flex:1}
+.gg-bar .gg-in{box-shadow:inset 0 -3px #d4a53a}
+.gg-bar button[aria-expanded=true]{background:#fbf6ea;color:#1f3a5f}
+.gg-sub{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 4px;border-top:1px solid rgba(255,255,255,.25);padding:3px 0}
 @media (max-width:700px){.gg-bar{padding:2px 4px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.gg-bar::-webkit-scrollbar{display:none}.gg-bar a,.gg-bar button{min-height:40px;padding:6px 7px}
+  .gg-own{flex-wrap:wrap;overflow:visible}.gg-own>b{display:none}.gg-own>a,.gg-own>button{flex:1;justify-content:center;padding:6px 3px}.gg-sub a,.gg-sub button{flex:1 1 40%;min-height:44px;justify-content:flex-start;padding:6px 10px}
   .vtab,.tab,.chip,.f,.btn,a.btn,button.sm,.nav a,.nav button,.acts button,.acts a{min-height:44px}
   footer a{display:inline-block;padding:12px 4px}}
 @media print{.gg-bar{display:none}}`;
@@ -34,23 +38,44 @@
   if (!role) return;
 
   const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
-  const links = role === "owner"
-    ? [["/", "Home"], ["/heritage", "Binders"], ["/cards", "Cards"], ["/shop", "For Sale"], ["/auctions", "Auction Watch"], ["/grade", "Grade"], ["/ranker", "Ranker"], ["/collection", "Collection"], ["/consign", "Consignments"], ["/security", "Security"]]
-    : [["/", "Home"], ["/auctions", "Auction Watch"], ["/grade", "Grade"]].concat(role === "friend" ? [["/friend", "Your cards"]] : []);
+  const friendLinks = [["/", "Home"], ["/auctions", "Auction Watch"], ["/grade", "Grade"]].concat(role === "friend" ? [["/friend", "Your cards"]] : []);
+  // The owner has many pages, so they sit in groups: tap a group and its pages open in a row under the bar.
+  const GROUPS = [
+    ["Buy", [["/auctions", "Auction Watch"], ["/ranker", "Prospect ranker"], ["/player", "Players"], ["/grade", "Grade or skip"]]],
+    ["Sell", [["/shop", "For Sale"], ["/consign", "Consignments"]]],
+    ["My cards", [["/collection", "Collection"], ["/cards", "Card photos"], ["/heritage", "Heritage binders"], ["/wants", "Want list"]]],
+    ["Settings", [["/security", "Security"], ["/", "Public homepage"]]],
+  ];
   const bar = document.createElement("nav");
-  bar.className = "gg-bar"; bar.setAttribute("aria-label", "Signed-in menu");
+  bar.className = "gg-bar" + (role === "owner" ? " gg-own" : ""); bar.setAttribute("aria-label", "Signed-in menu");
   const who = document.createElement("b");
   who.textContent = role === "owner" ? "Owner" : (name ? name.split(" ")[0] : role === "guest" ? "Guest" : "Friend");
   bar.appendChild(who);
-  for (const [href, label] of links) {
+  const link = ([href, label], to) => {
     const a = document.createElement("a"); a.href = href; a.textContent = label;
     if (here === href) a.setAttribute("aria-current", "page");
-    bar.appendChild(a);
-  }
-  const sp = document.createElement("span"); sp.className = "gg-sp"; bar.appendChild(sp);
+    to.appendChild(a);
+  };
+  if (role === "owner") {
+    link(["/today", "Today"], bar);
+    const opened = [], shut = () => opened.forEach(([b, r]) => { b.setAttribute("aria-expanded", "false"); r.hidden = true; });
+    GROUPS.forEach(([label, pages], i) => {
+      const b = document.createElement("button"), row = document.createElement("div");
+      b.type = "button"; b.textContent = label; b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "gg-g" + i);
+      if (pages.some(([h]) => h === here)) b.className = "gg-in";
+      row.id = "gg-g" + i; row.className = "gg-sub"; row.hidden = true; pages.forEach((p) => link(p, row));
+      b.onclick = () => { const open = row.hidden; shut(); row.hidden = !open; b.setAttribute("aria-expanded", String(open)); };
+      opened.push([b, row]); bar.appendChild(b);
+    });
+    document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; const o = opened.find(([, r]) => !r.hidden); if (o) { shut(); o[0].focus(); } });
+    document.addEventListener("click", (e) => { if (!bar.contains(e.target)) shut(); });
+    opened.forEach(([, r]) => bar.appendChild(r));
+  } else friendLinks.forEach((l) => link(l, bar));
+  const sp = document.createElement("span"); sp.className = "gg-sp";
   const out = document.createElement("button"); out.type = "button"; out.textContent = "Sign out";
   out.onclick = () => { drop(OWNER, FRIEND, NAME); location.href = "/"; };
-  bar.appendChild(out);
+  // Sign out: at the end of the bar, or under Settings for the owner.
+  if (role === "owner") bar.lastChild.appendChild(out); else bar.append(sp, out);
   const put = () => document.body.insertBefore(bar, document.body.firstChild);
   document.body ? put() : document.addEventListener("DOMContentLoaded", put);
 
