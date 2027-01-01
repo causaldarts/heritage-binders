@@ -1,13 +1,13 @@
 // The owner's prospect ranker (/ranker). The page does the work in the browser (site/ranker-math.js) and keeps here:
 // GET                             -> { setup, stats, prices, owned }   owned: players with a card on /collection
-// PUT ?part=setup  { model, list, listName, listDate }   the stats model and the rankings list, loaded from a file
-// PUT ?part=stats  { at, season, players }               the last stats pull, scored
+// PUT ?part=setup  { model, mine, list, listName, listBy, listDate }   the two models and the rankings list, loaded from a file
+// PUT ?part=stats  { at, season, players, cuts }               the last stats pull, scored
 // POST { id, price }              -> the owner's own price for a player; no price takes it off
 import { isOwner, json, getDoc, putDoc } from "../_lib/auth.js";
 import { ensure } from "../_lib/guard.js";
 import { ownedDb } from "../_lib/owned.js";
 
-const MAX = 1_500_000;                       // D1 keeps up to 2 MB in a row
+const MAX = 1_900_000;                       // D1 keeps up to 2 MB in a row
 const prices = (env) => ensure(env, "CREATE TABLE IF NOT EXISTS ranker_prices (id INTEGER PRIMARY KEY, price REAL NOT NULL, at INTEGER NOT NULL)");
 const PARTS = {
   setup: (b) => b.model && Array.isArray(b.model.trees) && Array.isArray(b.model.names) && b.list && typeof b.list === "object" && !Array.isArray(b.list),
@@ -27,7 +27,7 @@ export async function onRequest({ request, env }) {
     const part = new URL(request.url).searchParams.get("part");
     if (!Object.hasOwn(PARTS, part)) return json({ error: "unknown part" }, 400);
     const text = await request.text();
-    if (text.length > MAX) return json({ error: "That file is too big." }, 413);
+    if (new TextEncoder().encode(text).length > MAX) return json({ error: "That file is too big." }, 413);
     let b = null; try { b = JSON.parse(text); } catch {}
     if (!b || !PARTS[part](b)) return json({ error: "That isn't a ranker file." }, 400);
     await putDoc(env, "ranker/" + part, b);

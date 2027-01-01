@@ -19,10 +19,13 @@
   --paper:#f3ebda;--surface:#fbf6ea;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
   --line:#d3c39f;--line-2:#bfad86;
   --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
-  --ink:#1f2a44;--muted:#6f6553;
+  --ink:#1f2a44;--muted:#6f6553;--field:#fffdf6;
   --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   color-scheme:light;
 }
+/* The whole screen says which model is on: blue for the owner's own, gold for the rankings list. */
+html[data-model=mine]{--paper:#d3e0ef;--surface:#f4f8fc;--line:#c0cfe0;--line-2:#9db3cb;--muted:#55647a;--field:#fff}
+html[data-model=list]{--paper:#f0cd72;--surface:#fdf3d6;--line:#dfc37d;--line-2:#b98f35;--navy:#6a3d0c;--navy-2:#4d2b06;--muted:#6d5527;--field:#fffaf0;--ink:#33220c}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--paper)}
@@ -34,7 +37,7 @@ h2{margin:0 0 6px;font:700 1.25rem/1.15 var(--cond);letter-spacing:.02em;color:v
 main{max-width:1100px;margin:0 auto;padding:14px 12px 120px}
 p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}a{color:var(--navy)}
 label{display:block;font-weight:600;margin-top:12px}
-input[type=text],input[type=search]{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
+input[type=text],input[type=search]{width:100%;font:1.05rem var(--body);color:var(--ink);background:var(--field);border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
 label input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--navy)}
 button,.btn{font:600 1.05rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:10px 14px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button.warn{background:transparent;color:var(--red);border:1.5px solid var(--red)}button:disabled{opacity:.5;cursor:default}
@@ -48,26 +51,33 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);padding:16px;max-width:620px;width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto}dialog::backdrop{background:rgba(22,43,71,.5)}
 .hd{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.hd p{margin:0;flex:1 1 260px}
 .find{display:flex;gap:8px;flex-wrap:wrap}.find input{flex:2 1 220px;width:auto}
-select{font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;flex:1 1 130px}
-.seg{display:inline-flex;border:1.5px solid var(--navy)}.seg button{background:transparent;color:var(--navy);padding:8px 12px;border-radius:0}.seg button[aria-pressed=true]{background:var(--navy);color:#fff8ec}
+select{font:1.05rem var(--body);color:var(--ink);background:var(--field);border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;flex:1 1 130px}
+.model{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff8ec;padding:8px 12px}.model .in{max-width:1076px;margin:0 auto;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
+.model p{margin:0;flex:1 1 300px;font-size:.95rem}.seg{display:flex;border:1.5px solid #fff8ec}.seg button{background:transparent;color:#fff8ec;padding:8px 14px;border-radius:0;font-size:1.15rem}.seg button[aria-pressed=true]{background:#fff8ec;color:var(--navy);font-weight:700}
 .list{border:1px solid var(--line-2);background:var(--surface);margin-top:10px}
-.r{display:grid;grid-template-columns:40px minmax(0,1fr) 84px 84px 150px;gap:10px;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
-.r:last-child{border-bottom:0}button.r:hover{background:#fffdf6}
+.r{display:grid;grid-template-columns:40px minmax(0,1fr) 290px 74px 80px 150px;gap:10px;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
+.r:last-child{border-bottom:0}button.r:hover{background:var(--field)}
 .r.h{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--navy)}
 .n{font:700 1.15rem var(--cond);color:var(--muted)}.r b{display:block;font-weight:600;overflow-wrap:anywhere}.r small{display:block;color:var(--muted);font-size:.86rem}
 .m{text-align:right;font-variant-numeric:tabular-nums}.m small{white-space:nowrap}
 .tag{display:flex;gap:8px;align-items:center;font:600 1rem/1.1 var(--cond);letter-spacing:.02em}.tag i{font:700 1.15rem/1 var(--cond);padding:6px 0;width:40px;text-align:center;background:#e4d8bb;color:var(--ink);flex:none}
 .up i{background:var(--green);color:#fff8ec}.dn i{background:var(--red);color:#fff8ec}
-dialog h2{font-size:1.6rem}.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.big div{border:1px solid var(--line-2);background:#fffdf6;padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.4rem/1.2 var(--cond);color:var(--navy)}
+dialog h2{font-size:1.6rem}.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.big div{border:1px solid var(--line-2);background:var(--field);padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.4rem/1.2 var(--cond);color:var(--navy)}
 table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .pr{display:flex;gap:8px;margin:4px 0 12px}.pr input{flex:1}
-@media (max-width:640px){.r{grid-template-columns:30px minmax(0,1fr) 92px;gap:4px 8px;padding:10px}.r .tag{grid-column:2/4}.r .fv{grid-column:3;grid-row:1}.r .px{display:none}.r.h{display:none}.wide{display:none}.find select{flex:1 1 44%;min-width:0}}
+.st{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}.st span{display:block;text-align:center;padding:4px 2px;font-size:.95rem;line-height:1.15;font-variant-numeric:tabular-nums}.st small{font-size:.72rem;letter-spacing:.03em;color:inherit;opacity:.85}.r.h .st span{padding:0}
+.sh{display:inline-block;padding:1px 7px;min-width:62px;text-align:right}.key{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.key i{width:110px;height:12px;background:linear-gradient(90deg,rgba(200,60,40,.62),rgba(200,60,40,0),rgba(40,140,80,0),rgba(40,140,80,.62));border:1px solid var(--line-2)}
+td.nw,.t3 td{white-space:nowrap}@media (max-width:640px){.sh{min-width:44px;padding:1px 4px}.t3 th{font-size:.92rem}}
+td small{color:var(--muted);font-weight:400}
+@media (max-width:860px){.r{grid-template-columns:34px minmax(0,1fr) 74px 80px 130px}.r .st{grid-column:2/6;grid-row:2;max-width:420px}.r.h .st{display:none}}
+@media (max-width:640px){.r{grid-template-columns:30px minmax(0,1fr) 92px;gap:6px 8px;padding:10px}.r .st{grid-column:1/4;grid-row:auto;max-width:none}.r .tag{grid-column:2/4}.r .tag:empty{display:none}.model p{flex-basis:100%;font-size:.88rem}.seg{width:100%}.seg button{flex:1}.r .fv{grid-column:3;grid-row:1}.r .px{display:none}.r.h{display:none}.wide{display:none}.find select{flex:1 1 44%;min-width:0}}
 .hot{color:var(--green);font-weight:600;white-space:nowrap}.cold{color:var(--red);font-weight:600;white-space:nowrap}table.t3 td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}table.t3 th+th{text-align:right}h3{margin:14px 0 0;font:700 1.15rem var(--cond);color:var(--navy)}
 @media (min-width:641px){.slim{display:none}}
 </style>
 </head>
 <body>
 <header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Prospect ranker</h1><button id="refresh" hidden>Update stats</button></header>
+<div class="model" id="model" hidden></div>
 <main id="main"><p class="note">Loading…</p></main>
 <input type="file" id="file" accept=".json,.xlsx,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <dialog id="dlg" aria-labelledby="dT"></dialog>
@@ -83,8 +93,15 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
 const usd=n=>n==null?"–":"$"+(n>=100?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,""));
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-let setup=null,stats=null,prices={},owned=[],tab="buys",q="",lv="",worth="",deal="",heat="",only=false,shown=60,msg="",bad=false,busy="";
+let setup=null,stats=null,prices={},owned=[],tab="price",q="",lv="",worth="",deal="",heat="",mine=true,shown=60,msg="",bad=false,busy="";
 
+// Which model is on is remembered on this device.
+const PICK="ranker-model";try{mine=localStorage.getItem(PICK)!=="list"}catch(e){}
+const by=()=>setup?.listBy||"The list";
+function paint(){
+  document.documentElement.dataset.model=mine?"mine":"list";
+  document.querySelector("meta[name=theme-color]").content=mine?"#1f3a5f":"#6a3d0c";
+}
 async function api(method,path="",body){
   let r;try{r=await fetch("/api/ranker"+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
   const j=await r.json().catch(()=>({}));
@@ -100,7 +117,7 @@ const pull=(names=[])=>P.pull({setup,prices,owned,names});
 async function update(){
   if(busy)return;
   busy="Getting this season's stats from MLB…";msg="";draw();
-  try{const {all,...s}=await pull();await api("PUT","?part=stats",s);stats=s;say(`Stats updated. ${all.length.toLocaleString()} hitters scored.`)}catch(e){say(e.message,true)}
+  try{const s=await pull();await api("PUT","?part=stats",s);stats=s;say(`Stats updated. ${s.players.length.toLocaleString()} hitters priced.`)}catch(e){say(e.message,true)}
 }
 
 /* ---------- loading a file ---------- */
@@ -122,7 +139,7 @@ async function load(f){
     if(!setup)throw new Error("Load the setup file first, then the rankings.");
     // Matched against a fresh pull, so the list lines up with the stats of the day it was loaded.
     const rows=await sheetRows(await f.arrayBuffer());busy="Matching players to MLB stats…";draw();
-    const {all,...got}=await pull(rows.map(r=>r.name));
+    const got=await pull(rows.map(r=>r.name));
     const {list,missing}=M.matchList(rows,got.players);
     if(!Object.keys(list).length)throw new Error("None of those players matched a minor-league hitter.");
     const next={...setup,list,listName:f.name.replace(/\.xlsx$/i,""),listDate:fileDate(f.name)};
@@ -132,27 +149,41 @@ async function load(f){
 }
 
 /* ---------- the page ---------- */
-const row=p=>({p,e:setup.list[p.id],...M.view(p,setup.list[p.id],prices[p.id],only)});
+const row=p=>({p,e:setup.list[p.id],...M.view(p,setup.list[p.id],prices[p.id],mine)});
+const plain=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+// { L: the rows, hidden: players the search found but a filter took out, close: near spellings when nobody matches }
 function rows(){
-  const w=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
+  const w=plain(q).split(/\s+/).filter(Boolean),ratio=r=>r.price?r.fair/r.price:0;
   let L=stats.players.map(row);
   L.sort((a,b)=>b.fair-a.fair||(a.e?.r||999)-(b.e?.r||999));L.forEach((r,i)=>r.rk=i+1);
-  if(tab==="buys")L=L.filter(r=>r.score!=null||deal==="n").sort((a,b)=>b.fair/(b.price||1e9)-a.fair/(a.price||1e9));
-  if(tab==="off")L=L.filter(r=>!r.e);
+  if(tab==="buys"){L.sort((a,b)=>ratio(b)-ratio(a)||b.fair-a.fair);let i=0;for(const r of L)r.rk=r.price?++i:""}
+  if(w.length)L=L.filter(r=>{const t=plain(r.p.n+" "+r.p.org+" "+r.p.pos);return w.every(x=>t.includes(x))});
+  const found=L;
+  // Best buys needs a price, except when a search names someone without one.
+  if(tab==="buys"&&!w.length)L=L.filter(r=>r.price);
   if(lv)L=L.filter(r=>r.p.lv===lv);
   if(worth)L=L.filter(r=>WORTH[worth][1](r.fair));
   if(heat)L=L.filter(r=>M.trend(r.p.tr)?.way===heat);
   if(deal)L=L.filter(r=>DEAL[deal][1](r.score));
-  if(w.length)L=L.filter(r=>{const t=(r.p.n+" "+r.p.org+" "+r.p.pos).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return w.every(x=>t.includes(x))});
-  return L;
+  return {L,hidden:w.length?found.length-L.length:0,close:w.length&&!found.length?M.closeNames(stats.players,q).map(row):[]};
 }
 // Filters: what the auto should sell for, and how the price compares with that.
 const WORTH={a:["Worth $100 or more",f=>f>=100],b:["Worth $50 or more",f=>f>=50],c:["Worth $25 or more",f=>f>=25],d:["Worth under $25",f=>f<25]};
-const DEAL={s:["Strong buys (4.5+)",x=>x>=4.5],b:["Buys (4.0+)",x=>x>=4],l:["Lean buys and up (3.5+)",x=>x>=3.5],f:["Close to fair (2.5 to 3.4)",x=>x!=null&&x>=2.5&&x<3.5],o:["Overpriced (under 2.5)",x=>x!=null&&x<2.5],n:["No price yet",x=>x==null]};
+const DEAL={s:["Strong buys (4.5+)",x=>x>=4.5],b:["Buys (4.0+)",x=>x>=4],l:["Lean buys and up (3.5+)",x=>x>=3.5],f:["Close to fair (2.5 to 3.4)",x=>x!=null&&x>=2.5&&x<3.5],o:["Overpriced (under 2.5)",x=>x!=null&&x<2.5]};
 const hot=p=>{const w=M.trend(p.tr)?.way;return w?` · <span class="${w==="up"?"hot":"cold"}">${w==="up"?"▲ heating up":"▼ cooling off"}</span>`:""};
 const mood=s=>s==null?"":s>=3.5?"up":s<2.5?"dn":"";
-const rate=r=>r.score==null?`<span class="tag note">Add a price</span>`:`<span class="tag ${mood(r.score)}"><i>${r.score.toFixed(1)}</i><span>${r.action}</span></span>`;
-const NOTE={buys:"Every hitter with a price, best value first.",all:"Hitters by expected price of their base 1st Bowman Chrome auto.",off:"Hitters the stats like who aren't on the rankings list. Check that a 1st Bowman auto exists, then add a price to get a rating."};
+const rate=r=>r.score==null?`<span class="tag"></span>`:`<span class="tag ${mood(r.score)}"><i>${r.score.toFixed(1)}</i><span>${r.action}</span></span>`;
+const NOTE={price:"Every hitter, by expected price of the base 1st Bowman Chrome auto.",buys:"Hitters with a price, best buy first. Search to see anyone else."};
+/* ---------- colors: where a stat stands in the player's own league ---------- */
+const pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
+const tint=at=>at==null||Math.abs(at-50)<3?"":`background:rgba(${at>50?"40,140,80":"200,60,40"},${(Math.abs(at-50)/50*.62).toFixed(2)})`;
+const stand=(p,k,v)=>M.standing(stats.cuts,p.lg,k,v);
+// A number with its color. Its place in the league is there as words too, for screen readers and a long press.
+function shade(p,k,v,text){const at=stand(p,k,v);return at==null?esc(text):`<span class="sh" style="${tint(at)}" title="Better than ${at}% of the league">${esc(text)}</span>`}
+function strip(p){
+  const s=p.s;if(!s)return `<span class="st"></span>`;
+  return `<span class="st">${[["OPS","ops",s[4]+s[5],d3],["ISO","iso",p.a?.[0]??s[5]-s[3],d3],["BB","bb",s[7],pc],["K","k",s[6],pc],["SB","sb",s[2]/s[0],()=>s[2]]].map(([t,k,v,f])=>{const at=stand(p,k,v);return `<span style="${tint(at)}"${at==null?"":` title="Better than ${at}% of the league"`}>${f(v)}<small>${t}</small></span>`}).join("")}</span>`;
+}
 function draw(){
   if(!setup){
     $("refresh").hidden=true;
@@ -162,44 +193,52 @@ function draw(){
   }
   $("refresh").hidden=false;$("refresh").disabled=!!busy;
   if(!$("rows")){
-    $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p><div class="seg" role="group" aria-label="Expected from"><button data-only="0">Matched to list</button><button data-only="1">Stats only</button></div></div>
-<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search player, team, position" autocomplete="off" autocorrect="off"><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="heat" aria-label="30-day trend"><option value="">Any trend</option><option value="up">Heating up</option><option value="down">Cooling off</option></select></div><p class="note" id="what"></p><div id="rows"></div><p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`;
+    $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p></div>
+<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search any hitter" autocomplete="off" autocorrect="off"><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="heat" aria-label="30-day trend"><option value="">Any trend</option><option value="up">Heating up</option><option value="down">Cooling off</option></select></div><p class="note" id="what"></p><p class="note key"><i aria-hidden="true"></i><span>Red to green: worst to best in the player's own league.</span></p><div id="rows"></div><p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`;
     $("q").oninput=e=>{q=e.target.value;shown=60;draw()};$("lv").onchange=e=>{lv=e.target.value;shown=60;draw()};
     $("worth").onchange=e=>{worth=e.target.value;shown=60;draw()};$("heat").onchange=e=>{heat=e.target.value;shown=60;draw()};$("deal").onchange=e=>{deal=e.target.value;shown=60;draw()};
     $("pick").onclick=()=>$("file").click();
   }
   $("pick").disabled=!!busy;
   $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="note" role="status">${esc(busy)}</p>`:"");
-  for(const b of document.querySelectorAll("[data-only]"))b.setAttribute("aria-pressed",String((b.dataset.only==="1")===only));
+  $("model").hidden=false;paint();
+  $("model").innerHTML=`<div class="in"><div class="seg" role="group" aria-label="Which model"><button data-pick="mine" aria-pressed="${mine}">My model</button><button data-pick="list" aria-pressed="${!mine}">${esc(by())}</button></div><p>${mine?"Your own numbers: stats, age and draft slot. Nobody's price is copied from the list.":`Copies ${esc(setup.listBy?by()+"'s":"the list's")} prices for players on that list, and estimates the rest.`}${mine&&!setup.mine?" Load the new setup file to turn on your newest model.":""}</p></div>`;
   $("when").textContent=stats?`${stats.season} stats, pulled ${day(stats.at)}. List prices from ${day(setup.listDate+"T12:00")}.`:"";
   if(!stats){$("rows").innerHTML=busy?"":`<div class="empty"><h2>No stats yet</h2><p>Tap Update stats to pull them from MLB.</p></div>`;return}
-  const L=rows();
-  $("tabs").innerHTML=[["buys","Best buys"],["all","Rankings"],["off","Not on the list"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
-  $("what").textContent=(tab==="buys"&&deal==="n"?"Hitters without a price, highest expected price first.":NOTE[tab])+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
-  $("rows").innerHTML=L.length?`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="m">Price</span><span class="m">Expected</span><span>Rating</span></div>${L.slice(0,shown).map((r,i)=>`<button class="r" data-id="${r.p.id}"><span class="n">${tab==="all"?r.rk:i+1}</span><span><b>${esc(r.p.n)}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}${hot(r.p)}</small></span><span class="m px">${usd(r.price)}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>expected</small>"}</span></span>${rate(r)}</button>`).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">No players match.</p>`;
+  const {L,hidden,close}=rows();
+  $("tabs").innerHTML=[["price","Expected price"],["buys","Best buy"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
+  $("what").textContent=NOTE[tab]+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
+  const list=L=>`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="st"></span><span class="m">Price</span><span class="m">Expected</span><span>Rating</span></div>${L.slice(0,shown).map(r=>`<button class="r" data-id="${r.p.id}"><span class="n">${r.rk??""}</span><span><b>${esc(r.p.n)}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}${hot(r.p)}</small></span>${strip(r.p)}<span class="m px">${r.price?usd(r.price):""}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>expected</small>"}</span></span>${rate(r)}</button>`).join("")}</div>`;
+  $("rows").innerHTML=(L.length?list(L)+(L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""):close.length?`<p>Nobody by that name. Close spellings:</p>${list(close)}`:hidden?"":`<p>${q.trim()?"Nobody by that name. The ranker covers minor-league hitters, so pitchers and players who have reached the majors aren't here.":"No players match these filters."}</p>`)
+    +(hidden?`<p class="row" style="align-items:center"><span>${hidden.toLocaleString()} ${hidden===1?"match is":"matches are"} hidden by your filters.</span><button class="ghost" id="clear" style="flex:0 0 auto">Clear filters</button></p>`:"");
+  if($("clear"))$("clear").onclick=()=>{lv=worth=deal=heat="";for(const k of ["lv","worth","deal","heat"])$(k).value="";draw()};
   if($("more"))$("more").onclick=()=>{shown+=120;draw()};
 }
 $("main").onclick=e=>{
-  const t=e.target.closest("[data-tab]"),o=e.target.closest("[data-only]"),r=e.target.closest("[data-id]");
-  if(t){tab=t.dataset.tab;shown=60;msg="";draw()}else if(o){only=o.dataset.only==="1";draw()}else if(r)open(+r.dataset.id);
+  const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]");
+  if(t){tab=t.dataset.tab;shown=60;msg="";draw()}else if(r)open(+r.dataset.id);
 };
+$("model").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;mine=b.dataset.pick==="mine";try{localStorage.setItem(PICK,mine?"mine":"list")}catch(e){}shown=60;draw()};
 function open(id){
-  const p=stats.players.find(x=>x.id===id),r=row(p),s=p.s,pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
-  const a=M.view(p,r.e,prices[id],false),b=M.view(p,r.e,prices[id],true);
-  const lines=[];
-  if(s)lines.push(["Plate appearances ("+p.yr+")",s[0]],["AVG / OBP / SLG",[s[3],s[4],s[5]].map(d3).join(" / ")],["HR / SB",s[1]+" / "+s[2]],["Hitting vs league (100 is average)",s[9]],["Strikeouts",pc(s[6])],["Walks",pc(s[7])],["Swings and misses per pitch",pc(s[8])],["Age vs league",s[10]>0?s[10]+" years young":s[10]<0?-s[10]+" years old":"Average"]);
-  if(p.dr)lines.push(["Drafted",p.dr[0]+", pick "+p.dr[1]]);
+  const p=stats.players.find(x=>x.id===id),r=row(p),s=p.s,C=(k,v,t)=>shade(p,k,v,t);
+  const a=M.view(p,r.e,prices[id],true),b=M.view(p,r.e,prices[id],false);
+  const lines=[],slash=(t,x)=>["avg","obp","slg"].map((k,i)=>C(k,x[i],d3(x[i]))).join(" ");
+  if(s)lines.push(["Plate appearances",s[0]],["AVG / OBP / SLG",slash(0,[s[3],s[4],s[5]])],["OPS",C("ops",s[4]+s[5],d3(s[4]+s[5]))],["Home runs",C("hr",s[1]/s[0],s[1])],["Stolen bases",C("sb",s[2]/s[0],s[2])],["Strikeouts",C("k",s[6],pc(s[6]))],["Walks",C("bb",s[7],pc(s[7]))],["Swings and misses per pitch",C("sw",s[8],pc(s[8]))],["Hitting vs league (100 is average)",C("hit",s[9],s[9])],["Age vs league",esc(s[10]>0?s[10]+" years young":s[10]<0?-s[10]+" years old":"Average")]);
+  if(p.dr)lines.push(["Drafted",esc(p.dr[0]+", pick "+p.dr[1])]);
   const tr=p.tr||[],T=M.trend(p.tr),ln=(k,f)=>`<tr><th>${k}</th>${[0,1].map(i=>`<td>${tr[i]?f(tr[i]):"–"}</td>`).join("")}</tr>`;
-  const trends=tr[0]||tr[1]?`<h3>Last 30 days${stats.trends&&M.seasonPlan().season!==new Date().getFullYear()?` of the ${stats.trends} season`:""}${hot(p)}</h3><table class="t3"><tr><th></th><th>Last 30</th><th>30 before</th></tr>${ln("Plate appearances",x=>x[0])}${ln("AVG / OBP / SLG",x=>[x[1],x[2],x[3]].map(d3).join(" / "))}${ln("OPS",x=>d3(x[2]+x[3]))}${ln("HR / SB",x=>x[4]+" / "+x[5])}${ln("Strikeouts",x=>pc(x[6]))}${ln("Walks",x=>pc(x[7]))}</table>${T?"":`<p class="note">Too few plate appearances to call a trend.</p>`}`:"";
-  const A=p.a,AD=[["Isolated power",d3],["BABIP",d3],["Walks per strikeout",x=>x.toFixed(2)],["Contact on swings",pc],["Swings at pitches seen",pc],["Pitches per plate appearance",x=>x.toFixed(2)],["Ground balls",pc],["Line drives",pc],["Fly balls",pc],["Pop-ups",pc]];
-  const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${f(A[i])}</td></tr>`).join("")}</table>`:"";
+  const trends=tr[0]||tr[1]?`<h3>Last 30 days${stats.trends&&M.seasonPlan().season!==new Date().getFullYear()?` of the ${stats.trends} season`:""}${hot(p)}</h3><table class="t3"><tr><th></th><th>Last 30</th><th>30 before</th></tr>${ln("Plate appearances",x=>x[0])}${ln("AVG / OBP / SLG",x=>slash(0,[x[1],x[2],x[3]]))}${ln("OPS",x=>C("ops",x[2]+x[3],d3(x[2]+x[3])))}${ln("HR / SB",x=>x[4]+" / "+x[5])}${ln("Strikeouts",x=>C("k",x[6],pc(x[6])))}${ln("Walks",x=>C("bb",x[7],pc(x[7])))}</table>${T?"":`<p class="note">Too few plate appearances to call a trend.</p>`}`:"";
+  const A=p.a,AD=[["Isolated power",d3,"iso"],["BABIP",d3,"babip"],["Walks per strikeout",x=>x.toFixed(2),"bbk"],["Contact on swings",pc,"contact"],["Swings at pitches seen",pc],["Pitches per plate appearance",x=>x.toFixed(2)],["Ground balls",pc,"gb"],["Line drives",pc,"ld"],["Fly balls",pc],["Pop-ups",pc,"pop"]];
+  const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f,c],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${c?C(c,A[i],f(A[i])):f(A[i])}</td></tr>`).join("")}</table>`:"";
+  // What each skill adds to or takes off the owner's model's price.
+  const moves=mine&&p.d&&s?`<h3>What moves this price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${p.d[i]>0?"+":""}${p.d[i]}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill.</p>`:"";
+  const lgs=(p.lg||[]).map(([k])=>M.LEAGUES[k]).filter(Boolean),season=s?`<h3>${p.yr} season</h3><p class="note">Colors compare with hitters in the ${esc(lgs.join(", "))} (${M.LEAGUE_PA}+ plate appearances).</p>`:"";
   const rt=v=>v.score==null?"":` · ${v.score.toFixed(1)} ${v.action}`;
   $("dlg").innerHTML=`<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}</p>
-<div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Expected</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r).replace("Add a price","Add a price to get a rating")}
-<table>${r.e?`<tr><th>Matched to list</th><td>${usd(a.fair)}${rt(a)}</td></tr>`:""}<tr><th>Stats only</th><td>${usd(b.fair)}${rt(b)}</td></tr>${lines.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("")}</table>
+<div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Expected</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r)}
+<table><tr><th>My model</th><td>${usd(a.fair)}${rt(a)}</td></tr><tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr></table>
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
 <p class="note">${prices[id]?`Your price from ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>
-${trends}${adv}<div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><button class="ghost" id="x">Close</button></div>`;
+${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${trends}${adv}<div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><button class="ghost" id="x">Close</button></div>`;
   $("x").onclick=()=>$("dlg").close();
   $("pf").onsubmit=async e=>{
     e.preventDefault();const t=$("pi").value.replace(/[$,\s]/g,""),btn=e.target.querySelector("button");btn.disabled=true;

@@ -347,13 +347,13 @@ ${ok?`<div class="peek"><b>How your cards will look</b>${cards.slice(0,4).map(c=
   if($("dropg"))$("dropg").onchange=e=>{sheet.drop=e.target.checked;keep()};
 }
 
-// The ranker keeps the best hitters plus everyone owned. New players here, or old numbers in season: pull the stats again.
+// New players here, or old numbers in season: pull the stats again.
 let pulling=false;
 async function price(){
   const names=D.cards.filter(c=>!c.soldAt&&c.player).map(c=>c.player),known=new Set(R?.stats?.owned||[]);
   if(pulling||!R?.setup||!(P.stale(R.stats)||names.some(n=>!known.has(nameKey(n)))))return;
   pulling=true;
-  try{const {all,...s}=await P.pull({setup:R.setup,prices:R.prices||{},owned:names});await putStats(s);R.stats=s;rank=C.readyRanker(R);await take(D);draw()}catch(e){if(!msg)say("Model values may be missing for some cards: "+e.message,true)}
+  try{const s=await P.pull({setup:R.setup,prices:R.prices||{},owned:names});await putStats(s);R.stats=s;rank=C.readyRanker(R);await take(D);draw()}catch(e){if(!msg)say("Model values may be missing for some cards: "+e.message,true)}
   pulling=false;
 }
 async function putStats(s){const r=await fetch("/api/ranker?part=stats",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(s)});if(!r.ok)throw new Error("the new stats couldn't be saved.")}

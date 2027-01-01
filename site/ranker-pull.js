@@ -6,7 +6,8 @@ async function mlb(url, quiet) {
     catch (e) { if (i === 2) throw new Error("MLB's stats site didn't answer. The last numbers are still here; try again in a few minutes."); await new Promise((f) => setTimeout(f, 800 * (i + 1))); }
   }
 }
-// names: players to keep whatever their stats say. owned: players with a card on /collection, kept while they're minor-league hitters.
+// names: players to keep even if they pitch or reached the majors. owned: players with a card on /collection, noted so it
+// knows when a new name needs a fresh pull.
 export async function pull({ setup, prices, owned = [], names = [] }) {
   const plan = M.seasonPlan(), S = plan.season, years = plan.weight < 1 ? [S, S - 1, S - 2] : [S, S - 1], seasons = {}, drafts = {}, TS = M.trendSeason(plan); let wins = [];
   await Promise.all([
@@ -15,9 +16,11 @@ export async function pull({ setup, prices, owned = [], names = [] }) {
     (async () => { const L = M.windowUrls(TS, await mlb(M.leaguesUrl(TS))); wins = await Promise.all(L.map(async (w) => { const [last, prev] = await Promise.all([mlb(w.last), mlb(w.prev)]); return { rookie: w.rookie, last, prev }; })); })(),
   ]);
   const keep = new Set([...[...Object.keys(setup.list), ...Object.keys(prices)].map(Number), ...names.map(M.nameKey)]), mine = [...new Set(owned.map(M.nameKey))];
-  const all = M.rank(setup.model, seasons, M.readDrafts(drafts), plan, keep, M.readTrends(wins), new Set(mine));
-  if (all.length < 300) throw new Error("MLB sent back too few players, so nothing was changed. Try again later.");
-  return { at: Date.now(), season: S, trends: TS, owned: mine, players: M.trim(all), all };
+  const players = M.rank(setup, seasons, M.readDrafts(drafts), plan, keep, M.readTrends(wins));
+  if (players.length < 300) throw new Error("MLB sent back too few players, so nothing was changed. Try again later.");
+  // The site saves up to 1.9 MB; if a season ever outgrows that, the lowest prices go first (never anyone in `keep`).
+  for (let over = JSON.stringify(players).length - 1_650_000, i = players.length - 1; over > 0 && i > 0; i--) if (!keep.has(players[i].id)) over -= JSON.stringify(players.splice(i, 1)[0]).length;
+  return { at: Date.now(), season: S, trends: TS, owned: mine, cuts: M.leagueCuts(seasons[S].size > 1500 ? seasons[S] : seasons[S - 1]), players };
 }
-// In season, numbers older than a day are due for new ones.
-export const stale = (stats) => !stats || (Date.now() - stats.at > 864e5 && M.seasonPlan().season === new Date().getUTCFullYear());
+// Due for new numbers: saved before every hitter was kept, or older than a day in season.
+export const stale = (stats) => !stats?.cuts || (Date.now() - stats.at > 864e5 && M.seasonPlan().season === new Date().getUTCFullYear());
