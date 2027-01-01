@@ -35,7 +35,7 @@ main{max-width:1100px;margin:0 auto;padding:14px 12px 120px}
 p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}a{color:var(--navy)}
 label{display:block;font-weight:600;margin-top:12px}
 input[type=text],input[type=search]{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
-label input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--navy)}
+label input[type=checkbox],label input[type=radio]{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--navy)}
 button,.btn{font:600 1.05rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:10px 14px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 button.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button.warn{background:transparent;color:var(--red);border:1.5px solid var(--red)}button:disabled{opacity:.5;cursor:default}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
@@ -51,8 +51,10 @@ dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);p
 select{font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;flex:1 1 130px}
 .seg{display:inline-flex;border:1.5px solid var(--navy)}.seg button{background:transparent;color:var(--navy);padding:8px 12px;border-radius:0}.seg button[aria-pressed=true]{background:var(--navy);color:#fff8ec}
 .list{border:1px solid var(--line-2);background:var(--surface);margin-top:10px}
-.r{display:grid;grid-template-columns:minmax(0,1fr) 92px 128px 110px;gap:10px;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
-.r:last-child{border-bottom:0}button.r:hover{background:#fffdf6}
+.r{display:grid;grid-template-columns:minmax(0,1fr) 92px 128px 110px;gap:10px;cursor:pointer;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
+.bow .r{grid-template-columns:minmax(0,1fr) 80px 92px 92px 100px}.col .r{grid-template-columns:minmax(0,1fr) 74px 74px 74px 74px 74px 88px 84px;gap:8px}
+.r:last-child{border-bottom:0}.r:not(.h):hover{background:#fffdf6}.r.h{cursor:default}.r .nm{display:block;width:100%;min-height:0;padding:0;background:none;color:inherit;text-align:left;text-transform:none;letter-spacing:0;font:600 1rem/1.3 var(--body);overflow-wrap:anywhere}
+.do{display:flex;flex-direction:column;gap:5px}.do button{min-height:34px;padding:4px 8px;font-size:.95rem}
 .r.h{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--navy)}
 .n{font:700 1.15rem var(--cond);color:var(--muted)}.r b{display:block;font-weight:600;overflow-wrap:anywhere}.r small{display:block;color:var(--muted);font-size:.86rem}
 .m{text-align:right;font-variant-numeric:tabular-nums}.m small{white-space:nowrap}
@@ -61,36 +63,40 @@ select{font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px s
 dialog h2{font-size:1.6rem}.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.big div{border:1px solid var(--line-2);background:#fffdf6;padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.4rem/1.2 var(--cond);color:var(--navy)}
 table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .pr{display:flex;gap:8px;margin:4px 0 12px}.pr input{flex:1}
-@media (max-width:640px){.r{grid-template-columns:minmax(0,1fr) 96px;gap:2px 10px;padding:10px}.r .px{display:none}.r .gn{grid-column:2}.r .t{grid-row:1/3}.r.h{display:none}.find select{flex:1 1 44%;min-width:0}.big{grid-template-columns:1fr 1fr}}
+@media (max-width:900px){.r,.bow .r,.col .r{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 10px;padding:12px 10px}.r .t,.r .nm{grid-column:1/-1}.r .t{grid-column:1/-1}.r.h{display:none}.r .m{text-align:left;align-self:start}.r .m::before{content:attr(data-l);display:block;color:var(--muted);font-size:.86rem;font-weight:400}.r .m small{white-space:normal}.do{flex-direction:row;grid-column:3/-1}.do button{flex:1;min-height:44px}}
+@media (max-width:640px){.find select{flex:1 1 44%;min-width:0}.big{grid-template-columns:1fr 1fr}}
 .hot{color:var(--green);font-weight:600;white-space:nowrap}.cold{color:var(--red);font-weight:600;white-space:nowrap}table.t3 td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}table.t3 th+th{text-align:right}h3{margin:14px 0 0;font:700 1.15rem var(--cond);color:var(--navy)}
 @media (min-width:641px){.slim{display:none}}
 textarea,input[type=number],input[type=date]{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--mustard);outline-offset:1px}
 dialog select{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.two>*{min-width:0}
-.big.four{grid-template-columns:repeat(4,1fr)}@media (max-width:640px){.big.four{grid-template-columns:1fr 1fr}}
+.big b .gain{color:var(--green)}.big b .loss{color:var(--red)}.big.four{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}@media (max-width:640px){.big.four{grid-template-columns:1fr 1fr}}
 .gain{color:var(--green);font-weight:600}.loss{color:var(--red);font-weight:600}
 .chk{border:1px solid var(--line-2);border-left:5px solid var(--mustard);background:var(--surface);padding:12px 14px;margin:12px 0}.chk h2{margin-bottom:2px}.chk .s{border-top:1px solid var(--line);padding:10px 0}.chk .s>b{overflow-wrap:anywhere}.chk label{font-weight:400;margin:0;padding:8px 0;overflow-wrap:anywhere}
 .chk .row>*{flex:0 1 auto}.map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.peek{font-size:.92rem;border:1px solid var(--line);background:#fffdf6;padding:8px 10px;margin:12px 0}.peek div{padding:4px 0;overflow-wrap:anywhere}
 .acts{margin-top:16px}
 .r .t{display:flex;gap:10px;align-items:center;min-width:0}.r .t>span{min-width:0}.th{width:42px;height:58px;object-fit:cover;flex:none;border:1px solid var(--line-2);background:#e4d8bb}
-.pics{display:flex;gap:8px;overflow-x:auto;margin:12px 0 4px}.pics a{flex:none}.pics img{display:block;height:220px;max-width:260px;object-fit:contain;border:1px solid var(--line-2);background:#fffdf6}
+.pics{display:flex;flex:none;gap:8px;overflow-x:auto;margin:12px 0 4px;padding-bottom:6px}.pics figure img{height:200px}.pics figure{flex:none;margin:0}.pics figure button{min-height:36px;padding:4px 8px;font-size:.9rem;margin-top:6px;width:100%}.pics img{display:block;height:220px;max-width:260px;object-fit:contain;border:1px solid var(--line-2);background:#fffdf6}
 .chk .b{display:flex;gap:12px}.chk .b>div{flex:1;min-width:0}.chk .b b{overflow-wrap:anywhere}.steps{padding-left:20px}.steps li{margin:8px 0}
 </style>
 </head>
 <body>
 <header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Collection</h1><button id="add" hidden>Add a card</button></header>
 <main id="main"><p class="note">Loading…</p></main>
+<input type="file" id="shots" accept="image/*" multiple hidden>
 <input type="file" id="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
 <dialog id="dlg" aria-labelledby="dT"></dialog>
 <script src="/gg-bar.js" defer></script>
+<script src="/grade-math.js?v=18a6f4ec"></script>
 <script type="module">
-// Owner-only collection: what each card cost, what the ranker's model says it's worth, and what sold. Sales come from the
+// Owner-only collection: what each card cost, what it sells for now (and, for Bowman, what the ranker's model says), and what sold. Sales come from the
 // eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was. Purchases come from
-// eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos.
-import * as C from "/collection-math.js";
-import {xlsxSheets,csvRows} from "/sheet.js";
-import {nameKey} from "/ranker-math.js";
-import * as P from "/ranker-pull.js";
+// eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos, and so do the owner's own baseball
+// listings. Price and Grade use the same sold-price lookup as /grade.
+import * as C from "/collection-math.js?v=e701b750";
+import {xlsxSheets,csvRows} from "/sheet.js?v=71b315bd";
+import {nameKey} from "/ranker-math.js?v=5712797c";
+import * as P from "/ranker-pull.js?v=219e3eda";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
@@ -99,7 +105,8 @@ const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeri
 const iso=t=>t?new Date(t).toLocaleDateString("en-CA"):"", dollars=c=>c==null?"":(c/100).toFixed(2).replace(/\.00$/,"");
 const TABS={main:"Collection",bowman:"Bowman"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
-let D=null,R=null,rank=C.readyRanker(null),tab=location.hash==="#bowman"?"bowman":"",q="",sort="value",show="",shown=100,msg="",bad=false,undo=[],M={check:[],none:[]},B={ask:[],before:[],other:[],back:[]},allBuys=false,live=new Map(),rows=[],sheet=null,allSales=false;
+let D=null,R=null,rank=C.readyRanker(null),tab=location.hash==="#bowman"?"bowman":"",q="",sort="value",show="",shown=100,msg="",bad=false,undo=[],M={check:[],none:[]},B={ask:[],before:[],other:[],back:[]},E={ask:[]},listed=0,allAsks=false,allBuys=false,live=new Map(),rows=[],sheet=null,shooting="";
+const busy=new Set();
 
 async function call(url,body){
   let r;try{r=await fetch(url,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
@@ -113,19 +120,26 @@ function signin(){$("add").hidden=true;$("main").innerHTML=`<div class="empty"><
 function say(t,isBad){msg=t;bad=!!isBad;draw()}
 
 /* ---------- putting it together ---------- */
-// What one copy is worth: the model's number when it has one, else the market value from the owner's list.
-function worth(c){const m=C.modelValue(c,rank);return m.value!=null?{...m,cents:Math.round(m.value*100),from:"model"}:{...m,cents:c.value,from:c.value!=null?"market":""}}
+// What the model says one copy is worth. Gain never uses it: that is the market value (c.value) less what was paid.
+function worth(c){const m=C.modelValue(c,rank);return {...m,cents:m.value==null?null:Math.round(m.value*100)}}
 const par=l=>l.split(" ").map(w=>w==="hta"?"HTA Choice":w.replace(/^x-/,"X-").replace(/^./,c=>c.toUpperCase())).join(" ");
 const got=c=>c.net??c.sale;          // a sale brought in from a list has no fees on it
 async function take(j){
   D=j;const own=()=>D.cards.filter(c=>!c.soldAt);
-  let m=C.matchSales(own(),D.sales);
+  const sold=()=>C.matchSales(own(),D.sales,D.cards.filter(c=>c.soldAt));
+  let m=sold();
   if(m.sure.length){
     const names=new Map(D.cards.map(c=>[c.id,c.title])),gone=m.sure.flatMap(s=>s.ids.map(id=>names.get(id))),keys=new Set(m.sure.map(s=>s.key));
     D=await post({action:"match",matches:m.sure});
     undo=D.cards.filter(c=>keys.has(c.saleKey)).map(c=>c.id);
     if(undo.length){msg=`Sold and taken off: ${gone.slice(0,6).join("; ")}${gone.length>6?` and ${gone.length-6} more`:""}.`;bad=false}
-    m=C.matchSales(own(),D.sales);
+    m=sold();
+  }
+  // Sales that match nothing here are cards from before the list: they count as sold too.
+  if(m.none.length||m.past.length){
+    const names=m.none.map(s=>s.title);D=await post({action:"past",add:m.none.map(s=>s.key),same:m.past});
+    if(names.length)tell(`Counted as sold: ${some(names)}.`);
+    m=sold();
   }
   // Until the list is loaded, purchases wait: many of them will be on it.
   B={ask:[],before:[],other:[],back:[]};
@@ -133,15 +147,26 @@ async function take(j){
     B=C.matchBuys(D.cards,D.buys);
     if(B.add.length||B.same.length){
       const names=B.add.map(b=>`${b.title} (${TABS[C.tabOf(b)]} tab)`);D=await post({action:"buy",add:B.add.map(b=>b.key),same:B.same});
-      if(names.length){const t=`Bought and added: ${names.slice(0,6).join("; ")}${names.length>6?` and ${names.length-6} more`:""}.`;msg=msg&&!bad?msg+" "+t:t;bad=false}
+      if(names.length)tell(`Bought and added: ${some(names)}.`);
       B=C.matchBuys(D.cards,D.buys);
+    }
+  }
+  E={ask:[]};
+  if(D.cards.length){
+    E=C.planListings(D.cards,D.listings);
+    if(E.add.length||E.same.length){
+      const n=E.add.length;D=await post({action:"list",add:E.add,same:E.same});
+      if(n){const was=listed&&` ${many(listed,"baseball card")} from your eBay listings added.`;listed+=n;if(was&&msg)msg=(" "+msg).replace(was,"").trim();tell(`${many(listed,"baseball card")} from your eBay listings added.`)}
+      E=C.planListings(D.cards,D.listings);
     }
   }
   M=m;live=C.matchListings(own(),D.listings);
   if(!tab&&D.cards.length)tab=own().some(c=>C.tabOf(c)==="main")||!own().length?"main":"bowman";
   rows=D.cards.map(c=>{const w=c.soldAt?null:worth(c),cost=c.paid==null?null:c.paid*c.qty;
-    return {c,w,cost,val:w?.cents==null?null:w.cents*c.qty,gain:c.soldAt?(cost==null||got(c)==null?null:got(c)-cost):(cost==null||w.cents==null?null:w.cents*c.qty-cost),on:live.get(c.id)}});
+    const val=c.soldAt||c.value==null?null:c.value*c.qty;return {c,w,cost,val,model:w?.cents==null?null:w.cents*c.qty,gain:c.soldAt?(cost==null||got(c)==null?null:got(c)-cost):(cost==null||val==null?null:val-cost),on:live.get(c.id)}});
 }
+const some=L=>L.slice(0,6).join("; ")+(L.length>6?` and ${L.length-6} more`:"");
+function tell(t){msg=msg&&!bad?msg+" "+t:t;bad=false}
 // Reads new purchases' listings, then keeps copies of the photos: a few at a time until nothing is left.
 let filling=false;
 async function fill(){
@@ -150,21 +175,24 @@ async function fill(){
   try{
     const unread=()=>D.buys.filter(b=>!b.dead&&C.kindOf(b)==="wait");
     for(let i=0;i<15&&(i?unread().some(b=>!b.looked):unread().length);i++)await step("look");
-    const bare=()=>D.cards.filter(c=>c.photos.some(u=>/^https:/.test(u))&&c.photoTry<3);
+    // Listings: 12 at a time. What eBay won't show is tried three times.
+    const shut=()=>D.listings.filter(l=>l.settled&&l.cat==null&&l.looked<3);
+    for(let i=0;i<60&&(i?shut().some(l=>!l.looked):shut().length);i++)await step("lists");
+    const up=new Set(D.listings.map(l=>l.ebayId)),bare=()=>D.cards.filter(c=>c.photos.some(u=>/^https:/.test(u))&&c.photoTry<3&&(c.soldAt||c.buyKey||!up.has(c.ebayId)));
     for(let i=0;i<25&&(i?bare().some(c=>!c.photoTry):bare().length);i++)await step("photos");
   }catch(e){if(!msg)say(e.message,true)}
   filling=false;
 }
-async function act(body,done){const j=await post(body);undo=[];msg=done||"";bad=false;await take(j);draw();fill()}
+async function act(body,done){const j=await post(body);undo=[];listed=0;msg=done||"";bad=false;await take(j);draw();fill()}
 
 /* ---------- the page ---------- */
 const SORT={value:["Worth most",(a,b)=>(b.val??-1)-(a.val??-1)],gain:["Biggest gain",(a,b)=>(b.gain??-1e12)-(a.gain??-1e12)],loss:["Biggest loss",(a,b)=>(a.gain??1e12)-(b.gain??1e12)],paid:["Paid most",(a,b)=>(b.cost??-1)-(a.cost??-1)],name:["Name",(a,b)=>a.c.title.localeCompare(b.c.title,undefined,{numeric:true})],new:["Newest",(a,b)=>(b.c.boughtAt||b.c.added)-(a.c.boughtAt||a.c.added)]};
-const SHOW={model:["Priced by your model",r=>r.w.from==="model"],market:["Not priced by your model",r=>r.w.from!=="model"],nopaid:["No price paid",r=>r.cost==null],listed:["Listed on eBay",r=>!!r.on],not:["Not listed on eBay",r=>!r.on]};
+const SHOW={model:["Priced by your model",r=>r.model!=null,"bowman"],market:["Not priced by your model",r=>r.model==null,"bowman"],noval:["No market value yet",r=>r.val==null],nopaid:["No price paid",r=>r.cost==null],listed:["Listed on eBay",r=>!!r.on],not:["Not listed on eBay",r=>!r.on]};
 const diff=(g,c)=>g==null?`<span class="note">–</span>`:`<span class="${g<0?"loss":"gain"}">${g>0?"+":""}${usd(g)}</span>${c?`<small>${g>0?"+":""}${Math.round(g/c*100)}%</small>`:""}`;
 function list(){
   const w=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
   let L=rows.filter(here);
-  if(tab!=="sold"){if(show)L=L.filter(SHOW[show][1]);L.sort(SORT[sort][1])}else L.sort((a,b)=>b.c.soldAt-a.c.soldAt);
+  if(tab!=="sold"){if(show&&(SHOW[show][2]||tab)===tab)L=L.filter(SHOW[show][1]);L.sort(SORT[sort][1])}else L.sort((a,b)=>b.c.soldAt-a.c.soldAt);
   if(w.length)L=L.filter(r=>{const t=(r.c.title+" "+(r.c.player||"")+" "+(r.c.note||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return w.every(x=>t.includes(x))});
   return L;
 }
@@ -173,8 +201,8 @@ const here=r=>tab==="sold"?!!r.c.soldAt:!r.c.soldAt&&C.tabOf(r.c)===tab;
 function totals(){
   const box=(k,v,s)=>`<div><span>${k}</span><b>${v}</b>${s?`<span>${s}</span>`:""}</div>`;
   if(tab==="sold"){const L=rows.filter(r=>r.c.soldAt),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain);return box("Cards sold",sum(L,r=>r.c.qty).toLocaleString())+box("Sold for",usd(sum(L,r=>r.c.sale)))+box("After fees",usd(sum(L,r=>got(r.c))))+box("Profit",`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`,G.length<L.length?`on ${G.length} of ${L.length}`:"")}
-  const L=rows.filter(here),m=L.filter(r=>r.w.from==="model"),v=L.filter(r=>r.c.value!=null),no=L.filter(r=>r.cost==null).length;
-  return box("Cards",sum(L,r=>r.c.qty).toLocaleString())+box("You paid",usd(sum(L,r=>r.cost)),no?`${no} without a price`:"")+box("Your model says",m.length?usd(sum(m,r=>r.val)):"–",`for ${m.length} it can price, which cost you ${usd(sum(m,r=>r.cost))}`)+box("Market value",v.length?usd(sum(v,r=>r.c.value*r.c.qty)):"–",v.length<L.length?`from your list, ${v.length} of ${L.length} cards`:"from your list");
+  const L=rows.filter(here),m=L.filter(r=>r.model!=null),v=L.filter(r=>r.val!=null),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain),no=L.filter(r=>r.cost==null).length,of=X=>X.length<L.length?`${X.length} of ${L.length} cards`:"";
+  return box("Cards",sum(L,r=>r.c.qty).toLocaleString())+box("You paid",usd(sum(L,r=>r.cost)),no?`${no} without a price`:"")+(tab==="bowman"?box("Your model says",m.length?usd(sum(m,r=>r.model)):"–",of(m)):"")+box("Market value",v.length?usd(sum(v,r=>r.val)):"–",of(v))+box("Gain",G.length?`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`:"–",of(G));
 }
 const pic=u=>u.startsWith("/")?u:/^https:\/\/[^/]*ebayimg\.com\//.test(u)?"/api/img?u="+encodeURIComponent(u):u;
 const thumb=L=>L?.length?`<img class="th" src="${esc(pic(L[0]))}" alt="" loading="lazy">`:"";
@@ -189,53 +217,75 @@ function bought(){
     +(allBuys?box(B.other,"Other things you bought","eBay doesn't list these as cards."):"");
 }
 function checks(){
-  if(tab==="sold"||!M.check.length&&!(allSales&&M.none.length))return "";
+  if(tab==="sold"||!M.check.length)return "";
   const by=new Map(D.cards.map(c=>[c.id,c]));
-  const one=(s,ids,i)=>`<div class="s"><b>${esc(s.title)}</b><p class="note">Sold on ${PLAT[s.platform]} ${day(s.soldAt)} for ${usd(s.sale)}, ${usd(s.net)} after fees</p>${ids.slice(0,8).map(id=>{const c=by.get(id);return `<label><input type="checkbox" data-c="${i}" value="${id}"${ids.length===1?" checked":""}>${esc(c.title)}${c.paid!=null?` <span class="note">(paid ${usd(c.paid)})</span>`:""}</label>`}).join("")}${ids.length?`<div class="row"><button data-yes="${i}">Take it off</button><button class="ghost" data-no="${i}">Not from my collection</button></div>`:""}</div>`;
-  return (M.check.length?`<section class="chk"><h2>Did you sell ${M.check.length===1?"this":"these"}?</h2><p class="note">These sales look like cards you have, but the names don't match closely enough to be sure. Tick the card that sold.</p>${M.check.slice(0,10).map((x,i)=>one(x.sale,x.ids,i)).join("")}${M.check.length>10?`<p class="note">${M.check.length-10} more after these.</p>`:""}</section>`:"")+(allSales&&M.none.length?`<section class="chk"><h2>Sales that match no card here</h2>${M.none.slice(-50).reverse().map(s=>one(s,[])).join("")}</section>`:"");
+  const one=(s,ids,i)=>`<div class="s"><b>${esc(s.title)}</b><p class="note">Sold on ${PLAT[s.platform]} ${day(s.soldAt)} for ${usd(s.sale)}, ${usd(s.net)} after fees</p>${ids.slice(0,8).map(id=>{const c=by.get(id);return `<label><input type="checkbox" data-c="${i}" value="${id}"${ids.length===1?" checked":""}>${esc(c.title)}${c.paid!=null?` <span class="note">(paid ${usd(c.paid)})</span>`:""}</label>`}).join("")}${ids.length?`<div class="row"><button data-yes="${i}">Take it off</button><button class="ghost" data-no="${i}">None of these</button></div>`:""}</div>`;
+  return `<section class="chk"><h2>Did you sell ${M.check.length===1?"this":"these"}?</h2><p class="note">These sales look like cards you have, but the names don't match closely enough to be sure. Tick the card that sold. None of these counts it as a card you used to have.</p>${M.check.slice(0,10).map((x,i)=>one(x.sale,x.ids,i)).join("")}${M.check.length>10?`<p class="note">${M.check.length-10} more after these.</p>`:""}</section>`;
 }
+// The owner's eBay listings that need a look: maybe already here, or maybe not one card.
+function asks(){
+  if(tab==="sold"||!E.ask.length)return "";
+  const by=new Map(D.cards.map(c=>[c.id,c])),new_=E.ask.filter(x=>!x.ids.length);
+  return `<section class="chk"><h2>Your eBay listings: ${many(E.ask.length,"question")}</h2><p class="note">Your other baseball listings are already in your collection.</p>${new_.length>1?`<div class="row"><button data-li="add" data-item="*">Add the ${new_.length} without a match</button><button class="ghost" data-li="no" data-item="*">Leave those ${new_.length} out</button></div>`:""}${E.ask.slice(0,allAsks?100:3).map(({l,ids,gone})=>`<div class="s b">${l.image?thumb([l.image]):""}<div><b>${esc(l.title)}</b><p class="note">Listed at ${usd(l.price)}. ${ids.length?"Is it one of these?":gone?"You sold one like this. Do you have another?":"This may be a lot or a set, or not baseball."}</p>${ids.slice(0,6).map((id,i)=>`<label><input type="radio" name="li${esc(l.ebayId)}" value="${esc(id)}"${ids.length===1?" checked":""}> ${esc(by.get(id).title)}${by.get(id).paid!=null?` <span class="note">(paid ${usd(by.get(id).paid)})</span>`:""}</label>`).join("")}<div class="row">${ids.length?`<button data-li="same" data-item="${esc(l.ebayId)}">Yes, that one</button>`:""}<button class="${ids.length?"ghost":""}" data-li="add" data-item="${esc(l.ebayId)}">${ids.length?"No, add it":"Add it"}</button><button class="ghost" data-li="no" data-item="${esc(l.ebayId)}">Leave it out</button></div></div></div>`).join("")}${E.ask.length>3?`<p><button class="ghost" data-li="all">${allAsks?"Show fewer":`Show all ${E.ask.length}`}</button></p>`:""}</section>`;
+}
+const CALL={Grade:["gain","Grade it"],Borderline:["","Borderline"],Skip:["loss","Skip grading"]};
+const graded=c=>!!(c.r||C.read(c.title,c.player||"")).grade;
+// A lookup priced another version of the card when its name and the priced card disagree on the parallel; it's only saved once agreed to.
+const call_=c=>c.prices&&!graded(c)?ggGrade.verdict(c.prices,c.title).call:null;
 function line(r){
-  const c=r.c,sub=[c.qty>1?c.qty+" copies":"",c.soldAt?`${PLAT[c.platform]||"Sold"} ${day(c.soldAt)}`:"",r.on?"listed at "+usd(r.on.price):"",r.w?.from==="model"&&r.w.label!=="base"?r.w.like==="base"?"":`${par(r.w.label)} ${r.w.times}x base`:""].filter(Boolean).join(" · ");
-  const v=c.soldAt?got(c):r.val;
-  return `<button class="r" data-id="${c.id}"><span class="t">${thumb(c.photos)}<span><b>${esc(c.title)}</b><small>${esc(sub)}</small></span></span><span class="m px">${usd(r.cost)}</span><span class="m">${usd(v)}<small>${c.soldAt?(c.net==null?"before fees":"after fees"):r.w.from==="model"?(c.value!=null?"market "+usd(c.value*c.qty):"model"):r.w.who?"pick the player":r.w.from==="market"?"market only":"no value"}</small></span><span class="m gn">${diff(r.gain,r.cost)}</span></button>`;
+  const c=r.c,bow=tab==="bowman",P=c.prices?.prices||{},sub=[c.qty>1?c.qty+" copies":"",c.soldAt?`${PLAT[c.platform]||"Sold"} ${day(c.soldAt)}`:"",r.on?"listed at "+usd(r.on.price):"",bow&&r.w.cents!=null&&r.w.label!=="base"&&r.w.like!=="base"?`${par(r.w.label)} ${r.w.times}x base`:""].filter(Boolean).join(" · ");
+  const v=tab==="sold"?null:call_(c),cell=(l,x,s)=>`<span class="m" data-l="${l}">${x}${s?`<small>${s}</small>`:""}</span>`,$$=d=>usd(d==null?null:Math.round(d*100));
+  const first=`<span class="t">${thumb(c.photos)}<span style="flex:1"><button class="nm">${esc(c.title)}</button><small>${esc(sub)}${v?`${sub?" · ":""}<span class="${CALL[v][0]}">${CALL[v][1]}</span>`:""}</small></span></span>`,paid=cell("Paid",usd(r.cost)),gain=(l)=>`<span class="m" data-l="${l}">${diff(r.gain,r.cost)}</span>`;
+  const wait=busy.has(c.id);
+  return `<div class="r" data-id="${esc(c.id)}">${first}${paid}${tab==="sold"?cell("You got",usd(got(c)),c.net==null?"before fees":"after fees")+gain("Profit")
+    :bow?cell("Model",usd(r.model),r.w.who?"pick the player":"")+cell("Market",usd(r.val))+gain("Gain")
+    :cell(graded(c)?"Market":"Raw",usd(r.val),graded(c)?"graded":"")+cell("PSA 10",$$(P.psa10))+cell("PSA 9",$$(P.psa9))+cell("PSA 8",$$(P.psa8))+gain("Gain")+`<span class="do"><button data-do="price"${wait?" disabled":""}>${wait?"Wait…":"Price"}</button>${graded(c)?"":`<button class="ghost" data-do="grade"${wait?" disabled":""}>Grade</button>`}</span>`}</div>`;
 }
 function draw(){
   const note=(msg?`<div class="${bad?"err":"ok"}" role="status">${esc(msg)}${undo.length?` <button class="ghost" id="undo" style="margin-top:8px">Put ${undo.length===1?"it":"them"} back</button>`:""}</div>`:"");
   $("add").hidden=!D;if(!D){$("main").innerHTML=note;return}
   if(!D.cards.length){$("main").innerHTML=note+`<div class="empty"><h2>Load your card list</h2><p>Choose the Excel or CSV file with the cards you own. You'll check which column is which before anything is saved.</p><div class="row"><button id="pick">Load my Bowman list</button><button class="ghost" id="pick2">Load other cards</button></div></div>`;$("pick").onclick=()=>{tab="bowman";$("file").click()};$("pick2").onclick=()=>{tab="main";$("file").click()};wireUndo();return}
   if(!$("rows")){
-    $("main").innerHTML=`<div id="note"></div><div id="chk"></div><div class="tabs" id="tabs"></div><div class="big four" id="tot"></div><div class="find"><input type="search" id="q" aria-label="Search your cards" placeholder="Search your cards" autocomplete="off" autocorrect="off"><select id="show" aria-label="Show"><option value="">All cards</option>${Object.entries(SHOW).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="sort" aria-label="Sort by">${Object.entries(SORT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select></div><div id="rows"></div><div id="foot"></div>`;
+    $("main").innerHTML=`<div id="note"></div><div id="chk"></div><div class="tabs" id="tabs"></div><div class="big four" id="tot"></div><div class="find"><input type="search" id="q" aria-label="Search your cards" placeholder="Search your cards" autocomplete="off" autocorrect="off"><select id="show" aria-label="Show"></select><select id="sort" aria-label="Sort by">${Object.entries(SORT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select></div><div id="rows"></div><div id="foot"></div>`;
     $("q").oninput=e=>{q=e.target.value;shown=100;draw()};$("show").onchange=e=>{show=e.target.value;shown=100;draw()};$("sort").onchange=e=>{sort=e.target.value;draw()};
   }
-  $("note").innerHTML=note;wireUndo();$("chk").innerHTML=checks()+bought();
+  $("note").innerHTML=note;wireUndo();$("chk").innerHTML=checks()+bought()+asks();
   $("tabs").innerHTML=[...Object.entries(TABS),["sold","Sold"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t} ${sum(rows.filter(r=>k==="sold"?r.c.soldAt:!r.c.soldAt&&C.tabOf(r.c)===k),r=>r.c.qty).toLocaleString()}</button>`).join("");
-  $("show").hidden=$("sort").hidden=tab==="sold";$("show").value=show;$("sort").value=sort;$("tot").innerHTML=totals();
+  $("show").hidden=$("sort").hidden=tab==="sold";if(show&&(SHOW[show][2]||tab)!==tab&&tab!=="sold")show="";$("show").innerHTML=`<option value="">All cards</option>${Object.entries(SHOW).filter(([,[,,t]])=>!t||t===tab).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}`;$("show").value=show;$("sort").value=sort;$("tot").innerHTML=totals();
   const L=list();
-  $("rows").innerHTML=L.length?`<div class="list"><div class="r h"><span>Card</span><span class="m">Paid</span><span class="m">${tab==="sold"?"You got":"Model"}</span><span class="m">${tab==="sold"?"Profit":"Gain"}</span></div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${tab==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":q||show?"No cards match.":tab==="bowman"?"No Bowman cards yet. Load your Bowman list below, or buy one.":"Nothing here yet. Cards that aren't Bowman go in this tab."}</p>`;
+  $("rows").innerHTML=L.length?`<div class="list ${tab==="bowman"?"bow":tab==="main"?"col":""}"><div class="r h"><span>Card</span>${(tab==="sold"?["Paid","You got","Profit"]:tab==="bowman"?["Paid","Model","Market","Gain"]:["Paid","Raw","PSA 10","PSA 9","PSA 8","Gain",""]).map(x=>`<span class="m">${x}</span>`).join("")}</div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${tab==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":q||show?"No cards match.":tab==="bowman"?"No Bowman cards yet. Load your Bowman list below, or buy one.":"Nothing here yet. Cards that aren't Bowman go in this tab."}</p>`;
   if($("more"))$("more").onclick=()=>{shown+=200;draw()};
   const e=D.ebay;
-  $("foot").innerHTML=`<p class="note" style="margin-top:22px">${e.connected?(e.error?`eBay sales aren't coming in: ${esc(e.error)} <a href="/consign">Fix it on Consignments</a>.`:`eBay sales checked ${e.lastSync?day(e.lastSync):"not yet"}.`):`eBay isn't connected, so sales there won't come off by themselves. <a href="/consign">Connect it on Consignments</a>.`} CollX sales come off after they're saved on <a href="/consign">Consignments</a> with the card's name.${M.none.length?` <button class="ghost" id="none" style="min-height:0;padding:4px 8px;font-size:.9rem">${allSales?"Hide":"See"} ${many(M.none.length,"sale")} that match no card</button>`:""}</p>
-<p class="note">${e.connected?D.bought.error?`eBay purchases aren't coming in: ${esc(D.bought.error)}`:`Cards you buy on eBay are added by themselves${D.bought.at?`, checked ${day(D.bought.at)}`:""}.`:""} ${D.bought.mail.on?`CollX purchases come in from your email${D.bought.mail.last?`, the last one ${day(D.bought.mail.last)}`:""}.`:"CollX purchases aren't connected yet."} <button class="ghost" id="cx" style="min-height:0;padding:4px 8px;font-size:.9rem">${D.bought.mail.on?"CollX setup":"Connect CollX"}</button>${B.other.length?` <button class="ghost" id="ob" style="min-height:0;padding:4px 8px;font-size:.9rem">${allBuys?"Hide":"See"} ${many(B.other.length,"purchase")} that ${B.other.length===1?"isn't a card":"aren't cards"}</button>`:""}</p>
-<p class="note">${rank.ready?`Model values come from your <a href="/ranker">ranker</a> (stats from ${day(rank.at)}): its price for the player's base 1st Bowman Chrome auto, times what that parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base</a>. They are for raw cards. Pitchers and big leaguers show only the market value from your list, which is as new as the last list you loaded.`:`Model values need your <a href="/ranker">ranker</a> set up first.`}</p>
+  $("foot").innerHTML=`<p class="note" style="margin-top:22px">${e.connected?(e.error?`eBay sales aren't coming in: ${esc(e.error)} <a href="/consign">Fix it on Consignments</a>.`:`eBay sales checked ${e.lastSync?day(e.lastSync):"not yet"}.`):`eBay isn't connected, so sales there won't come off by themselves. <a href="/consign">Connect it on Consignments</a>.`} CollX sales come off after they're saved on <a href="/consign">Consignments</a> with the card's name. A sale that matches no card here is added to Sold as a card you used to have.</p>
+<p class="note">${e.connected?D.bought.error?`eBay purchases aren't coming in: ${esc(D.bought.error)}`:`Cards you buy on eBay, and baseball cards you list there, are added by themselves${D.bought.at?`, checked ${day(D.bought.at)}`:""}.`:""} ${D.bought.mail.on?`CollX purchases come in from your email${D.bought.mail.last?`, the last one ${day(D.bought.mail.last)}`:""}.`:"CollX purchases aren't connected yet."} <button class="ghost" id="cx" style="min-height:0;padding:4px 8px;font-size:.9rem">${D.bought.mail.on?"CollX setup":"Connect CollX"}</button>${B.other.length?` <button class="ghost" id="ob" style="min-height:0;padding:4px 8px;font-size:.9rem">${allBuys?"Hide":"See"} ${many(B.other.length,"purchase")} that ${B.other.length===1?"isn't a card":"aren't cards"}</button>`:""}</p>
+<p class="note">Gain is the market value less what you paid. The Price button looks up recent sales: what the card sells for raw, and as a PSA 10, 9 and 8. Each lookup uses 2 or 3 of your CompSniper requests. Until you press it, the market value is the one from your list.</p>
+${tab==="bowman"?`<p class="note">${rank.ready?`Model values come from your <a href="/ranker">ranker</a> (stats from ${day(rank.at)}): its price for the player's base 1st Bowman Chrome auto, times what that parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base</a>. They are for raw cards, and it can't price pitchers or big leaguers.`:`Model values need your <a href="/ranker">ranker</a> set up first.`}</p>`:""}
 <div class="row acts" style="max-width:520px"><button class="ghost" id="pick">${tab==="bowman"?"Load a Bowman list":"Load a list"}</button><button class="ghost" id="csv">Download as CSV</button></div>`;
-  $("pick").onclick=()=>$("file").click();$("csv").onclick=csv;$("cx").onclick=()=>connect();if($("ob"))$("ob").onclick=()=>{allBuys=!allBuys;if(tab==="sold")tab="main";draw();if(allBuys)$("chk").scrollIntoView()};if($("none"))$("none").onclick=()=>{allSales=!allSales;if(tab==="sold")tab="main";draw();if(allSales)$("chk").scrollIntoView()};
+  $("pick").onclick=()=>$("file").click();$("csv").onclick=csv;$("cx").onclick=()=>connect();if($("ob"))$("ob").onclick=()=>{allBuys=!allBuys;if(tab==="sold")tab="main";draw();if(allBuys)$("chk").scrollIntoView()};
 }
 function wireUndo(){if($("undo"))$("undo").onclick=async e=>{e.target.disabled=true;try{let j;for(const id of undo)j=await post({action:"back",id});undo=[];msg="Back in your collection.";await take(j);draw()}catch(x){say(x.message,true)}}}
 $("main").onclick=async e=>{
-  const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]"),y=e.target.closest("[data-yes]"),n=e.target.closest("[data-no]"),k=e.target.closest("[data-buy]");
-  if(t){tab=t.dataset.tab;history.replaceState(null,"",tab==="bowman"?"#bowman":location.pathname);shown=100;msg="";undo=[];draw()}else if(r)open(r.dataset.id);
+  const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]"),y=e.target.closest("[data-yes]"),n=e.target.closest("[data-no]"),k=e.target.closest("[data-buy]"),d=e.target.closest("[data-do]"),li=e.target.closest("[data-li]");
+  if(t){tab=t.dataset.tab;history.replaceState(null,"",tab==="bowman"?"#bowman":location.pathname);shown=100;msg="";undo=[];draw()}else if(d)look(r.dataset.id,d.dataset.do);
+  else if(li){
+    if(li.dataset.li==="all"){allAsks=!allAsks;return draw()}
+    const x=li.dataset.li,i=li.dataset.item,items=i==="*"?E.ask.filter(x=>!x.ids.length).map(x=>x.l.ebayId):[i],pick=x==="same"&&document.querySelector(`[name="li${i}"]:checked`);
+    if(x==="same"&&!pick)return say("Pick the card it is first.",true);
+    li.disabled=true;try{await act({action:"list",[x]:x==="same"?[{item:i,id:pick.value}]:items},x==="add"?many(items.length,"card")+" added.":"")}catch(e){say(e.message,true)}
+  }
+  else if(r)open(r.dataset.id);
   else if(k){
     const d=k.dataset.buy,keys=k.dataset.all?B[k.dataset.all].map(b=>b.key):[k.dataset.key];k.disabled=true;
     try{await act(d==="add"?{action:"buy",add:keys}:d==="no"?{action:"buy",no:keys}:{action:"refund",key:keys[0],keep:d==="keep"},d==="add"?many(keys.length,"card")+" added.":d==="drop"?"Taken off your collection.":"")}catch(x){say(x.message,true)}
   }else if(y||n){
     const i=+(y||n).dataset[y?"yes":"no"],s=M.check[i].sale;
     if(y){const ids=[...document.querySelectorAll(`[data-c="${i}"]:checked`)].map(x=>x.value);if(!ids.length)return say("Tick the card that sold first.",true);(y||n).disabled=true;try{await act({action:"match",matches:[{key:s.key,ids}]},"Moved to Sold.")}catch(x){say(x.message,true)}}
-    else{n.disabled=true;try{await act({action:"skip",key:s.key})}catch(x){say(x.message,true)}}
+    else{n.disabled=true;try{await act({action:"past",add:[s.key]},"Counted as sold.")}catch(x){say(x.message,true)}}
   }
 };
 function csv(){
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const out=[["Tab","Card","Player","How many","Paid each","Date bought","Model value each","Market value each","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[TABS[C.tabOf(r.c)],r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),r.w?.from==="model"?dollars(r.w.cents):"",dollars(r.c.value),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
+  const out=[["Tab","Card","Player","How many","Paid each","Date bought","Model value each","Market value each","PSA 10","PSA 9","PSA 8","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[TABS[C.tabOf(r.c)],r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),dollars(r.w?.cents),dollars(r.c.value),...["psa10","psa9","psa8"].map(k=>r.c.prices?.prices[k]??""),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+out.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}));a.download="collection.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 
@@ -252,14 +302,88 @@ const tidy=f=>{for(const k of ["paid","value","sale","received"])if(k in f)f[k]=
 function open(id){
   const r=rows.find(r=>r.c.id===id),c=r.c,w=r.w;
   const tr=(k,v)=>v?`<tr><th>${k}</th><td>${v}</td></tr>`:"";
-  if(c.soldAt)return dialog(`${head(c.title)}<div class="big"><div><span>Paid</span><b>${usd(r.cost)}</b></div><div><span>${c.net==null?"Sold for":"After fees"}</span><b>${usd(got(c))}</b></div><div><span>Profit</span><b>${usd(r.gain)}</b></div></div><table>${tr("Sold",day(c.soldAt)+(c.platform?" on "+PLAT[c.platform]:""))}${c.net==null?"":tr("Sold for",usd(c.sale))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("Note",esc(c.note))}</table>${err}<div class="row"><button class="ghost" id="back">Put it back</button><button class="ghost" id="x">Close</button></div>`),void($("back").onclick=()=>run({action:"back",id},"Back in your collection."));
-  const pics=c.photos.length?`<div class="pics">${c.photos.map((u,i)=>`<a href="${esc(pic(u))}" target="_blank" rel="noopener"><img src="${esc(pic(u))}" alt="Photo ${i+1} of ${esc(c.title)}"></a>`).join("")}</div>`:"";
-  dialog(`${head(c.title)}${pics}<div class="big"><div><span>Paid${c.qty>1?" each":""}</span><b>${usd(c.paid)}</b></div><div><span>${w.from==="market"?"Market value":"Model value"}</span><b>${usd(w.cents)}</b></div><div><span>Gain</span><b>${c.paid==null||w.cents==null?"–":usd(w.cents-c.paid)}</b></div></div>
-<p class="note">${w.from==="model"?`${esc(w.p.n)}'s base 1st Bowman Chrome auto: ${usd(Math.round(w.base*100))}.${w.label==="base"?"":` ${/^[aeio]/.test(w.label)?"An":"A"} ${esc(par(w.label))} from ${w.release} ${w.like==="base"?"is priced the same, since it isn't numbered":w.like?`has no going rate yet, so this uses the ${esc(par(w.like))}'s, ${w.times} times that`:`usually sells for about ${w.times} times that`}.`}${w.graded?" This is the raw price; a graded card can be worth more.":""}`:esc(w.why)+(w.from?"":" You can type a market value under Edit.")}</p>${w.who?`<div class="row">${w.who.map(p=>`<button class="ghost" data-who="${p.id}">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" "))}</button>`).join("")}</div>`:""}
-<table>${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${w.from==="model"&&c.value!=null?tr("Market value from your list",usd(c.value)):""}${tr("On eBay",r.on?`<a href="${esc(r.on.url)}" target="_blank" rel="noopener">${usd(r.on.price)}</a>`:"")}${tr("Note",esc(c.note))}</table>${err}
-<div class="row"><button id="sell">Sold it</button><button class="ghost" id="ed">Edit</button><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(c.title.replace(/#\S+/g,""))}">eBay sold</a><button class="ghost" id="x">Close</button></div>`);
+  if(c.soldAt)return dialog(`${head(c.title)}${shots(c)}<div class="big"><div><span>Paid</span><b>${usd(r.cost)}</b></div><div><span>${c.net==null?"Sold for":"After fees"}</span><b>${usd(got(c))}</b></div><div><span>Profit</span><b>${usd(r.gain)}</b></div></div><table>${tr("Sold",day(c.soldAt)+(c.platform?" on "+PLAT[c.platform]:""))}${c.net==null?"":tr("Sold for",usd(c.sale))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("Note",esc(c.note))}</table>${err}<div class="row"><button class="ghost" id="back">Put it back</button><button class="ghost" id="x">Close</button><button class="warn" id="del">Delete</button></div>`),$("back").onclick=()=>run({action:"back",id},"Back in your collection."),void wireDel(id);
+  const bow=C.tabOf(c)==="bowman",P=c.prices;
+  dialog(`${head(c.title)}${shots(c,1)}<div class="big${bow?" four":""}"><div><span>Paid${c.qty>1?" each":""}</span><b>${usd(c.paid)}</b></div>${bow?`<div><span>Model</span><b>${usd(w.cents)}</b></div>`:""}<div><span>Market</span><b>${usd(c.value)}</b></div><div><span>Gain</span><b>${c.paid==null||c.value==null?"–":usd(c.value-c.paid)}</b></div></div>
+${bow?`<p class="note">${w.cents!=null?`Model: ${esc(w.p.n)}'s base 1st Bowman Chrome auto is ${usd(Math.round(w.base*100))}.${w.label==="base"?"":` ${/^[aeio]/.test(w.label)?"An":"A"} ${esc(par(w.label))} from ${w.release} ${w.like==="base"?"is priced the same, since it isn't numbered":w.like?`has no going rate yet, so this uses the ${esc(par(w.like))}'s, ${w.times} times that`:`usually sells for about ${w.times} times that`}.`}${w.graded?" This is the raw price; a graded card can be worth more.":""}`:esc(w.why)}</p>${w.who?`<div class="row">${w.who.map(p=>`<button class="ghost" data-who="${p.id}">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" "))}</button>`).join("")}</div>`:""}`:""}
+${P?priceTable(P)+`<p class="note">Looked up ${day(P.at)}.</p>`:""}
+<table>${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("On eBay",r.on?`<a href="${esc(r.on.url)}" target="_blank" rel="noopener">${usd(r.on.price)}</a>`:"")}${tr("Note",esc(c.note))}</table>${err}
+<div class="row"><button id="pr">Price</button>${graded(c)?"":`<button id="gr">Grade</button>`}<button id="sell">Sold it</button></div><div class="row" style="margin-top:8px"><button class="ghost" id="ed">Edit</button><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(c.title.replace(/#\S+/g,""))}">eBay sold</a><button class="ghost" id="x">Close</button></div>`);
+  $("pr").onclick=()=>{$("dlg").close();look(c.id,"price")};if($("gr"))$("gr").onclick=()=>{$("dlg").close();look(c.id,"grade")};wireShots(c);
   for(const b of $("dlg").querySelectorAll("[data-who]"))b.onclick=async()=>{await run({action:"who",id:c.id,who:+b.dataset.who},"");if(!$("dlg").open)open(c.id)};
   $("sell").onclick=()=>sell(c);$("ed").onclick=()=>edit(c);
+}
+
+/* ---------- photos ---------- */
+function shots(c,own){
+  return `${c.photos.length?`<div class="pics">${c.photos.map((u,i)=>`<figure><a href="${esc(pic(u))}" target="_blank" rel="noopener"><img src="${esc(pic(u))}" alt="Photo ${i+1} of ${esc(c.title)}"></a>${own?`<button type="button" class="ghost" data-un="${esc(u)}">Remove</button>`:""}</figure>`).join("")}</div>`:""}${own?`<p><button type="button" class="ghost" id="shoot">Add photos</button></p>`:""}`;
+}
+function wireShots(c){
+  shooting=c.id;$("shoot").onclick=()=>$("shots").click();
+  for(const b of $("dlg").querySelectorAll("[data-un]"))b.onclick=async()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tap again";return}b.disabled=true;await change(c.id,()=>post({action:"unphoto",id:c.id,url:b.dataset.un}))};
+}
+// Runs a change and shows the card again, or what went wrong.
+async function change(id,f){
+  try{await take(await f());draw();open(id)}catch(x){if($("pe")){$("pe").textContent=x.message;$("pe").hidden=false;$("pe").scrollIntoView({block:"nearest"});const b=$("shoot");if(b){b.disabled=false;b.textContent="Add photos"}}else say(x.message,true)}
+}
+// Phone photos are several MB: 1600 pixels on the long side is eBay's zoom size.
+async function shrink(file){
+  let b;try{b=await createImageBitmap(file)}catch(e){throw new Error("This browser can't open that photo. Save it as a JPEG, or add it from your iPhone.")}
+  const k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
+  const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(b,0,0,c.width,c.height);b.close();
+  return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(new Error("That photo didn't work. Try another one.")),"image/jpeg",.85));
+}
+$("shots").onchange=async e=>{
+  const files=[...e.target.files],id=shooting;e.target.value="";if(!files.length)return;
+  const b=$("shoot");if(b){b.disabled=true;b.textContent="Adding…"}
+  await change(id,async()=>{
+    if(files.length>4)throw new Error("Pick up to 4 photos at a time.");
+    const f=new FormData();for(const x of files)f.append("photo",await shrink(x),"card.jpg");
+    let r;try{r=await fetch("/api/owned?photos="+encodeURIComponent(id),{method:"POST",headers:{Authorization:"Bearer "+token},body:f})}catch(x){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"The photos didn't save. Try again.");return j;
+  });
+};
+
+/* ---------- Price and Grade ---------- */
+const d2=n=>(n<0?"-$":"$")+Math.abs(n).toFixed(Math.abs(n)>=100?0:2);
+const nameOf=x=>((x.set||"").replace(/^\w+ Cards /i,"")+" "+x.name).trim();
+const priceTable=r=>`<table>${[["Raw","raw"],["PSA 10","psa10"],["PSA 9","psa9"],["PSA 8","psa8"]].map(([l,k])=>`<tr><th>${l}</th><td>${r.prices?.[k]==null?"No sales":d2(r.prices[k])+(r.counts?.[k]?` <span class="note">(${many(r.counts[k],"sale")})</span>`:"")}</td></tr>`).join("")}</table><p class="note">${r.source==="ebay"?"These are asking prices, not sales. ":""}${r.card?`Priced as ${/^https:/.test(r.card.url||"")?`<a href="${esc(r.card.url)}" target="_blank" rel="noopener">${esc(nameOf(r.card))}</a>`:esc(nameOf(r.card))}.`:"From sold eBay listings with this name."}</p>`;
+// what: "price" fills the prices in, "grade" also says if grading pays. how: {deep:1}, {id} for another PSA card, {} for sold listings by name.
+async function look(id,what,how){
+  const c=D.cards.find(c=>c.id===id);if(!c||busy.has(id))return;
+  if(what==="grade"&&!how&&c.prices&&Date.now()-c.prices.at<7*864e5)return verdict(c,c.prices);
+  busy.add(id);draw();
+  let r;
+  try{
+    const q=c.title.replace(/\b(PSA|BGS|SGC|CGC|TAG)\s?\d+(\.5)?\b/gi," ").replace(/\s+/g," ").trim(),ask=h=>call("/api/grade?"+new URLSearchParams(h.id?h:{q,...h}));
+    r=await ask(how||{deep:1});
+    if(!how&&!r.card&&!(r.alternatives||[]).length)r=await ask({});         // PSA doesn't know it: sold listings by name
+    busy.delete(id);
+    if(!r.card&&(r.alternatives||[]).length){draw();return which(c,r,what)}
+    const w=r.card?ggGrade.verdict(r,c.title).warn:"";
+    if(w&&!how?.id){draw();return which(c,r,what,w)}
+    await keep(c,r,what);
+  }catch(e){busy.delete(id);say(e.message,true);scrollTo({top:0,behavior:"smooth"})}
+}
+async function keep(c,r,what){
+  if(!Object.values(r.prices||{}).some(v=>v!=null))return say(`No recent sales found for ${c.title}.`,true);
+  await act({action:"price",id:c.id,r,value:C.marketFrom(c.title,r.prices)});
+  const now=D.cards.find(x=>x.id===c.id);if(what==="grade"&&now&&!$("dlg").open)verdict(now,now.prices);
+}
+// The lookup isn't sure which card it is, so nothing is saved until the owner says.
+function which(c,r,what,warn){
+  const alts=(r.alternatives||[]).filter(a=>a?.id);
+  dialog(`${head(r.card?"Is this your card?":"Which one is it?")}<p>${esc(c.title)}</p>${warn?`<p class="err">${esc(warn)}</p>`:""}${r.card?priceTable(r)+`<div class="row"><button id="yes">Yes, use these prices</button></div>`:""}${alts.length?`<p class="note">${r.card?"Or pick the right one:":"PSA lists it under another name."}</p><div style="display:grid;gap:8px">${alts.map(a=>`<button class="ghost" style="text-transform:none" data-alt="${esc(a.id)}">${esc(nameOf(a))}</button>`).join("")}</div>`:""}${err}<div class="row acts"><button class="ghost" id="nope">None of these</button><button class="ghost" id="x">Cancel</button></div>`);
+  const go=h=>{$("dlg").close();look(c.id,what,h)};
+  if($("yes"))$("yes").onclick=async()=>{$("dlg").close();try{await keep(c,r,what)}catch(e){say(e.message,true)}};
+  $("nope").onclick=()=>go({});for(const b of $("dlg").querySelectorAll("[data-alt]"))b.onclick=()=>go({id:b.dataset.alt});
+}
+function verdict(c,r){
+  const v=ggGrade.verdict(r,c.title),m=v.m;
+  const why=!v.call?"":v.call==="Grade"?`On average, grading beats selling it raw by ${d2(m.edge)}.`:v.call==="Borderline"?`Grading only beats selling it raw by about ${d2(m.edge)}.`:`On average, you'd end up ${d2(-m.edge)} behind selling it raw.`;
+  const need=!v.call?"":m.beGem==null||m.beGem>1?"Even a sure PSA 10 wouldn't pay.":m.beGem<=0?"It pays even without a 10.":`It pays if your copy's chance of a 10 is over ${(m.beGem*100).toFixed(0)}%.${r.pop?.total>=20?` PSA gives this card a 10 ${r.pop.gemRate}% of the time.`:""}`;
+  dialog(`${head(v.call?CALL[v.call][1]:"Not enough sales to say")}<p>${esc(c.title)}</p>${v.call?`<p><b>${why}</b> ${need}</p>`:""}${priceTable(r)}<p class="note">${v.notes.map(esc).join(" ")}${v.call?` Counts $${v.o.cost} for grading, $${v.o.ship} shipping and ${v.o.fee}% selling fees. It can't see the card's condition, so check the corners, edges and centering yourself.`:""}</p>${err}<div class="row acts"><button class="ghost" id="calc">Open in the calculator</button><button class="ghost" id="x">Close</button></div>`);
+  $("calc").onclick=()=>{try{sessionStorage.setItem("gg-grade-load",JSON.stringify(v.o))}catch(e){}location.href="/grade"};
 }
 async function run(body,done){try{await act(body,done);$("dlg").close()}catch(x){$("pe").textContent=x.message;$("pe").hidden=false}}
 function sell(c){
@@ -268,9 +392,10 @@ function sell(c){
 function edit(c){
   const t=c||{title:"",player:"",qty:1},L=c?D.listings.map(l=>[l,C.compare(c,l.title)]).filter(([l,v])=>v||l.ebayId===c.ebayId).slice(0,20):[];
   dialog(`${head(c?"Edit card":"Add a card")}<form><label>Card<input type="text" name="title" maxlength="200" required value="${esc(t.title)}" placeholder="2025 Bowman Chrome Jane Doe 1st Auto Blue /150"></label><div class="two"><label>Player<input type="text" name="player" maxlength="80" value="${esc(t.player)}"></label><label>How many<input type="number" name="qty" min="1" max="9999" value="${t.qty}"></label>${money("paid","Paid, each",t.paid)}<label>Date bought<input type="date" name="bought" value="${iso(t.boughtAt)}"></label>${money("value","Market value, each",t.value)}<label>Note<input type="text" name="note" maxlength="300" value="${esc(t.note)}"></label><label>Tab<select name="tab">${[["","By its name"],["main","Collection"],["bowman","Bowman"]].map(([v,x])=>`<option value="${v}"${v===(c?c.tab||"":tab==="bowman"?tab:"")?" selected":""}>${x}</option>`).join("")}</select></label></div>
-<p class="note">The market value is used when the model can't price the card.</p>${L.length?`<label>Its eBay listing<select name="ebayId"><option value="">Match by name</option>${L.map(([l])=>`<option value="${esc(l.ebayId)}"${l.ebayId===c.ebayId?" selected":""}>${esc(l.title)} (${usd(l.price)})</option>`).join("")}</select></label><p class="note">Pick it when the names differ, and the card comes off by itself when that listing sells.</p>`:c?.ebayId?`<input type="hidden" name="ebayId" value="${esc(c.ebayId)}">`:""}${err}<div class="row acts"><button class="go">Save</button><button type="button" class="ghost" id="x">Cancel</button>${c?`<button type="button" class="warn" id="del">Delete</button>`:""}</div></form>`,f=>act({action:c?"edit":"add",id:c?.id,...tidy(f)},c?"Saved.":"Card added."));
-  if(c)$("del").onclick=e=>{const b=e.target;if(b.dataset.ok)return run({action:"remove",id:c.id},"Card deleted.");b.dataset.ok=1;b.textContent="Tap again to delete"};
+<p class="note">Gain is worked out from the market value. The Price button fills it in from recent sales.</p>${L.length?`<label>Its eBay listing<select name="ebayId"><option value="">Match by name</option>${L.map(([l])=>`<option value="${esc(l.ebayId)}"${l.ebayId===c.ebayId?" selected":""}>${esc(l.title)} (${usd(l.price)})</option>`).join("")}</select></label><p class="note">Pick it when the names differ, and the card comes off by itself when that listing sells.</p>`:c?.ebayId?`<input type="hidden" name="ebayId" value="${esc(c.ebayId)}">`:""}${err}<div class="row acts"><button class="go">Save</button><button type="button" class="ghost" id="x">Cancel</button>${c?`<button type="button" class="warn" id="del">Delete</button>`:""}</div></form>`,f=>act({action:c?"edit":"add",id:c?.id,...tidy(f)},c?"Saved.":"Card added."));
+  if(c)wireDel(c.id);
 }
+function wireDel(id){$("del").onclick=e=>{const b=e.target;if(b.dataset.ok)return run({action:"remove",id},"Card deleted.");b.dataset.ok=1;b.textContent="Tap again to delete"}}
 $("add").onclick=()=>edit(null);
 
 /* ---------- CollX purchases, from the owner's email ---------- */
@@ -322,7 +447,7 @@ $("file").onchange=async e=>{
     const S=(/\.csv$/i.test(f.name)?[csvRows(await f.text())]:await xlsxSheets(await f.arrayBuffer())).map(rows=>({rows,...C.guess(rows)})).filter(s=>s.rows.length>1);
     if(!S.length)throw new Error("That file has no rows in it.");
     sheet={S,i:S.reduce((a,s,i)=>s.hits*1e5+s.rows.length>S[a].hits*1e5+S[a].rows.length?i:a,0),each:true,drop:false,to:tab==="bowman"?"bowman":""};mapper();
-  }catch(x){say(/Excel file/.test(x.message)?x.message:"Couldn't read that file. Save it as .xlsx or .csv and try again.",true)}
+  }catch(x){say(/Excel file|no rows/.test(x.message)?x.message:x instanceof TypeError||x instanceof ReferenceError?"Something on this page went wrong, not your file. Reload the page and try again.":"Couldn't read that file. Save it as .xlsx or .csv and try again.",true)}
 };
 function mapper(){
   const s=sheet.S[sheet.i],heads=s.rows[s.head]||[],wide=Math.max(...s.rows.slice(0,30).map(r=>r.length)),name=i=>String(heads[i]??"").trim()||"Column "+(i+1);

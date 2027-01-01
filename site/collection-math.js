@@ -1,6 +1,6 @@
 // The thinking behind /collection: reading the owner's spreadsheet, pricing a card with the ranker's model, and telling
 // which card a sale was. Runs in the browser (and in tests/collection.test.js).
-import { nameKey, view } from "./ranker-math.js";
+import { nameKey, view } from "./ranker-math.js?v=5712797c";
 
 const plain = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const spaced = (s) => " " + plain(s).replace(/\b(jr|sr|ii|iii)\b\.?/g, " ").replace(/['’.]/g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
@@ -107,13 +107,18 @@ export function compare(card, title) {
 }
 // A CollX order can hold several cards: "card one; card two".
 export const parts = (sale) => String(sale.title || "").split(/\s*;\s*/).filter(Boolean);
-// -> { sure: [{ key, ids }], check: [{ sale, ids }], none: [sale] }. Only sales since a card was added can be sure:
+// The card in Sold that already is this sale: typed in by hand, or sold on the owner's list. The day or the price has to fit.
+const wasIt = (c, t, s, alone) => c.soldAt && !c.saleKey && (!c.platform || c.platform === s.platform) && compare(c, t) && (Math.abs(c.soldAt - s.soldAt) <= 4 * 864e5 || (alone && c.sale != null && Math.abs(c.sale - s.sale) <= 1 && Math.abs(c.soldAt - s.soldAt) <= 45 * 864e5));
+// -> { sure: [{ key, ids }], check: [{ sale, ids }], none: [sale], past: [{ key, ids }] (already in Sold) }. Only sales since a card was added can be sure:
 // an older one may have sold before the list was made.
-export function matchSales(cards, sales) {
-  const left = new Map(cards.map((c) => [c.id, c.qty])), sure = [], check = [], none = [];
+export function matchSales(cards, sales, before = []) {
+  const left = new Map(cards.map((c) => [c.id, c.qty])), sure = [], check = [], none = [], past = [], known = new Set();
   for (const c of cards) c.r ||= read(c.title, c.player || person(c).join(" "));
   for (const s of [...sales].sort((a, b) => a.soldAt - b.soldAt)) {
     const linked = s.ebayId && cards.find((c) => c.ebayId === s.ebayId && left.get(c.id) > 0), P = parts(s), ids = [], maybe = []; let all = P.length > 0;
+    const was = P.map((t) => { const c = before.find((c) => !known.has(c.id) && wasIt(c, t, s, P.length === 1)); if (c) known.add(c.id); return c; });
+    if (was.length && was.every(Boolean)) { past.push({ key: s.key, ids: was.map((c) => c.id) }); continue; }
+    for (const c of was) if (c) known.delete(c.id);
     const used = new Map(), free = (c) => left.get(c.id) - (used.get(c.id) || 0) > 0;
     if (linked) ids.push(linked.id);
     else for (const t of P) {
@@ -126,7 +131,7 @@ export function matchSales(cards, sales) {
     else if (ids.length + maybe.length) check.push({ sale: s, ids: [...new Set([...ids, ...maybe])] });
     else none.push(s);
   }
-  return { sure, check, none };
+  return { sure, check, none, past };
 }
 // ---------- which tab ----------
 // Bowman cards have their own tab, everything else is in the main one. A card moved by hand (or loaded as Bowman) stays put.
@@ -169,6 +174,43 @@ export function matchListings(cards, listings) {
     if (c) out.set(c.id, l);
   }
   return out;
+}
+
+// ---------- what the owner has listed on eBay ----------
+// true, false, or null when neither eBay's details nor the title says which sport it is.
+export function isBaseball(l) {
+  if (l.sport) return /baseball/i.test(l.sport);
+  const t = plain(l.title);
+  if (/\b(basketball|nba|football|nfl|hockey|nhl|soccer|nascar|racing|ufc|wwe|f1|formula 1|pokemon|golf|tennis|bowman (university|u))\b/.test(t)) return false;
+  return /\b(baseball|mlb|bowman)\b/.test(t) || /baseball/i.test(l.cat || "") || t.search(TEAMS) >= 0 ? true : null;
+}
+const apart = (a, b) => a.length > 0 && b.length > 0 && !a.some((x) => b.includes(x)), colors = (r) => COLORS.filter((c) => r.marks.has(c));
+// Listings already read, against the cards here. -> { add: [item], same: [{ item, id }], ask: [{ l, ids }] }
+//   ask: it looks like a card that's here but the names differ, or it may not be one card, or it's like one already sold.
+export function planListings(cards, listings) {
+  const out = { add: [], same: [], ask: [] }, liveNow = new Set(listings.map((l) => l.ebayId)), linked = new Set(cards.map((c) => c.ebayId).filter(Boolean)), used = new Set(), S = listings.filter((l) => l.settled && !l.done && !linked.has(l.ebayId) && l.cat != null);
+  for (const c of cards) c.r ||= read(c.title, c.player || person(c).join(" "));
+  const open = () => cards.filter((c) => !c.soldAt && !used.has(c.id) && !(c.ebayId && liveNow.has(c.ebayId))), name = (x) => spaced(x).trim(), rest = [];
+  const hit = (l, c) => { used.add(c.id); out.same.push({ item: l.ebayId, id: c.id }); };
+  for (const l of S) {
+    const base = isBaseball(l), kind = kindOf({ ...l, platform: "ebay" });
+    if (base === false || kind === "other") continue;
+    if (base === null || kind === "maybe") { out.ask.push({ l, ids: [] }); continue; }
+    // The same words first: a card relisted after its listing ended.
+    const c = open().find((c) => name(c.title) === name(l.title)) || open().find((c) => compare(c, l.title) === "sure");
+    if (c) hit(l, c); else rest.push(l);
+  }
+  for (const l of rest) {
+    const r = read(l.title), like = open().filter((c) => compare(c, l.title) && !apart(colors(c.r), colors(r)) && !apart(c.r.products, r.products)).map((c) => c.id);
+    const gone = !like.length && cards.some((c) => c.soldAt && (name(c.title) === name(l.title) || compare(c, l.title) === "sure"));
+    if (like.length || gone) out.ask.push({ l, ids: like, gone }); else out.add.push(l.ebayId);
+  }
+  return out;
+}
+// The price in a sold-price lookup for the card as it is, in cents: raw, or the PSA grade it's in.
+export function marketFrom(title, prices) {
+  const g = read(title).grade, v = !g ? prices?.raw : { psa10: prices?.psa10, psa9: prices?.psa9, psa8: prices?.psa8 }[g];
+  return v == null ? null : Math.round(v * 100);
 }
 
 // ---------- the spreadsheet ----------
@@ -228,18 +270,19 @@ export function cardsFrom(rows, { head, cols }, each = true) {
 // Loading a newer copy of the same list only brings in what changed. Rows are told apart by card, price and date, so three
 // copies of one card stay three. -> { add, sell: [{ id, sale, soldAt }], update: [{ id, value }], link: [{ id, src }], same, sold, gone: [ids] }
 //   sell: the list says sold, still here.   sold: sold here, the list doesn't know yet.   gone: here, not in the list.
-//   link: a card that came in as a purchase, under the listing's words, and is now in the list under the list's words.
+//   link: a card that came in by itself (bought, listed or sold on eBay or CollX), under the listing's words, and is now in the list under the list's words.
 export const rowKey = (c) => spaced(c.title).trim() + "|" + (c.paid ?? "") + "|" + (c.boughtAt ?? "");
 export function whatsNew(fresh, cards) {
   const own = new Map(), past = new Map(), add = [], sell = [], update = [], link = []; let same = 0, sold = 0;
   const pile = (m, k) => m.get(k) || m.set(k, []).get(k);
   for (const c of cards) pile(c.soldAt ? past : own, c.src || rowKey(c)).push({ c, n: c.qty });
-  const short = new Map(), loose = cards.filter((c) => c.buyKey && !c.src);
+  const short = new Map(), loose = cards.filter((c) => (c.buyKey || c.via) && !c.src);
+  const fits = (f, c) => !c.buyKey && c.via ? (c.soldAt ? f.soldAt && Math.abs(c.soldAt - f.soldAt) <= 4 * 864e5 && compare(f, c.title) : !f.soldAt && compare(f, c.title) === "sure") : f.boughtAt && c.boughtAt && Math.abs(c.boughtAt - f.boughtAt) <= NEAR && compare(f, c.title);
   for (const f of loose.length ? fresh : []) short.set(rowKey(f), (short.get(rowKey(f)) ?? -[own, past].reduce((a, m) => a + (m.get(rowKey(f)) || []).reduce((x, p) => x + p.n, 0), 0)) + f.qty);
   for (const f of loose.length ? fresh : []) {
-    const src = rowKey(f), c = short.get(src) > 0 && f.boughtAt && loose.filter((c) => Math.abs(c.boughtAt - f.boughtAt) <= NEAR && compare(f, c.title)).sort((a, b) => Math.abs(a.boughtAt - f.boughtAt) - Math.abs(b.boughtAt - f.boughtAt))[0];
+    const src = rowKey(f), c = short.get(src) > 0 && loose.filter((c) => fits(f, c)).sort((a, b) => Math.abs((a.boughtAt ?? 0) - f.boughtAt) - Math.abs((b.boughtAt ?? 0) - f.boughtAt))[0];
     if (!c) continue;
-    loose.splice(loose.indexOf(c), 1); link.push({ id: c.id, src }); short.set(src, short.get(src) - c.qty);
+    loose.splice(loose.indexOf(c), 1); link.push({ id: c.id, src, paid: f.paid, boughtAt: f.boughtAt, value: f.value }); short.set(src, short.get(src) - c.qty);
     const m = c.soldAt ? past : own, was = m.get(rowKey(c)); was.splice(was.findIndex((p) => p.c === c), 1); pile(m, src).push({ c, n: c.qty });
   }
   // Takes up to n copies off a pile, calling hit(card, copies) for each record used.
@@ -250,10 +293,10 @@ export function whatsNew(fresh, cards) {
       n = use(past, src, n, (c, t) => { same += t; });
       n = use(own, src, n, (c, t) => sell.push({ id: c.id, qty: t, sale: f.sale, soldAt: f.soldAt }));
     } else {
-      n = use(own, src, n, (c, t) => { same += t; if (f.value != null && f.value !== c.value) update.push({ id: c.id, value: f.value }); });
+      n = use(own, src, n, (c, t) => { same += t; if (f.value != null && f.value !== c.value && !c.prices) update.push({ id: c.id, value: f.value }); });
       n = use(past, src, n, (c, t) => { sold += t; });
     }
     if (n) add.push({ ...f, qty: n, src });
   }
-  return { add, sell, update, link, same, sold, gone: [...own.values()].flat().filter((x) => x.n === x.c.qty && !(x.c.buyKey && !x.c.src)).map((x) => x.c.id) };
+  return { add, sell, update, link, same, sold, gone: [...own.values()].flat().filter((x) => x.n === x.c.qty && !((x.c.buyKey || x.c.via) && !x.c.src)).map((x) => x.c.id) };
 }

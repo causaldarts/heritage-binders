@@ -2,6 +2,7 @@
 import { ensure } from "./guard.js";
 
 // sold_at empty = still owned. sale_key says which sale took it: "ebay:<item>:<order>" or "collx:<order>#<n>".
+// via: "sale" = only known from its sale, "listing" = came in from an eBay listing. prices: the last sold-price lookup, as JSON.
 export async function ownedDb(env) {
   await ensure(env, `CREATE TABLE IF NOT EXISTS owned (id TEXT PRIMARY KEY, title TEXT NOT NULL, player TEXT, qty INTEGER NOT NULL DEFAULT 1,
     paid INTEGER, bought_at INTEGER, value INTEGER, note TEXT, src TEXT, who INTEGER, ebay_id TEXT, sold_at INTEGER, platform TEXT, sale INTEGER,
@@ -11,6 +12,10 @@ export async function ownedDb(env) {
   // Bought on eBay or CollX (buys.js): what came in, and the listing's photos on the card it became.
   await ensure(env, `CREATE TABLE IF NOT EXISTS owned_buys (key TEXT PRIMARY KEY, platform TEXT NOT NULL, item TEXT, title TEXT NOT NULL, player TEXT, qty INTEGER NOT NULL DEFAULT 1,
     cost INTEGER, at INTEGER NOT NULL, cat TEXT, pics TEXT, looked INTEGER NOT NULL DEFAULT 0, done TEXT NOT NULL DEFAULT '', dead INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL)`);
+  // The owner's live eBay listings, once read (buys.js). done: '' = not decided yet, added = became a card, have = it was
+  // already here, no = left out.
+  await ensure(env, `CREATE TABLE IF NOT EXISTS owned_lists (item TEXT PRIMARY KEY, cat TEXT, sport TEXT, player TEXT, pics TEXT, qty INTEGER NOT NULL DEFAULT 1,
+    looked INTEGER NOT NULL DEFAULT 0, done TEXT NOT NULL DEFAULT '')`);
   await addColumns(env);
   // Sales the owner said weren't from the collection.
   return ensure(env, "CREATE TABLE IF NOT EXISTS owned_skips (key TEXT PRIMARY KEY)");
@@ -19,7 +24,7 @@ const widened = new WeakSet();
 async function addColumns(env) {
   if (widened.has(env.DB)) return;
   const have = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('owned')").all()).results.map((r) => r.name));
-  for (const [n, t] of [["photos", "TEXT"], ["buy_key", "TEXT"], ["tab", "TEXT"], ["photo_try", "INTEGER NOT NULL DEFAULT 0"]])
+  for (const [n, t] of [["photos", "TEXT"], ["buy_key", "TEXT"], ["tab", "TEXT"], ["photo_try", "INTEGER NOT NULL DEFAULT 0"], ["via", "TEXT"], ["prices", "TEXT"]])
     if (!have.has(n)) await env.DB.prepare(`ALTER TABLE owned ADD COLUMN ${n} ${t}`).run().catch((e) => { if (!/duplicate/i.test(e.message)) throw e; });
   widened.add(env.DB);
 }
