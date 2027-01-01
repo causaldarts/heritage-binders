@@ -46,7 +46,7 @@ button:disabled{opacity:.5;cursor:default}
 <main class="box" id="main"></main>
 <script src="/login.js"></script>
 <script>
-// Friends sign in here with the 8-character code Nolan gives them (set on /consign).
+// Friends sign in here with the 8-character code the owner gives them (set on /consign).
 // A friend can use Auction Watch and see their own consignment page. Nothing else.
 // A guest code (friends who don't consign, made on /auctions) opens Auction Watch and Grade or skip only.
 const FRIEND_KEY="gg-friend-token",NAME_KEY="gg-friend-name";
@@ -64,7 +64,7 @@ const ownerLive=()=>+String(get(OWNER_KEY)||"").split(".")[0]>Date.now();
 // A note left by another page when a saved sign-in stopped working (see /gg-bar.js).
 const NOTES={expired:"Your sign-in timed out. Sign in again to carry on.",
   "owner-ended":"You were signed out: the owner password changed, or you chose Sign out everywhere. Sign in again.",
-  "code-ended":"That sign-in code doesn't work any more. Nolan may have made you a new one."};
+  "code-ended":"That sign-in code doesn't work any more. There may be a new one for you, so ask for it."};
 let note="";try{note=NOTES[sessionStorage.getItem("gg-signin-note")]||"";sessionStorage.removeItem("gg-signin-note")}catch(e){}
 function signOut(){try{[FRIEND_KEY,NAME_KEY,OWNER_KEY].forEach(k=>localStorage.removeItem(k))}catch(e){}form()}
 function ownerIn(){
@@ -79,7 +79,7 @@ function signedIn(){
   $("out").onclick=signOut;
 }
 function form(msg,typed){
-  $("main").innerHTML=`${HEAD}<h1>Sign in</h1><p>Enter the sign-in code Nolan gave you. Nolan: use your owner password here.</p>
+  $("main").innerHTML=`${HEAD}<h1>Sign in</h1><p>Enter the sign-in code you were given. Site owner: use your owner password here.</p>
   ${note?`<p class="note">${esc(note)}</p>`:""}
   <form id="f"><input id="code" type="password" placeholder="Code or password" autocomplete="current-password" autocapitalize="off" spellcheck="false" maxlength="100" required>
   <label style="display:flex;gap:6px;align-items:center;font-size:.9rem;margin:6px 0"><input type="checkbox" id="show" style="width:auto;margin:0"> Show what I typed</label>
