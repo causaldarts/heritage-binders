@@ -6,7 +6,7 @@
 //   When eBay has no card match, it says so and the quick answer stands (1 request spent).
 // Each counts as one lookup against the person's day. Answers are kept a day per listing.
 // Only the listing's own grade is shown: a raw listing gets raw sales, a PSA 10 gets PSA 10 sales
-// (Nolan, 2026-12-21: what a raw card would bring graded belongs on /grade, not here).
+// (2026-12-21: what a raw card would bring graded belongs on /grade, not here).
 import { getDoc, putDoc } from "./auth.js";
 import { ebayGet } from "./ebay.js";
 import { gradeOf, parallelOf } from "./comps.js";

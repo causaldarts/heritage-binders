@@ -194,7 +194,7 @@ const $=s=>document.querySelector(s), grid=$("#grid");
 const STORE="https://www.ebay.com/str/mythicdugout";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=(v,c)=>v==null?"":new Intl.NumberFormat("en-US",{style:"currency",currency:c||"USD"}).format(v);
-// Featured: anyone sees the cards Nolan picked; signed in as owner (same sign-in as /consign) he edits them here.
+// Featured: anyone sees the cards the owner picked; signed in as owner (same sign-in as /consign), they're edited here.
 const OWNER=(()=>{try{const t=localStorage.getItem("heritage-owner-token")||"";return +t.split(".")[0]>Date.now()?t:""}catch(e){return ""}})();
 const MAX_FEAT=12, lid=id=>String(id||"").split("|")[1]||String(id||"");
 let featured=[], picks=null;   // picks: the list being edited, or null when not editing
