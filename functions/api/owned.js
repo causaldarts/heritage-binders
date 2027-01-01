@@ -1,10 +1,11 @@
 // The owner's collection (/collection). The page matches sales to cards (site/collection-math.js); this keeps the records.
 // GET [?saved=1]  -> { cards, sales, listings, buys, bought, ebay }   sales and listings are the owner's own, friends' are left out
-// POST { action, ... }, see ACTIONS
+// POST { action, ... }, see ACTIONS          POST ?photos=<card id>, multipart `photo`: the owner's own photos of a card
 import { isOwner, json, getDoc, putDoc } from "../_lib/auth.js";
 import { cdb, cents, newId, sync, syncIfStale, ebayStatus } from "../_lib/consign.js";
 import { ownedDb } from "../_lib/owned.js";
-import { MAIL, syncBuys, buysStatus, lookUp, copyPhotos, dropPhotos } from "../_lib/buys.js";
+import { MAIL, syncBuys, buysStatus, lookUp, lookUpLists, copyPhotos, dropPhotos } from "../_lib/buys.js";
+import { PHOTO_TYPES, putPhoto, deletePhoto } from "../_lib/photos.js";
 
 const LOOK_BACK = 45 * 864e5;                 // sales this much older than the list are still offered, never taken off by themselves
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
@@ -23,13 +24,17 @@ async function saleRows(env, DB, since) {
 }
 async function state(env) {
   const DB = await ownedDb(env);
+  await cdb(env);
+  // A card taken from a listing or a sale that has since been given to a friend isn't the owner's.
+  await drop(DB, env, "via IS NOT NULL AND buy_key IS NULL AND ebay_id IN (SELECT ebay_id FROM cs_items WHERE ebay_id IS NOT NULL)");
   const cards = (await DB.prepare(`SELECT id, title, player, qty, paid, bought_at AS boughtAt, value, note, src, who, ebay_id AS ebayId, sold_at AS soldAt, platform, sale, net,
-    sale_key AS saleKey, buy_key AS buyKey, tab, photos, photo_try AS photoTry, added FROM owned ORDER BY added DESC, rowid`).all()).results.map((c) => ({ ...c, photos: c.photos ? JSON.parse(c.photos) : [] }));
+    sale_key AS saleKey, buy_key AS buyKey, tab, photos, photo_try AS photoTry, via, prices, added FROM owned ORDER BY added DESC, rowid`).all()).results.map((c) => ({ ...c, photos: c.photos ? JSON.parse(c.photos) : [], prices: c.prices ? JSON.parse(c.prices) : null }));
   const own = cards.filter((c) => !c.soldAt);
   const since = own.reduce((a, c) => Math.min(a, c.added), Infinity) - LOOK_BACK;
   const used = new Set([...cards.map((c) => c.saleKey), ...(await DB.prepare("SELECT key FROM owned_skips").all()).results.map((r) => r.key)]);
   const sales = own.length ? (await saleRows(env, DB, since)).filter((s) => !used.has(s.key)) : [];
-  const listings = own.length ? (await DB.prepare(`SELECT e.item_id AS ebayId, e.title, e.price, e.url, e.image FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
+  const listings = own.length ? (await DB.prepare(`SELECT e.item_id AS ebayId, e.title, e.price, e.url, e.image, e.hidden > 0 AS settled, l.cat, l.sport, l.qty, COALESCE(l.looked, 0) AS looked, COALESCE(l.done, '') AS done
+    FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id LEFT JOIN owned_lists l ON l.item = e.item_id
     WHERE i.id IS NULL AND e.state = 'active' LIMIT 3000`).all()).results : [];
   // Purchases still to decide on, and ones refunded after they were added.
   const buys = (await DB.prepare(`SELECT key, platform, item, title, qty, cost, at, cat, pics, looked, done, dead FROM owned_buys b WHERE (done = '' AND dead = 0 AND at >= ?)
@@ -43,8 +48,8 @@ function sell(DB, c, n, s) {
   const now = Date.now(), v = [s.soldAt, s.platform, s.sale, s.net, s.key || null, now];
   if (n >= c.qty) return [DB.prepare("UPDATE owned SET sold_at = ?, platform = ?, sale = ?, net = ?, sale_key = ?, updated = ? WHERE id = ? AND sold_at IS NULL").bind(...v, c.id)];
   return [
-    DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, who, buy_key, tab, photos, photo_try, sold_at, platform, sale, net, sale_key, updated, added)
-      SELECT ?, title, player, ?, paid, bought_at, value, note, src, who, buy_key, tab, photos, photo_try, ?, ?, ?, ?, ?, ?, added FROM owned WHERE id = ?`).bind(newId(), n, ...v, c.id),
+    DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, who, buy_key, tab, photos, photo_try, via, prices, sold_at, platform, sale, net, sale_key, updated, added)
+      SELECT ?, title, player, ?, paid, bought_at, value, note, src, who, buy_key, tab, photos, photo_try, via, prices, ?, ?, ?, ?, ?, ?, added FROM owned WHERE id = ?`).bind(newId(), n, ...v, c.id),
     DB.prepare("UPDATE owned SET qty = qty - ?, updated = ? WHERE id = ?").bind(n, now, c.id),
   ];
 }
@@ -61,8 +66,8 @@ const fields = (b) => {
 };
 
 // Deletes cards, and their photos when no other card shows them.
-async function drop(DB, env, where, arg) {
-  const gone = (await DB.prepare(`DELETE FROM owned WHERE ${where} RETURNING photos`).bind(arg).all()).results;
+async function drop(DB, env, where, ...args) {
+  const gone = (await DB.prepare(`DELETE FROM owned WHERE ${where} RETURNING photos`).bind(...args).all()).results;
   await dropPhotos(env, [...new Set(gone.flatMap((c) => (c.photos ? JSON.parse(c.photos) : [])))]);
 }
 
@@ -75,8 +80,10 @@ const ACTIONS = {
     if (list.length) await DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, tab, sold_at, sale, added, updated)
       SELECT value ->> 'id', value ->> 'title', value ->> 'player', value ->> 'qty', value ->> 'paid', value ->> 'bought', value ->> 'value', value ->> 'note', value ->> 'src', value ->> 'tab', value ->> 'soldAt', value ->> 'sale', ?, ? FROM json_each(?)`).bind(now, now, JSON.stringify(list)).run();
     if (arr(b.update).length) await DB.prepare("UPDATE owned SET value = u.v, updated = ? FROM (SELECT value ->> 'id' AS id, value ->> 'value' AS v FROM json_each(?)) u WHERE owned.id = u.id").bind(now, JSON.stringify(arr(b.update).map((u) => ({ id: String(u.id), value: whole(u.value) })))).run();
-    // Cards that came in as purchases and are now on the list too: remember which row is which.
-    if (arr(b.link).length) await DB.prepare("UPDATE owned SET src = u.s FROM (SELECT value ->> 'id' AS id, value ->> 'src' AS s FROM json_each(?)) u WHERE owned.id = u.id").bind(JSON.stringify(arr(b.link).map((u) => ({ id: String(u.id), src: str(u.src, 300) })))).run();
+    // Cards that came in by themselves and are now on the list too: remember which row is which, and fill in what was missing.
+    if (arr(b.link).length) await DB.prepare(`UPDATE owned SET src = u.s, paid = COALESCE(paid, u.p), bought_at = COALESCE(bought_at, u.b), value = COALESCE(value, u.v)
+      FROM (SELECT value ->> 'id' AS id, value ->> 'src' AS s, value ->> 'paid' AS p, value ->> 'boughtAt' AS b, value ->> 'value' AS v FROM json_each(?)) u WHERE owned.id = u.id`)
+      .bind(JSON.stringify(arr(b.link).map((u) => ({ id: String(u.id), src: str(u.src, 300), paid: whole(u.paid), boughtAt: whole(u.boughtAt), value: whole(u.value) })))).run();
     for (const s of arr(b.sell).slice(0, 200)) {
       const c = await DB.prepare("SELECT * FROM owned WHERE id = ? AND sold_at IS NULL").bind(String(s.id)).first();
       if (c) await DB.batch(sell(DB, c, whole(s.qty) || 1, { soldAt: whole(s.soldAt) || now, platform: null, sale: whole(s.sale), net: null }));
@@ -120,6 +127,50 @@ const ACTIONS = {
     }
     for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
   },
+  // Sales of cards that were never on the list: { add: [keys] } makes each a sold card. { same: [{ key, ids }] }: the list
+  // already has it as sold, so only remember which sale that was.
+  async past(DB, b, env) {
+    const used = new Set((await DB.prepare("SELECT sale_key AS k FROM owned WHERE sale_key IS NOT NULL UNION SELECT key FROM owned_skips").all()).results.map((r) => r.k));
+    const sales = new Map((await saleRows(env, DB, 0)).filter((s) => !used.has(s.key)).map((s) => [s.key, s])), now = Date.now(), stmts = [], list = (x) => (Array.isArray(x) ? x : []).slice(0, 500);
+    for (const m of list(b.same)) {
+      const s = sales.get(m.key), ids = list(m.ids).map(String); if (!s || !ids.length) continue;
+      const alone = ids.length === 1;
+      for (const id of ids) stmts.push(DB.prepare("UPDATE owned SET sale_key = ?, platform = COALESCE(platform, ?), sale = COALESCE(sale, ?), net = COALESCE(net, ?), updated = ? WHERE id = ? AND sold_at IS NOT NULL AND sale_key IS NULL")
+        .bind(s.key, s.platform, alone ? s.sale : null, alone ? s.net : null, now, id));
+    }
+    for (const k of list(b.add)) {
+      const s = sales.get(k); if (!s) continue;
+      const P = s.platform === "collx" ? String(s.title).split(/\s*;\s*/).filter(Boolean) : [s.title || "eBay sale"], net = s.net ?? s.sale, part = (t, i) => Math.round(t * (i + 1) / P.length) - Math.round(t * i / P.length);
+      // The id comes from the sale, so two open pages can't record it twice.
+      P.forEach((t, i) => stmts.push(DB.prepare(`INSERT OR IGNORE INTO owned (id, title, player, ebay_id, photos, via, sold_at, platform, sale, net, sale_key, added, updated) VALUES (?, ?, '', ?, ?, 'sale', ?, ?, ?, ?, ?, ?, ?)`)
+        .bind(s.key + "/" + i, str(t, 200), s.ebayId || null, s.image ? JSON.stringify([s.image]) : null, s.soldAt, s.platform, part(s.sale, i), part(net, i), s.key, now, now)));
+    }
+    for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+  },
+  // The owner's own eBay listings: { add: [items], same: [{ item, id }] (that card, already here), no: [items] }.
+  async list(DB, b, env) {
+    await cdb(env);
+    const now = Date.now(), list = (x) => (Array.isArray(x) ? x : []).slice(0, 300), stmts = [], done = (v, k) => DB.prepare("UPDATE owned_lists SET done = ? WHERE item = ? AND done = ''").bind(v, k);
+    for (const k of list(b.add).map(String)) stmts.push(DB.prepare(`INSERT OR IGNORE INTO owned (id, title, player, qty, ebay_id, photos, via, added, updated)
+      SELECT 'list:' || l.item, e.title, l.player, l.qty, l.item, l.pics, 'listing', ?, ? FROM owned_lists l JOIN cs_ebay e ON e.item_id = l.item
+      WHERE l.item = ? AND l.done = '' AND NOT EXISTS (SELECT 1 FROM cs_items i WHERE i.ebay_id = l.item)`).bind(now, now, k), done("added", k));
+    for (const s of list(b.same)) stmts.push(DB.prepare(`UPDATE owned SET ebay_id = l.item, photos = COALESCE(NULLIF(owned.photos, '[]'), l.pics), updated = ? FROM (SELECT item, pics FROM owned_lists WHERE item = ? AND done = '') l
+      WHERE owned.id = ? AND owned.sold_at IS NULL`).bind(now, String(s.item), String(s.id)), done("have", String(s.item)));
+    for (const k of list(b.no).map(String)) stmts.push(done("no", k));
+    for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+  },
+  // What a sold-price lookup (/api/grade) said, for every copy of the card. `value`: the price for the card as it is, raw or graded.
+  async price(DB, b) {
+    const c = await mine(DB, b.id), r = b.r || {}, num = (v) => (Number.isFinite(v) && v >= 0 ? v : null), by = (o) => Object.fromEntries(["raw", "psa10", "psa9", "psa8"].map((k) => [k, num(o?.[k])]));
+    const p = { at: Date.now(), source: str(r.source, 20), prices: by(r.prices), counts: by(r.counts), pop: r.pop ? { total: num(r.pop.total), gemRate: num(r.pop.gemRate), nineRate: num(r.pop.nineRate) } : null,
+      card: r.card ? { id: str(r.card.id, 20), name: str(r.card.name, 120), set: str(r.card.set, 120), url: /^https:\/\//.test(r.card.url || "") ? str(r.card.url, 300) : "" } : null };
+    await DB.prepare("UPDATE owned SET prices = ?, value = COALESCE(?, value), updated = ? WHERE sold_at IS NULL AND title = ?").bind(JSON.stringify(p), whole(b.value), p.at, c.title).run();
+  },
+  async unphoto(DB, b, env) {
+    const c = await mine(DB, b.id), url = String(b.url);
+    await DB.prepare("UPDATE owned SET photos = ?, updated = ? WHERE id = ?").bind(JSON.stringify(JSON.parse(c.photos || "[]").filter((u) => u !== url)), Date.now(), c.id).run();
+    await dropPhotos(env, [url]);
+  },
   // Which of several players with one name is on this card (MLB's player id), for every copy of it.
   async who(DB, b) {
     const c = await mine(DB, b.id); if (!whole(b.who)) throw new Error("Pick a player.");
@@ -132,7 +183,11 @@ const ACTIONS = {
     await DB.batch([...(c.sale_key ? [DB.prepare("INSERT OR IGNORE INTO owned_skips (key) VALUES (?)").bind(c.sale_key)] : []),
       DB.prepare("UPDATE owned SET sold_at = NULL, platform = NULL, sale = NULL, net = NULL, sale_key = NULL, updated = ? WHERE id = ?").bind(Date.now(), c.id)]);
   },
-  async remove(DB, b, env) { await drop(DB, env, "id = ?", String(b.id)); },
+  // Its sale mustn't bring a deleted card back.
+  async remove(DB, b, env) {
+    await DB.prepare("INSERT OR IGNORE INTO owned_skips (key) SELECT sale_key FROM owned WHERE id = ? AND sale_key IS NOT NULL").bind(String(b.id)).run();
+    await drop(DB, env, "id = ?", String(b.id));
+  },
   // Purchases the page has decided on: { add: [keys], same: [{ key, id }] (the card was already here), no: [keys] }.
   async buy(DB, b) {
     const now = Date.now(), list = (x) => (Array.isArray(x) ? x : []).slice(0, 300), stmts = [], done = (v, k) => DB.prepare("UPDATE owned_buys SET done = ? WHERE key = ? AND done = ''").bind(v, k);
@@ -150,6 +205,7 @@ const ACTIONS = {
     if (!b.keep) await drop(DB, env, "sold_at IS NULL AND buy_key = ?", k);
   },
   async look(DB, b, env) { await lookUp(env); },
+  async lists(DB, b, env) { await lookUpLists(env); },
   async photos(DB, b, env) { await copyPhotos(env); },
   // The key inside the Gmail script that sends CollX purchases. `fresh` makes a new one, so an old script stops working.
   async mailKey(DB, b, env) {
@@ -158,6 +214,30 @@ const ACTIONS = {
     return { mailKey: d.key };
   },
 };
+
+// The owner's own photos go in front of the listing's.
+const MOST = 10;
+async function addPhotos(request, env, id) {
+  const DB = await ownedDb(env), f = await request.formData().catch(() => null), L = f ? f.getAll("photo") : [];
+  await mine(DB, id);
+  if (!L.length || L.length > 4 || L.some((p) => typeof p !== "object" || !PHOTO_TYPES.includes(p.type) || !p.size || p.size > 4 * 1024 * 1024)) throw new Error("Each photo has to be a picture under 4 MB.");
+  const saved = [];
+  try {
+    for (const p of L) saved.push(await putPhoto(env, await p.arrayBuffer(), p.type));
+  } catch {
+    await Promise.allSettled(saved.map((p) => deletePhoto(env, p)));
+    throw new Error("Cloudflare didn't store that photo. If this keeps happening, today's free uploads or the free space may be used up.");
+  }
+  // A listing photo may be getting copied at the same moment: only write over what was read.
+  for (let i = 0; i < 4; i++) {
+    const c = await DB.prepare("SELECT photos FROM owned WHERE id = ?").bind(id).first(), was = JSON.parse(c?.photos || "[]");
+    if (!c || was.length + saved.length > MOST) break;
+    const ok = await DB.prepare("UPDATE owned SET photos = ?, updated = ? WHERE id = ? AND photos IS ? RETURNING id").bind(JSON.stringify([...saved.map((p) => "/_blob/" + p), ...was]), Date.now(), id, c.photos).first();
+    if (ok) return;
+  }
+  await Promise.allSettled(saved.map((p) => deletePhoto(env, p)));
+  throw new Error(`A card can have up to ${MOST} photos. Remove one first.`);
+}
 
 export async function onRequest({ request, env }) {
   if (!env.DB) return json({ error: "Site setup is missing: DB (D1 database binding)" }, 500);
@@ -168,6 +248,8 @@ export async function onRequest({ request, env }) {
     return json(await state(env));
   }
   if (request.method !== "POST") return json({ error: "not allowed" }, 405);
+  const to = new URL(request.url).searchParams.get("photos");
+  if (to) { try { await addPhotos(request, env, to); } catch (e) { return json({ error: e.message }, 400); } return json(await state(env)); }
   const b = (await request.json().catch(() => null)) || {};
   if (!Object.hasOwn(ACTIONS, b.action)) return json({ error: "unknown action" }, 400);
   let more;

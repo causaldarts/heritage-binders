@@ -10,7 +10,7 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/ranker`: owner only. Hitter prospect ranker for 1st Bowman autos.
-- `/collection`: owner only. Every card owned: what it cost, what the ranker's model says it's worth, and what sold.
+- `/collection`: owner only. Every card owned: what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
 - `/cards`: owner only. Photo library of every card, for listing from the phone.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
@@ -70,6 +70,11 @@ binder page only downloads the cards on it.
   not in this repo.
 - **Tabs.** Bowman cards have their own tab (`/collection#bowman`), everything else is in *Collection* (`tabOf`, by the card's name, unless
   the card was moved by hand or its list was loaded as Bowman). Purchases go to the right tab, and a sale takes the card off either.
+- **Gain** is the market value less what was paid, never the model. *Price* and *Grade* use the deep `/api/grade` lookup (2 or 3
+  CompSniper requests); the answer is kept in `owned.prices` and sets the market value. Another version of the card is asked about first.
+- **The owner's baseball listings** on eBay become cards (`planListings`, table `owned_lists`); friends' consignments are left out, and
+  look-alikes and lots are asked about. Sales that match no card are added as sold (`owned.via = 'sale'`).
+- **Own photos**: `POST /api/owned?photos=<card id>`, up to 10 a card, shrunk to 1600 pixels in the browser.
 - **Model value** (`site/collection-math.js`): the ranker's price for the player's base 1st Bowman Chrome auto, times what that
   parallel usually sells for against a base (`TIMES`, from Prospect Pulse; `LIKE` covers parallels with no rate yet). Pitchers and
   big leaguers have no model value, so the list's market value shows instead. New players trigger a fresh stats pull

@@ -4,7 +4,7 @@
 // owned_buys keeps every purchase seen. done: '' = not decided yet, added = in the collection, have = it was already there,
 // no = left out, kept = refunded but still here. The page decides which is which (matchBuys in site/collection-math.js).
 import { getDoc, putDoc } from "./auth.js";
-import { userToken, cents, unxml } from "./consign.js";
+import { cdb, userToken, cents, unxml } from "./consign.js";
 import { ownedDb } from "./owned.js";
 import { PHOTO_TYPES, putPhoto, deletePhoto } from "./photos.js";
 
@@ -88,22 +88,39 @@ export const buysStatus = async (env) => {
 export function readItem(xml) {
   const item = el(xml, "Item"), spec = els(el(item, "ItemSpecifics"), "NameValueList").find((n) => /^player/i.test(text(n, "Name")));
   const pics = els(el(item, "PictureDetails"), "PictureURL").map(unxml).filter(copyable);
-  return { cat: text(el(item, "PrimaryCategory"), "CategoryName") || "?", player: spec && els(spec, "Value").length === 1 ? text(spec, "Value").slice(0, 80) : "",
+  const sport = els(el(item, "ItemSpecifics"), "NameValueList").find((n) => /^sport$/i.test(text(n, "Name")));
+  return { cat: text(el(item, "PrimaryCategory"), "CategoryName") || "?", sport: sport ? text(sport, "Value").slice(0, 40) : "",
+    qty: Math.max(1, (+text(item, "Quantity") || 1) - (+text(el(item, "SellingStatus"), "QuantitySold") || 0)), player: spec && els(spec, "Value").length === 1 ? text(spec, "Value").slice(0, 80) : "",
     pics: [...new Set(pics.map((u) => u.replace(/\/s-l\d+\./i, "/s-l960.")))].slice(0, MAX_PICS) };
 }
+const getItem = (token, id) => trading(token, "GetItem", `<ItemID>${id.replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics><DetailLevel>ReturnAll</DetailLevel>`).then(readItem).catch(() => null);
 // A few listings per call, so a long backlog stays inside Cloudflare's limits. The page calls until none are left.
 export async function lookUp(env) {
   const DB = await ownedDb(env), L = (await DB.prepare("SELECT key, item FROM owned_buys WHERE platform = 'ebay' AND done = '' AND dead = 0 AND cat IS NULL AND looked < 3 ORDER BY looked, at DESC LIMIT 10").all()).results;
   if (!L.length) return;
   const token = await userToken(env);
   if (!token) return;
-  const got = await Promise.all(L.map((b) => trading(token, "GetItem", `<ItemID>${b.item.replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics><DetailLevel>ReturnAll</DetailLevel>`).then(readItem).catch(() => null)));
+  const got = await Promise.all(L.map((b) => getItem(token, b.item)));
   await DB.batch(L.map((b, i) => got[i] ? DB.prepare("UPDATE owned_buys SET cat = ?, player = ?, pics = ?, looked = looked + 1 WHERE key = ?").bind(got[i].cat, got[i].player, JSON.stringify(got[i].pics), b.key)
     : DB.prepare("UPDATE owned_buys SET looked = looked + 1 WHERE key = ?").bind(b.key)));
 }
 
+// The same for what the owner has listed. Friends' listings are left alone, and so is one whose owner isn't settled yet.
+export async function lookUpLists(env) {
+  await cdb(env);
+  const DB = await ownedDb(env), L = (await DB.prepare(`SELECT e.item_id AS item FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id LEFT JOIN owned_lists l ON l.item = e.item_id
+    WHERE i.id IS NULL AND e.state = 'active' AND e.hidden IN (1, 2) AND l.cat IS NULL AND COALESCE(l.looked, 0) < 3 ORDER BY l.looked, e.item_id LIMIT 12`).all()).results;
+  const token = L.length && (await userToken(env));
+  if (!token) return;
+  const got = await Promise.all(L.map((b) => getItem(token, b.item)));
+  await DB.batch(L.map((b, i) => DB.prepare(`INSERT INTO owned_lists (item, cat, sport, player, pics, qty, looked) VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT(item) DO UPDATE SET
+    cat = excluded.cat, sport = excluded.sport, player = excluded.player, pics = excluded.pics, qty = excluded.qty, looked = looked + 1`)
+    .bind(b.item, got[i]?.cat ?? null, got[i]?.sport ?? null, got[i]?.player ?? null, got[i] ? JSON.stringify(got[i].pics) : null, got[i]?.qty ?? 1)));
+}
+
 // ---------- photos ----------
-// Listing photos disappear from eBay some weeks after a sale, so each card gets its own copies.
+// Listing photos disappear from eBay some weeks after a sale, so each card gets its own copies. A card the owner has
+// listed shows the listing's own photos until the listing ends, which saves storage.
 function copyable(u) { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(ebayimg\.com|collx\.app)$/i.test(x.hostname); } catch { return false; } }
 async function copy(env, u) {
   const r = await fetch(u, { headers: { accept: "image/jpeg,image/png,image/webp" } }), type = (r.headers.get("content-type") || "").split(";")[0];
@@ -114,7 +131,9 @@ async function copy(env, u) {
 }
 export async function copyPhotos(env) {
   if (!env.PHOTOS && !env.CARD_PHOTOS) return;
-  const DB = await ownedDb(env), L = (await DB.prepare(`SELECT id, photos FROM owned WHERE photos LIKE '%"https:%' AND photo_try < 3 ORDER BY photo_try, added DESC LIMIT 5`).all()).results;
+  await cdb(env);
+  const DB = await ownedDb(env), L = (await DB.prepare(`SELECT id, photos FROM owned WHERE photos LIKE '%"https:%' AND photo_try < 3
+    AND NOT (sold_at IS NULL AND buy_key IS NULL AND EXISTS (SELECT 1 FROM cs_ebay e WHERE e.item_id = owned.ebay_id AND e.state = 'active')) ORDER BY photo_try, added DESC LIMIT 5`).all()).results;
   for (const c of L) {
     const was = JSON.parse(c.photos), now = await Promise.all(was.map((u) => copyable(u) ? copy(env, u).catch(() => u) : u));
     // Two copies of one card share photos, and a card can change while this runs: only swap what it still shows.
