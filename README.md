@@ -10,6 +10,7 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/ranker`: owner only. Hitter prospect ranker for 1st Bowman autos.
+- `/collection`: owner only. Every card owned: what it cost, what the ranker's model says it's worth, and what sold.
 - `/cards`: owner only. Photo library of every card, for listing from the phone.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
@@ -55,6 +56,18 @@ binder page only downloads the cards on it.
 - **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
 - The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
   rankings workbook can be loaded the same way.
+
+## Collection (`/collection`, owner only)
+- **In.** Load an Excel or CSV list and check which column is which. Loading a newer copy of the same list adds new cards, moves ones
+  it says are sold, and updates market values. Three copies of a card stay three rows, each with its own price. The list itself is
+  not in this repo.
+- **Model value** (`site/collection-math.js`): the ranker's price for the player's base 1st Bowman Chrome auto, times what that
+  parallel usually sells for against a base (`TIMES`, from Prospect Pulse; `LIKE` covers parallels with no rate yet). Pitchers and
+  big leaguers have no model value, so the list's market value shows instead. New players trigger a fresh stats pull
+  (`site/ranker-pull.js`).
+- **Sales.** eBay sales come from the `/consign` connection; CollX sales from its sorter, when one of the owner's own is saved with the
+  card's name. A sale that clearly names one card takes one copy off by itself (first bought goes first), with a *Put it back*
+  button. Anything less clear is asked about. A cancelled eBay order puts the card back.
 
 ## Card photo library (`/cards`, owner only)
 - **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Collection">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Collection</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{
+  --paper:#f3ebda;--surface:#fbf6ea;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--body);line-height:1.45}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:3px solid var(--navy);background:var(--surface)}
+header img{width:44px;height:44px;display:block}
+h1{margin:0;flex:1;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+h2{margin:0 0 6px;font:700 1.25rem/1.15 var(--cond);letter-spacing:.02em;color:var(--navy)}
+main{max-width:1100px;margin:0 auto;padding:14px 12px 120px}
+p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}a{color:var(--navy)}
+label{display:block;font-weight:600;margin-top:12px}
+input[type=text],input[type=search]{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
+label input[type=checkbox]{width:20px;height:20px;margin:0 8px 0 0;vertical-align:-4px;accent-color:var(--navy)}
+button,.btn{font:600 1.05rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:10px 14px;min-height:46px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button.warn{background:transparent;color:var(--red);border:1.5px solid var(--red)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+.tabs{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}
+.tabs button{background:transparent;color:var(--navy);border:1.5px solid var(--line-2);padding:8px 12px}.tabs button[aria-pressed=true]{background:var(--navy);color:#fff8ec;border-color:var(--navy)}
+.tabs .end{margin-left:auto}
+.err,.ok{padding:9px 11px;margin:10px 0;border:1px solid #d79b8f;background:#f6d9d2;color:#7a2219}.ok{border-color:#9dbba9;background:#e2eee5;color:#234a37}
+.empty{border:1px solid var(--line-2);background:var(--surface);padding:18px;margin-top:12px}.empty ol{padding-left:20px;margin:8px 0}.empty li{margin:6px 0}
+dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);padding:16px;max-width:620px;width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto}dialog::backdrop{background:rgba(22,43,71,.5)}
+.hd{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.hd p{margin:0;flex:1 1 260px}
+.find{display:flex;gap:8px;flex-wrap:wrap}.find input{flex:2 1 220px;width:auto}
+select{font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;flex:1 1 130px}
+.seg{display:inline-flex;border:1.5px solid var(--navy)}.seg button{background:transparent;color:var(--navy);padding:8px 12px;border-radius:0}.seg button[aria-pressed=true]{background:var(--navy);color:#fff8ec}
+.list{border:1px solid var(--line-2);background:var(--surface);margin-top:10px}
+.r{display:grid;grid-template-columns:minmax(0,1fr) 92px 128px 110px;gap:10px;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
+.r:last-child{border-bottom:0}button.r:hover{background:#fffdf6}
+.r.h{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--navy)}
+.n{font:700 1.15rem var(--cond);color:var(--muted)}.r b{display:block;font-weight:600;overflow-wrap:anywhere}.r small{display:block;color:var(--muted);font-size:.86rem}
+.m{text-align:right;font-variant-numeric:tabular-nums}.m small{white-space:nowrap}
+.tag{display:flex;gap:8px;align-items:center;font:600 1rem/1.1 var(--cond);letter-spacing:.02em}.tag i{font:700 1.15rem/1 var(--cond);padding:6px 0;width:40px;text-align:center;background:#e4d8bb;color:var(--ink);flex:none}
+.up i{background:var(--green);color:#fff8ec}.dn i{background:var(--red);color:#fff8ec}
+dialog h2{font-size:1.6rem}.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.big div{border:1px solid var(--line-2);background:#fffdf6;padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.4rem/1.2 var(--cond);color:var(--navy)}
+table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.pr{display:flex;gap:8px;margin:4px 0 12px}.pr input{flex:1}
+@media (max-width:640px){.r{grid-template-columns:minmax(0,1fr) 96px;gap:2px 10px;padding:10px}.r .px{display:none}.r .gn{grid-column:2}.r .t{grid-row:1/3}.r.h{display:none}.find select{flex:1 1 44%;min-width:0}.big{grid-template-columns:1fr 1fr}}
+.hot{color:var(--green);font-weight:600;white-space:nowrap}.cold{color:var(--red);font-weight:600;white-space:nowrap}table.t3 td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}table.t3 th+th{text-align:right}h3{margin:14px 0 0;font:700 1.15rem var(--cond);color:var(--navy)}
+@media (min-width:641px){.slim{display:none}}
+textarea,input[type=number],input[type=date]{width:100%;font:1.05rem var(--body);color:var(--ink);background:#fffdf6;border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--mustard);outline-offset:1px}
+dialog select{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}.two>*{min-width:0}
+.big.four{grid-template-columns:repeat(4,1fr)}@media (max-width:640px){.big.four{grid-template-columns:1fr 1fr}}
+.gain{color:var(--green);font-weight:600}.loss{color:var(--red);font-weight:600}
+.chk{border:1px solid var(--line-2);border-left:5px solid var(--mustard);background:var(--surface);padding:12px 14px;margin:12px 0}.chk h2{margin-bottom:2px}.chk .s{border-top:1px solid var(--line);padding:10px 0}.chk .s>b{overflow-wrap:anywhere}.chk label{font-weight:400;margin:0;padding:8px 0;overflow-wrap:anywhere}
+.chk .row>*{flex:0 1 auto}.map{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.peek{font-size:.92rem;border:1px solid var(--line);background:#fffdf6;padding:8px 10px;margin:12px 0}.peek div{padding:4px 0;overflow-wrap:anywhere}
+.acts{margin-top:16px}
+</style>
+</head>
+<body>
+<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Collection</h1><button id="add" hidden>Add a card</button></header>
+<main id="main"><p class="note">Loading…</p></main>
+<input type="file" id="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<dialog id="dlg" aria-labelledby="dT"></dialog>
+<script src="/gg-bar.js" defer></script>
+<script type="module">
+// Owner-only collection: what each card cost, what the ranker's model says it's worth, and what sold. Sales come from the
+// eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was.
+import * as C from "/collection-math.js";
+import {xlsxSheets,csvRows} from "/sheet.js";
+import {nameKey} from "/ranker-math.js";
+import * as P from "/ranker-pull.js";
+const $=id=>document.getElementById(id), KEY="heritage-owner-token";
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
+const usd=c=>{if(c==null)return "–";const n=Math.abs(c)/100,t=n>=1000?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,"");return (c<0?"-$":"$")+t};
+const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+const iso=t=>t?new Date(t).toLocaleDateString("en-CA"):"", dollars=c=>c==null?"":(c/100).toFixed(2).replace(/\.00$/,"");
+const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
+let D=null,R=null,rank=C.readyRanker(null),tab="own",q="",sort="value",show="",shown=100,msg="",bad=false,undo=[],M={check:[],none:[]},live=new Map(),rows=[],sheet=null,allSales=false;
+
+async function call(url,body){
+  let r;try{r=await fetch(url,{method:body?"POST":"GET",headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+  const j=await r.json().catch(()=>({}));
+  if(r.status===401){signin();throw new Error("Sign in again to keep going.")}
+  if(!r.ok)throw new Error(j.error||"That didn't work. Try again.");
+  return j;
+}
+const post=body=>call("/api/owned",body);
+function signin(){$("add").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/collection">Sign in</a></div>`}
+function say(t,isBad){msg=t;bad=!!isBad;draw()}
+
+/* ---------- putting it together ---------- */
+// What one copy is worth: the model's number when it has one, else the market value from the owner's list.
+function worth(c){const m=C.modelValue(c,rank);return m.value!=null?{...m,cents:Math.round(m.value*100),from:"model"}:{...m,cents:c.value,from:c.value!=null?"market":""}}
+const par=l=>l.split(" ").map(w=>w==="hta"?"HTA Choice":w.replace(/^x-/,"X-").replace(/^./,c=>c.toUpperCase())).join(" ");
+const got=c=>c.net??c.sale;          // a sale brought in from a list has no fees on it
+async function take(j){
+  D=j;const own=()=>D.cards.filter(c=>!c.soldAt);
+  let m=C.matchSales(own(),D.sales);
+  if(m.sure.length){
+    const names=new Map(D.cards.map(c=>[c.id,c.title])),gone=m.sure.flatMap(s=>s.ids.map(id=>names.get(id))),keys=new Set(m.sure.map(s=>s.key));
+    D=await post({action:"match",matches:m.sure});
+    undo=D.cards.filter(c=>keys.has(c.saleKey)).map(c=>c.id);
+    if(undo.length){msg=`Sold and taken off your collection: ${gone.slice(0,6).join("; ")}${gone.length>6?` and ${gone.length-6} more`:""}.`;bad=false}
+    m=C.matchSales(own(),D.sales);
+  }
+  M=m;live=C.matchListings(own(),D.listings);
+  rows=D.cards.map(c=>{const w=c.soldAt?null:worth(c),cost=c.paid==null?null:c.paid*c.qty;
+    return {c,w,cost,val:w?.cents==null?null:w.cents*c.qty,gain:c.soldAt?(cost==null||got(c)==null?null:got(c)-cost):(cost==null||w.cents==null?null:w.cents*c.qty-cost),on:live.get(c.id)}});
+}
+async function act(body,done){const j=await post(body);undo=[];msg=done||"";bad=false;await take(j);draw()}
+
+/* ---------- the page ---------- */
+const SORT={value:["Worth most",(a,b)=>(b.val??-1)-(a.val??-1)],gain:["Biggest gain",(a,b)=>(b.gain??-1e12)-(a.gain??-1e12)],loss:["Biggest loss",(a,b)=>(a.gain??1e12)-(b.gain??1e12)],paid:["Paid most",(a,b)=>(b.cost??-1)-(a.cost??-1)],name:["Name",(a,b)=>a.c.title.localeCompare(b.c.title,undefined,{numeric:true})],new:["Newest",(a,b)=>(b.c.boughtAt||b.c.added)-(a.c.boughtAt||a.c.added)]};
+const SHOW={model:["Priced by your model",r=>r.w.from==="model"],market:["Not priced by your model",r=>r.w.from!=="model"],nopaid:["No price paid",r=>r.cost==null],listed:["Listed on eBay",r=>!!r.on],not:["Not listed on eBay",r=>!r.on]};
+const diff=(g,c)=>g==null?`<span class="note">–</span>`:`<span class="${g<0?"loss":"gain"}">${g>0?"+":""}${usd(g)}</span>${c?`<small>${g>0?"+":""}${Math.round(g/c*100)}%</small>`:""}`;
+function list(){
+  const w=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
+  let L=rows.filter(r=>!!r.c.soldAt===(tab==="sold"));
+  if(tab==="own"){if(show)L=L.filter(SHOW[show][1]);L.sort(SORT[sort][1])}else L.sort((a,b)=>b.c.soldAt-a.c.soldAt);
+  if(w.length)L=L.filter(r=>{const t=(r.c.title+" "+(r.c.player||"")+" "+(r.c.note||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return w.every(x=>t.includes(x))});
+  return L;
+}
+const sum=(L,f)=>L.reduce((a,r)=>a+(f(r)||0),0), many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`;
+function totals(){
+  const box=(k,v,s)=>`<div><span>${k}</span><b>${v}</b>${s?`<span>${s}</span>`:""}</div>`;
+  if(tab==="sold"){const L=rows.filter(r=>r.c.soldAt),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain);return box("Cards sold",sum(L,r=>r.c.qty).toLocaleString())+box("Sold for",usd(sum(L,r=>r.c.sale)))+box("After fees",usd(sum(L,r=>got(r.c))))+box("Profit",`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`,G.length<L.length?`on ${G.length} of ${L.length}`:"")}
+  const L=rows.filter(r=>!r.c.soldAt),m=L.filter(r=>r.w.from==="model"),v=L.filter(r=>r.c.value!=null),no=L.filter(r=>r.cost==null).length;
+  return box("Cards",sum(L,r=>r.c.qty).toLocaleString())+box("You paid",usd(sum(L,r=>r.cost)),no?`${no} without a price`:"")+box("Your model says",m.length?usd(sum(m,r=>r.val)):"–",`for ${m.length} it can price, which cost you ${usd(sum(m,r=>r.cost))}`)+box("Market value",v.length?usd(sum(v,r=>r.c.value*r.c.qty)):"–",v.length<L.length?`from your list, ${v.length} of ${L.length} cards`:"from your list");
+}
+function checks(){
+  if(tab!=="own"||!M.check.length&&!(allSales&&M.none.length))return "";
+  const by=new Map(D.cards.map(c=>[c.id,c]));
+  const one=(s,ids,i)=>`<div class="s"><b>${esc(s.title)}</b><p class="note">Sold on ${PLAT[s.platform]} ${day(s.soldAt)} for ${usd(s.sale)}, ${usd(s.net)} after fees</p>${ids.slice(0,8).map(id=>{const c=by.get(id);return `<label><input type="checkbox" data-c="${i}" value="${id}"${ids.length===1?" checked":""}>${esc(c.title)}${c.paid!=null?` <span class="note">(paid ${usd(c.paid)})</span>`:""}</label>`}).join("")}${ids.length?`<div class="row"><button data-yes="${i}">Take it off</button><button class="ghost" data-no="${i}">Not from my collection</button></div>`:""}</div>`;
+  return (M.check.length?`<section class="chk"><h2>Did you sell ${M.check.length===1?"this":"these"}?</h2><p class="note">These sales look like cards you have, but the names don't match closely enough to be sure. Tick the card that sold.</p>${M.check.slice(0,10).map((x,i)=>one(x.sale,x.ids,i)).join("")}${M.check.length>10?`<p class="note">${M.check.length-10} more after these.</p>`:""}</section>`:"")+(allSales&&M.none.length?`<section class="chk"><h2>Sales that match no card here</h2>${M.none.slice(-50).reverse().map(s=>one(s,[])).join("")}</section>`:"");
+}
+function line(r){
+  const c=r.c,sub=[c.qty>1?c.qty+" copies":"",c.soldAt?`${PLAT[c.platform]||"Sold"} ${day(c.soldAt)}`:"",r.on?"listed at "+usd(r.on.price):"",r.w?.from==="model"&&r.w.label!=="base"?r.w.like==="base"?"":`${par(r.w.label)} ${r.w.times}x base`:""].filter(Boolean).join(" · ");
+  const v=c.soldAt?got(c):r.val;
+  return `<button class="r" data-id="${c.id}"><span class="t"><b>${esc(c.title)}</b><small>${esc(sub)}</small></span><span class="m px">${usd(r.cost)}</span><span class="m">${usd(v)}<small>${c.soldAt?(c.net==null?"before fees":"after fees"):r.w.from==="model"?(c.value!=null?"market "+usd(c.value*c.qty):"model"):r.w.who?"pick the player":r.w.from==="market"?"market only":"no value"}</small></span><span class="m gn">${diff(r.gain,r.cost)}</span></button>`;
+}
+function draw(){
+  const note=(msg?`<div class="${bad?"err":"ok"}" role="status">${esc(msg)}${undo.length?` <button class="ghost" id="undo" style="margin-top:8px">Put ${undo.length===1?"it":"them"} back</button>`:""}</div>`:"");
+  $("add").hidden=!D;if(!D){$("main").innerHTML=note;return}
+  if(!D.cards.length){$("main").innerHTML=note+`<div class="empty"><h2>Load your card list</h2><p>Choose the Excel or CSV file with the cards you own. You'll check which column is which before anything is saved.</p><button id="pick">Choose file</button></div>`;$("pick").onclick=()=>$("file").click();wireUndo();return}
+  if(!$("rows")){
+    $("main").innerHTML=`<div id="note"></div><div id="chk"></div><div class="tabs" id="tabs"></div><div class="big four" id="tot"></div><div class="find"><input type="search" id="q" aria-label="Search your cards" placeholder="Search your cards" autocomplete="off" autocorrect="off"><select id="show" aria-label="Show"><option value="">All cards</option>${Object.entries(SHOW).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="sort" aria-label="Sort by">${Object.entries(SORT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select></div><div id="rows"></div><div id="foot"></div>`;
+    $("q").oninput=e=>{q=e.target.value;shown=100;draw()};$("show").onchange=e=>{show=e.target.value;shown=100;draw()};$("sort").onchange=e=>{sort=e.target.value;draw()};
+  }
+  $("note").innerHTML=note;wireUndo();$("chk").innerHTML=checks();
+  $("tabs").innerHTML=[["own","My cards"],["sold","Sold"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
+  $("show").hidden=$("sort").hidden=tab==="sold";$("show").value=show;$("sort").value=sort;$("tot").innerHTML=totals();
+  const L=list();
+  $("rows").innerHTML=L.length?`<div class="list"><div class="r h"><span>Card</span><span class="m">Paid</span><span class="m">${tab==="sold"?"You got":"Model"}</span><span class="m">${tab==="sold"?"Profit":"Gain"}</span></div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${tab==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":"No cards match."}</p>`;
+  if($("more"))$("more").onclick=()=>{shown+=200;draw()};
+  const e=D.ebay;
+  $("foot").innerHTML=`<p class="note" style="margin-top:22px">${e.connected?(e.error?`eBay sales aren't coming in: ${esc(e.error)} <a href="/consign">Fix it on Consignments</a>.`:`eBay sales checked ${e.lastSync?day(e.lastSync):"not yet"}.`):`eBay isn't connected, so sales there won't come off by themselves. <a href="/consign">Connect it on Consignments</a>.`} CollX sales come off after they're saved on <a href="/consign">Consignments</a> with the card's name.${M.none.length?` <button class="ghost" id="none" style="min-height:0;padding:4px 8px;font-size:.9rem">${allSales?"Hide":"See"} ${many(M.none.length,"sale")} that match no card</button>`:""}</p>
+<p class="note">${rank.ready?`Model values come from your <a href="/ranker">ranker</a> (stats from ${day(rank.at)}): its price for the player's base 1st Bowman Chrome auto, times what that parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base</a>. They are for raw cards. Pitchers and big leaguers show only the market value from your list, which is as new as the last list you loaded.`:`Model values need your <a href="/ranker">ranker</a> set up first.`}</p>
+<div class="row acts" style="max-width:520px"><button class="ghost" id="pick">Load a list</button><button class="ghost" id="csv">Download as CSV</button></div>`;
+  $("pick").onclick=()=>$("file").click();$("csv").onclick=csv;if($("none"))$("none").onclick=()=>{allSales=!allSales;tab="own";draw();if(allSales)$("chk").scrollIntoView()};
+}
+function wireUndo(){if($("undo"))$("undo").onclick=async e=>{e.target.disabled=true;try{let j;for(const id of undo)j=await post({action:"back",id});undo=[];msg="Back in your collection.";await take(j);draw()}catch(x){say(x.message,true)}}}
+$("main").onclick=async e=>{
+  const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]"),y=e.target.closest("[data-yes]"),n=e.target.closest("[data-no]");
+  if(t){tab=t.dataset.tab;shown=100;msg="";undo=[];draw()}else if(r)open(r.dataset.id);
+  else if(y||n){
+    const i=+(y||n).dataset[y?"yes":"no"],s=M.check[i].sale;
+    if(y){const ids=[...document.querySelectorAll(`[data-c="${i}"]:checked`)].map(x=>x.value);if(!ids.length)return say("Tick the card that sold first.",true);(y||n).disabled=true;try{await act({action:"match",matches:[{key:s.key,ids}]},"Moved to Sold.")}catch(x){say(x.message,true)}}
+    else{n.disabled=true;try{await act({action:"skip",key:s.key})}catch(x){say(x.message,true)}}
+  }
+};
+function csv(){
+  const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const out=[["Card","Player","How many","Paid each","Date bought","Model value each","Market value each","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),r.w?.from==="model"?dollars(r.w.cents):"",dollars(r.c.value),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+out.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}));a.download="collection.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+
+/* ---------- one card ---------- */
+function dialog(html,save){
+  $("dlg").innerHTML=html;if($("x"))$("x").onclick=()=>$("dlg").close();
+  const f=$("dlg").querySelector("form");
+  if(f)f.onsubmit=async e=>{e.preventDefault();const b=f.querySelector("button.go");b.disabled=true;try{await save(Object.fromEntries(new FormData(f)));$("dlg").close()}catch(x){b.disabled=false;$("pe").textContent=x.message;$("pe").hidden=false}};
+  if(!$("dlg").open)$("dlg").showModal();$("dlg").scrollTop=0;
+}
+const head=t=>`<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(t)}</h2>`, err=`<p class="err" id="pe" role="alert" hidden></p>`;
+const money=(n,l,v,more="")=>`<label>${l}<input type="text" inputmode="decimal" name="${n}" value="${dollars(v)}" placeholder="$" ${more}></label>`;
+const tidy=f=>{for(const k of ["paid","value","sale","received"])if(k in f)f[k]=f[k].replace(/[$,\s]/g,"");return f};
+function open(id){
+  const r=rows.find(r=>r.c.id===id),c=r.c,w=r.w;
+  const tr=(k,v)=>v?`<tr><th>${k}</th><td>${v}</td></tr>`:"";
+  if(c.soldAt)return dialog(`${head(c.title)}<div class="big"><div><span>Paid</span><b>${usd(r.cost)}</b></div><div><span>${c.net==null?"Sold for":"After fees"}</span><b>${usd(got(c))}</b></div><div><span>Profit</span><b>${usd(r.gain)}</b></div></div><table>${tr("Sold",day(c.soldAt)+(c.platform?" on "+PLAT[c.platform]:""))}${c.net==null?"":tr("Sold for",usd(c.sale))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("Note",esc(c.note))}</table>${err}<div class="row"><button class="ghost" id="back">Put it back</button><button class="ghost" id="x">Close</button></div>`),void($("back").onclick=()=>run({action:"back",id},"Back in your collection."));
+  dialog(`${head(c.title)}<div class="big"><div><span>Paid${c.qty>1?" each":""}</span><b>${usd(c.paid)}</b></div><div><span>${w.from==="market"?"Market value":"Model value"}</span><b>${usd(w.cents)}</b></div><div><span>Gain</span><b>${c.paid==null||w.cents==null?"–":usd(w.cents-c.paid)}</b></div></div>
+<p class="note">${w.from==="model"?`${esc(w.p.n)}'s base 1st Bowman Chrome auto: ${usd(Math.round(w.base*100))}.${w.label==="base"?"":` ${/^[aeio]/.test(w.label)?"An":"A"} ${esc(par(w.label))} from ${w.release} ${w.like==="base"?"is priced the same, since it isn't numbered":w.like?`has no going rate yet, so this uses the ${esc(par(w.like))}'s, ${w.times} times that`:`usually sells for about ${w.times} times that`}.`}${w.graded?" This is the raw price; a graded card can be worth more.":""}`:esc(w.why)+(w.from?"":" You can type a market value under Edit.")}</p>${w.who?`<div class="row">${w.who.map(p=>`<button class="ghost" data-who="${p.id}">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" "))}</button>`).join("")}</div>`:""}
+<table>${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${w.from==="model"&&c.value!=null?tr("Market value from your list",usd(c.value)):""}${tr("On eBay",r.on?`<a href="${esc(r.on.url)}" target="_blank" rel="noopener">${usd(r.on.price)}</a>`:"")}${tr("Note",esc(c.note))}</table>${err}
+<div class="row"><button id="sell">Sold it</button><button class="ghost" id="ed">Edit</button><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(c.title.replace(/#\S+/g,""))}">eBay sold</a><button class="ghost" id="x">Close</button></div>`);
+  for(const b of $("dlg").querySelectorAll("[data-who]"))b.onclick=async()=>{await run({action:"who",id:c.id,who:+b.dataset.who},"");if(!$("dlg").open)open(c.id)};
+  $("sell").onclick=()=>sell(c);$("ed").onclick=()=>edit(c);
+}
+async function run(body,done){try{await act(body,done);$("dlg").close()}catch(x){$("pe").textContent=x.message;$("pe").hidden=false}}
+function sell(c){
+  dialog(`${head("Sold: "+c.title)}<form><div class="two"><label>Where<select name="platform"><option value="collx">CollX</option><option value="ebay">eBay</option><option value="other">In person or other</option></select></label><label>Date sold<input type="date" name="soldAt" value="${iso(Date.now())}"></label>${money("sale","Sold for",null)}${money("received","You got after fees",null,"required")}</div>${c.qty>1?`<label>How many of your ${c.qty}<input type="number" name="qty" min="1" max="${c.qty}" value="1"></label>`:""}${err}<div class="row acts"><button class="go">Save</button><button type="button" class="ghost" id="x">Cancel</button></div></form>`,f=>act({action:"sold",id:c.id,...tidy(f)},"Moved to Sold."));
+}
+function edit(c){
+  const t=c||{title:"",player:"",qty:1},L=c?D.listings.map(l=>[l,C.compare(c,l.title)]).filter(([l,v])=>v||l.ebayId===c.ebayId).slice(0,20):[];
+  dialog(`${head(c?"Edit card":"Add a card")}<form><label>Card<input type="text" name="title" maxlength="200" required value="${esc(t.title)}" placeholder="2025 Bowman Chrome Jane Doe 1st Auto Blue /150"></label><div class="two"><label>Player<input type="text" name="player" maxlength="80" value="${esc(t.player)}"></label><label>How many<input type="number" name="qty" min="1" max="9999" value="${t.qty}"></label>${money("paid","Paid, each",t.paid)}<label>Date bought<input type="date" name="bought" value="${iso(t.boughtAt)}"></label>${money("value","Market value, each",t.value)}<label>Note<input type="text" name="note" maxlength="300" value="${esc(t.note)}"></label></div>
+<p class="note">The market value is used when the model can't price the card.</p>${L.length?`<label>Its eBay listing<select name="ebayId"><option value="">Match by name</option>${L.map(([l])=>`<option value="${esc(l.ebayId)}"${l.ebayId===c.ebayId?" selected":""}>${esc(l.title)} (${usd(l.price)})</option>`).join("")}</select></label><p class="note">Pick it when the names differ, and the card comes off by itself when that listing sells.</p>`:c?.ebayId?`<input type="hidden" name="ebayId" value="${esc(c.ebayId)}">`:""}${err}<div class="row acts"><button class="go">Save</button><button type="button" class="ghost" id="x">Cancel</button>${c?`<button type="button" class="warn" id="del">Delete</button>`:""}</div></form>`,f=>act({action:c?"edit":"add",id:c?.id,...tidy(f)},c?"Saved.":"Card added."));
+  if(c)$("del").onclick=e=>{const b=e.target;if(b.dataset.ok)return run({action:"remove",id:c.id},"Card deleted.");b.dataset.ok=1;b.textContent="Tap again to delete"};
+}
+$("add").onclick=()=>edit(null);
+
+/* ---------- loading a list ---------- */
+$("file").onchange=async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{
+    const S=(/\.csv$/i.test(f.name)?[csvRows(await f.text())]:await xlsxSheets(await f.arrayBuffer())).map(rows=>({rows,...C.guess(rows)})).filter(s=>s.rows.length>1);
+    if(!S.length)throw new Error("That file has no rows in it.");
+    sheet={S,i:S.reduce((a,s,i)=>s.hits*1e5+s.rows.length>S[a].hits*1e5+S[a].rows.length?i:a,0),each:true,drop:false};mapper();
+  }catch(x){say(/Excel file/.test(x.message)?x.message:"Couldn't read that file. Save it as .xlsx or .csv and try again.",true)}
+};
+function mapper(){
+  const s=sheet.S[sheet.i],heads=s.rows[s.head]||[],wide=Math.max(...s.rows.slice(0,30).map(r=>r.length)),name=i=>String(heads[i]??"").trim()||"Column "+(i+1);
+  const ok=s.cols.title!=null||s.cols.player!=null,cards=ok?C.cardsFrom(s.rows,s,sheet.each):[],n=C.whatsNew(cards,D.cards);
+  const multi=s.cols.qty!=null&&cards.some(c=>c.qty>1);
+  dialog(`${head("Check the columns")}<p class="note">Say what each part of your list is. Leave out what it doesn't have.</p><form>${sheet.S.length>1?`<label>Sheet<select id="sh">${sheet.S.map((x,i)=>`<option value="${i}"${i===sheet.i?" selected":""}>Sheet ${i+1} (${x.rows.length-x.head-1} rows)</option>`).join("")}</select></label>`:""}<div class="map">${C.FIELDS.map(([k,t])=>`<label>${t}<select data-f="${k}"><option value="">Not in the list</option>${Array.from({length:wide},(_,i)=>`<option value="${i}"${s.cols[k]===i?" selected":""}>${esc(name(i))}</option>`).join("")}</select></label>`).join("")}</div>
+${multi&&s.cols.paid!=null?`<label><input type="checkbox" id="tot2"${sheet.each?"":" checked"}>The price paid is for all the copies together</label>`:""}
+${ok?`<div class="peek"><b>How your cards will look</b>${cards.slice(0,4).map(c=>`<div>${esc(c.title)} <span class="note">${[c.qty>1?c.qty+" copies":"",c.paid!=null?"paid "+usd(c.paid)+(c.qty>1?" each":""):"no price paid",c.soldAt?"sold"+(c.sale!=null?" for "+usd(c.sale):""):"",c.boughtAt?day(c.boughtAt):""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div><p>${many(cards.length,"row")} read. ${[n.add.length?many(n.add.length,D.cards.length?"new card":"card")+" to add"+(n.add.some(c=>c.soldAt)?`, ${n.add.filter(c=>c.soldAt).length} of them already sold`:""):"",n.sell.length?many(n.sell.length,"card")+" to move to Sold":"",n.update.length?many(n.update.length,"market value")+" to update":"",n.same?n.same+" already here":"",n.sold?n.sold+" already sold here, left out":""].filter(Boolean).join("; ")}.</p>${n.gone.length?`<label><input type="checkbox" id="dropg"${sheet.drop?" checked":""}>Delete the ${many(n.gone.length,"card")} here that ${n.gone.length===1?"isn't":"aren't"} in this file</label>`:""}`:`<p class="err">Pick the column with the card or the player.</p>`}${err}
+<div class="row acts"><button class="go"${ok&&(n.add.length||n.sell.length||n.update.length||(sheet.drop&&n.gone.length))?"":" disabled"}>${n.add.length?`Add ${many(n.add.length,"card")}`:"Save"}</button><button type="button" class="ghost" id="x">Cancel</button></div></form>`,async()=>{
+    let j=null;const remove=sheet.drop?n.gone:[];
+    for(let i=0;i<Math.max(1,n.add.length);i+=1000)j=await post({action:"load",cards:n.add.slice(i,i+1000),...(i?{}:{remove,sell:n.sell,update:n.update})});
+    undo=[];msg=`${many(n.add.length,"card")} added.${n.sell.length?` ${many(n.sell.length,"card")} moved to Sold.`:""}${n.update.length?` ${many(n.update.length,"market value")} updated.`:""}${remove.length?` ${many(remove.length,"card")} deleted.`:""}`;bad=false;await take(j);draw();price();
+  });
+  for(const el of $("dlg").querySelectorAll("[data-f]"))el.onchange=()=>{const k=el.dataset.f;if(el.value==="")delete s.cols[k];else s.cols[k]=+el.value;keep()};
+  const keep=()=>{const y=$("dlg").scrollTop;mapper();$("dlg").scrollTop=y};
+  if($("sh"))$("sh").onchange=e=>{sheet.i=+e.target.value;keep()};
+  if($("tot2"))$("tot2").onchange=e=>{sheet.each=!e.target.checked;keep()};
+  if($("dropg"))$("dropg").onchange=e=>{sheet.drop=e.target.checked;keep()};
+}
+
+// The ranker keeps the best hitters plus everyone owned. New players here, or old numbers in season: pull the stats again.
+let pulling=false;
+async function price(){
+  const names=D.cards.filter(c=>!c.soldAt&&c.player).map(c=>c.player),known=new Set(R?.stats?.owned||[]);
+  if(pulling||!R?.setup||!(P.stale(R.stats)||names.some(n=>!known.has(nameKey(n)))))return;
+  pulling=true;
+  try{const {all,...s}=await P.pull({setup:R.setup,prices:R.prices||{},owned:names});await putStats(s);R.stats=s;rank=C.readyRanker(R);await take(D);draw()}catch(e){if(!msg)say("Model values may be missing for some cards: "+e.message,true)}
+  pulling=false;
+}
+async function putStats(s){const r=await fetch("/api/ranker?part=stats",{method:"PUT",headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(s)});if(!r.ok)throw new Error("the new stats couldn't be saved.")}
+
+(async()=>{
+  if(!token)return signin();
+  try{
+    // What's recorded shows first; then eBay is checked for new sales.
+    const [saved,r]=await Promise.all([call("/api/owned?saved=1"),call("/api/ranker").catch(()=>null)]);
+    R=r;rank=C.readyRanker(r);await take(saved);draw();price();
+    if(D.ebay.connected){const fresh=await call("/api/owned");if(!$("dlg").open){await take(fresh);draw()}}
+  }catch(e){if(!$("main").querySelector(".empty"))say(e.message,true)}
+})();
+</script>
+</body>
+</html>

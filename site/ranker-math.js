@@ -164,8 +164,9 @@ export function seasonPlan(now = Date.now()) {
   const y = new Date(now).getUTCFullYear(), start = Date.UTC(y, 3, 1), weight = Math.max(0, Math.min(1, (now - start) / (100 * 864e5)));
   return weight > 0 ? { season: y, weight } : { season: y - 1, weight: 1 };
 }
-// seasons: { year: readSeason() }, drafts: readDrafts(). Keeps hitters who could matter plus everyone in `keep` (ids or name keys).
-export function rank(model, seasons, drafts, plan, keep = new Set(), trends = new Map()) {
+// seasons: { year: readSeason() }, drafts: readDrafts(). Keeps hitters who could matter, everyone in `keep` (ids or name keys),
+// and minor-league hitters in `owned` (name keys: cards on /collection).
+export function rank(model, seasons, drafts, plan, keep = new Set(), trends = new Map(), owned = new Set()) {
   const S = plan.season, at = (y) => seasons[y] || new Map(), ids = new Set([...at(S).keys(), ...at(S - 1).keys()]), out = [];
   for (const [id, d] of drafts) if (d.y >= S - 1) ids.add(id);
   for (const id of ids) {
@@ -173,7 +174,8 @@ export function rank(model, seasons, drafts, plan, keep = new Set(), trends = ne
     const wanted = keep.has(id) || keep.has(nameKey(p.fullName));
     const age = ageOn(p.birthDate, S), pos = p.primaryPosition?.abbreviation || "";
     const pa = (c?.t.plateAppearances || 0), pa1 = q?.t.plateAppearances || 0;
-    if (!wanted && (pos === "P" || p.mlbDebutDate || age > 25.5 || (pa < 60 && !(plan.weight < 1 && pa1 >= 60) && !(d && d.pick < 100)))) continue;
+    const mine = owned.has(nameKey(p.fullName)) && pos !== "P" && !p.mlbDebutDate;
+    if (!wanted && !mine && (pos === "P" || p.mlbDebutDate || age > 25.5 || (pa < 60 && !(plan.weight < 1 && pa1 >= 60) && !(d && d.pick < 100)))) continue;
     const show = c || q, t = show?.t, org = show?.org || d?.org || "";
     let v = c || d || plan.weight === 1 ? predict(model, features(c, q, d, S), org) : 0;
     if (plan.weight < 1 && (q || d)) { const last = predict(model, features(q, o, d, S - 1), org); v = c ? plan.weight * v + (1 - plan.weight) * last : last; }
@@ -181,7 +183,7 @@ export function rank(model, seasons, drafts, plan, keep = new Set(), trends = ne
       dr: d ? [d.y, d.pick] : null, yr: c ? S : q ? S - 1 : null, lv: t?.n ? LEVELS[t.hi] : "",
       s: t?.plateAppearances ? [t.plateAppearances, t.homeRuns, t.stolenBases, +(t.hits / Math.max(t.atBats, 1)).toFixed(3), +((t.hits + t.baseOnBalls + t.hitByPitch) / Math.max(t.atBats + t.baseOnBalls + t.hitByPitch + t.sacFlies, 1)).toFixed(3), +(t.totalBases / Math.max(t.atBats, 1)).toFixed(3),
         +(t.strikeOuts / t.plateAppearances).toFixed(3), +(t.baseOnBalls / t.plateAppearances).toFixed(3), +(t.swingAndMisses / Math.max(t.numberOfPitches, 1)).toFixed(3), Math.round(t.wp), +(t.ga + 0.5 - age).toFixed(1)] : null,
-      a: t?.plateAppearances ? advanced(t) : null, tr: trends.get(id) || null, w: wanted ? 1 : 0 });
+      a: t?.plateAppearances ? advanced(t) : null, tr: trends.get(id) || null, w: wanted || mine ? 1 : 0 });
   }
   return out.sort((a, b) => b.v - a.v);
 }

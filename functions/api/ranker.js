@@ -1,10 +1,11 @@
 // The owner's prospect ranker (/ranker). The page does the work in the browser (site/ranker-math.js) and keeps here:
-// GET                             -> { setup, stats, prices }
+// GET                             -> { setup, stats, prices, owned }   owned: players with a card on /collection
 // PUT ?part=setup  { model, list, listName, listDate }   the stats model and the rankings list, loaded from a file
 // PUT ?part=stats  { at, season, players }               the last stats pull, scored
 // POST { id, price }              -> the owner's own price for a player; no price takes it off
 import { isOwner, json, getDoc, putDoc } from "../_lib/auth.js";
 import { ensure } from "../_lib/guard.js";
+import { ownedDb } from "../_lib/owned.js";
 
 const MAX = 1_500_000;                       // D1 keeps up to 2 MB in a row
 const prices = (env) => ensure(env, "CREATE TABLE IF NOT EXISTS ranker_prices (id INTEGER PRIMARY KEY, price REAL NOT NULL, at INTEGER NOT NULL)");
@@ -18,8 +19,9 @@ export async function onRequest({ request, env }) {
   if (!(await isOwner(request, env))) return json({ error: "sign in first" }, 401);
 
   if (request.method === "GET") {
-    const [setup, stats, mine] = await Promise.all([getDoc(env, "ranker/setup"), getDoc(env, "ranker/stats"), (await prices(env)).prepare("SELECT id, price, at FROM ranker_prices").all()]);
-    return json({ setup, stats, prices: Object.fromEntries(mine.results.map((r) => [r.id, { p: r.price, at: r.at }])) });
+    const [setup, stats, mine, cards] = await Promise.all([getDoc(env, "ranker/setup"), getDoc(env, "ranker/stats"), (await prices(env)).prepare("SELECT id, price, at FROM ranker_prices").all(),
+      (await ownedDb(env)).prepare("SELECT DISTINCT player FROM owned WHERE sold_at IS NULL AND player != ''").all()]);
+    return json({ setup, stats, prices: Object.fromEntries(mine.results.map((r) => [r.id, { p: r.price, at: r.at }])), owned: cards.results.map((r) => r.player) });
   }
   if (request.method === "PUT") {
     const part = new URL(request.url).searchParams.get("part");

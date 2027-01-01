@@ -35,7 +35,7 @@
 
   const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
   const links = role === "owner"
-    ? [["/", "Home"], ["/heritage", "Binders"], ["/cards", "Cards"], ["/shop", "For Sale"], ["/auctions", "Auction Watch"], ["/grade", "Grade"], ["/ranker", "Ranker"], ["/consign", "Consignments"], ["/security", "Security"]]
+    ? [["/", "Home"], ["/heritage", "Binders"], ["/cards", "Cards"], ["/shop", "For Sale"], ["/auctions", "Auction Watch"], ["/grade", "Grade"], ["/ranker", "Ranker"], ["/collection", "Collection"], ["/consign", "Consignments"], ["/security", "Security"]]
     : [["/", "Home"], ["/auctions", "Auction Watch"], ["/grade", "Grade"]].concat(role === "friend" ? [["/friend", "Your cards"]] : []);
   const bar = document.createElement("nav");
   bar.className = "gg-bar"; bar.setAttribute("aria-label", "Signed-in menu");
