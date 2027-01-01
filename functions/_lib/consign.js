@@ -216,7 +216,7 @@ export async function finishSignIn(env, code) {
   if (sync.error) await putDoc(env, SYNC_KEY, { ...sync, error: "" });
 }
 export async function disconnect(env) { await putDoc(env, USER_KEY, {}); }
-async function userToken(env) {
+export async function userToken(env) {
   const u = await getDoc(env, USER_KEY);
   if (!u || !u.refresh) return null;
   if (u.access && u.accessExp > Date.now() + 60e3) return u.access;
@@ -259,7 +259,7 @@ export async function ebayStatus(env) {
 
 // ---------- eBay reads ----------
 const tag = (xml, t) => { const m = new RegExp("<" + t + "[^>]*>([\\s\\S]*?)</" + t + ">").exec(xml); return m ? m[1] : ""; };
-const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+export const unxml = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 const bigImage = (u) => (u || "").replace(/\/s-l\d+\.(jpg|jpeg|png|webp)/i, "/s-l500.$1");
 
 // All of Nolan's live listings (Trading API GetMyeBaySelling, ActiveList). Returns null if any page fails.

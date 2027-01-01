@@ -128,6 +128,37 @@ export function matchSales(cards, sales) {
   }
   return { sure, check, none };
 }
+// ---------- which tab ----------
+// Bowman cards have their own tab, everything else is in the main one. A card moved by hand (or loaded as Bowman) stays put.
+export const tabOf = (c) => c.tab || (/\bbowman\b/i.test(c.title) || /\b(b?cpa|bcp|bdc|b?cda)-?[a-z0-9]{1,5}\b/i.test(c.title) ? "bowman" : "main");
+
+// ---------- purchases ----------
+// A single card, something that may be one (a lot, a set, a listing that couldn't be read), or not a card at all.
+export function kindOf(b) {
+  if (b.platform === "collx") return "card";
+  if (b.cat == null) return b.looked < 3 ? "wait" : "maybe";
+  if (/singles|individual cards|single cards/i.test(b.cat)) return /\b(lots?|you pick|u pick|pick (your|a)|choose|complete (your )?set|team set)\b/i.test(b.title) ? "maybe" : "card";
+  return /trading card|ccg|collectible card/i.test(b.cat) && !/supplies|storage|protect/i.test(b.cat) ? "maybe" : "other";
+}
+const NEAR = 3.5 * 864e5;
+const twin = (card, title, at) => Math.abs((card.boughtAt ?? card.added) - at) <= NEAR ? compare(card, title) : "";
+// -> { add: [buy], same: [{ key, id }], ask: [buy], before: [buy], other: [buy], back: [buy] }
+//   same: the card is already here (from the list, or typed in).   before: bought before the collection was first loaded, so
+//   the owner may have left it out on purpose.   back: refunded after it was added.
+export function matchBuys(cards, buys) {
+  const out = { add: [], same: [], ask: [], before: [], other: [], back: [] }, used = new Set(), first = cards.reduce((a, c) => Math.min(a, c.added), Infinity);
+  for (const c of cards) c.r ||= read(c.title, c.player || person(c).join(" "));
+  for (const b of [...buys].sort((a, b) => a.at - b.at)) {
+    if (b.dead) { out.back.push(b); continue; }
+    const kind = kindOf(b);
+    if (kind === "wait") continue;
+    if (kind === "other") { out.other.push(b); continue; }
+    const like = cards.filter((c) => !c.buyKey && !used.has(c.id)).map((c) => [c, twin(c, b.title, b.at)]).filter(([, v]) => v).sort((x, y) => (y[1] === "sure") - (x[1] === "sure") || Math.abs((x[0].boughtAt ?? x[0].added) - b.at) - Math.abs((y[0].boughtAt ?? y[0].added) - b.at));
+    if (like.length) { used.add(like[0][0].id); out.same.push({ key: b.key, id: like[0][0].id }); }
+    else out[kind === "maybe" ? "ask" : b.at < first ? "before" : "add"].push(b);
+  }
+  return out;
+}
 // The live listing for each card, when it is clear which one it is: Map(card id -> listing).
 export function matchListings(cards, listings) {
   const out = new Map(), by = new Map(listings.map((l) => [l.ebayId, l])), taken = new Set();
@@ -195,13 +226,22 @@ export function cardsFrom(rows, { head, cols }, each = true) {
   return out;
 }
 // Loading a newer copy of the same list only brings in what changed. Rows are told apart by card, price and date, so three
-// copies of one card stay three. -> { add, sell: [{ id, sale, soldAt }], update: [{ id, value }], same, sold, gone: [ids] }
+// copies of one card stay three. -> { add, sell: [{ id, sale, soldAt }], update: [{ id, value }], link: [{ id, src }], same, sold, gone: [ids] }
 //   sell: the list says sold, still here.   sold: sold here, the list doesn't know yet.   gone: here, not in the list.
+//   link: a card that came in as a purchase, under the listing's words, and is now in the list under the list's words.
 export const rowKey = (c) => spaced(c.title).trim() + "|" + (c.paid ?? "") + "|" + (c.boughtAt ?? "");
 export function whatsNew(fresh, cards) {
-  const own = new Map(), past = new Map(), add = [], sell = [], update = []; let same = 0, sold = 0;
+  const own = new Map(), past = new Map(), add = [], sell = [], update = [], link = []; let same = 0, sold = 0;
   const pile = (m, k) => m.get(k) || m.set(k, []).get(k);
   for (const c of cards) pile(c.soldAt ? past : own, c.src || rowKey(c)).push({ c, n: c.qty });
+  const short = new Map(), loose = cards.filter((c) => c.buyKey && !c.src);
+  for (const f of loose.length ? fresh : []) short.set(rowKey(f), (short.get(rowKey(f)) ?? -[own, past].reduce((a, m) => a + (m.get(rowKey(f)) || []).reduce((x, p) => x + p.n, 0), 0)) + f.qty);
+  for (const f of loose.length ? fresh : []) {
+    const src = rowKey(f), c = short.get(src) > 0 && f.boughtAt && loose.filter((c) => Math.abs(c.boughtAt - f.boughtAt) <= NEAR && compare(f, c.title)).sort((a, b) => Math.abs(a.boughtAt - f.boughtAt) - Math.abs(b.boughtAt - f.boughtAt))[0];
+    if (!c) continue;
+    loose.splice(loose.indexOf(c), 1); link.push({ id: c.id, src }); short.set(src, short.get(src) - c.qty);
+    const m = c.soldAt ? past : own, was = m.get(rowKey(c)); was.splice(was.findIndex((p) => p.c === c), 1); pile(m, src).push({ c, n: c.qty });
+  }
   // Takes up to n copies off a pile, calling hit(card, copies) for each record used.
   const use = (m, k, n, hit) => { for (const x of m.get(k) || []) { const t = Math.min(n, x.n); if (!t) continue; x.n -= t; n -= t; hit(x.c, t); } return n; };
   for (const f of [...fresh.filter((f) => f.soldAt), ...fresh.filter((f) => !f.soldAt)]) {
@@ -215,5 +255,5 @@ export function whatsNew(fresh, cards) {
     }
     if (n) add.push({ ...f, qty: n, src });
   }
-  return { add, sell, update, same, sold, gone: [...own.values()].flat().filter((x) => x.n === x.c.qty).map((x) => x.c.id) };
+  return { add, sell, update, link, same, sold, gone: [...own.values()].flat().filter((x) => x.n === x.c.qty && !(x.c.buyKey && !x.c.src)).map((x) => x.c.id) };
 }
