@@ -82,7 +82,7 @@ export function readyRanker(j) {
 }
 // The player on a card. Several with one name: the one picked for this card, else the one on the rankings list, else all of them.
 function findPlayer(card, k) {
-  const t = card.player ? "" : spaced(card.title), L = (card.player ? k.by.get(nameKey(card.player)) : k.names.filter(([n]) => t.includes(n)).map(([, p]) => p)) || [];
+  const t = card.player ? "" : inName(card.title), L = (card.player ? k.by.get(nameKey(card.player)) : k.names.filter(([n]) => t.includes(n)).map(([, p]) => p)) || [];
   const pick = L.find((p) => p.id === card.who), listed = L.filter((p) => k.list[p.id]);
   return pick || (L.length < 2 ? L[0] || null : listed.length === 1 ? listed[0] : L);
 }
@@ -90,12 +90,17 @@ function findPlayer(card, k) {
 // ---------- which card was that sale? ----------
 const STOP = new Set(("the a an and of for with in to rc rookie rookies card cards baseball football basketball hockey mlb nfl nba 1st first prospect prospects auto autos autograph autographs autographed chrome paper refractor refractors base numbered raw mint gem nm near psa bgs sgc cgc tag " +
   "parallel insert ssp sp on hot hobby new series one two edition baseballs city " + COLORS.join(" ") + " " + PRODUCTS.join(" ") + " wave lava shimmer sapphire reptilian speckle sparkle grass hta atomic mojo mini diamond fractor ray raywave xfractor relic patch jersey").split(" "));
-const person = (card) => card.player ? spaced(card.player).trim().split(" ") : (spaced(plain(card.title).replace(TEAMS, " ").replace(/\b[a-z]+-[a-z0-9]+\b|#\s?\S+/g, " "))).split(" ").filter((w) => /^[a-z]{2,}$/.test(w) && !STOP.has(w));
+const whoIs = (card) => card.player ? spaced(card.player).trim().split(" ") : (spaced(plain(card.title).replace(TEAMS, " ").replace(/\b[a-z]+-[a-z0-9]+\b|#\s?\S+/g, " "))).split(" ").filter((w) => /^[a-z]{2,}$/.test(w) && !STOP.has(w));
+// Worked out once a card: every sale and listing is held against every card.
+const people = new WeakMap();
+const person = (card) => { const k = (card.player || "") + "|" + card.title, was = people.get(card); if (was?.k === k) return was.v; const v = whoIs(card); people.set(card, { k, v }); return v; };
+const names = new Map();
+const inName = (t) => { let v = names.get(t); if (v == null) { if (names.size > 20000) names.clear(); names.set(t, (v = spaced(t))); } return v; };
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x));
 // "sure": everything both texts say agrees, and neither says something telling the other leaves out. "maybe": right player,
 // nothing against it. "": a different card.
 export function compare(card, title) {
-  const who = person(card), t = spaced(title);
+  const who = person(card), t = inName(title);
   if (!who.length || !who.every((w) => t.includes(" " + w + " "))) return "";
   const a = card.r || read(card.title, card.player || who.join(" ")), b = read(title, card.player || who.join(" "));
   const clash = (k) => a[k] && b[k] && a[k] !== b[k];
@@ -133,6 +138,25 @@ export function matchSales(cards, sales, before = []) {
   }
   return { sure, check, none, past };
 }
+// ---------- where a card is in its life ----------
+// A card on eBay right now is listed, whatever was picked. One whose listing ended goes back to where it was.
+export const stageOf = (c, onEbay) => c.soldAt ? "sold" : onEbay ? "listed" : c.stage || (c.via === "listing" ? "list" : "keep");
+// False while a photographed card has no name, or only a guess. Such a card isn't matched to anything.
+export const named = (c) => !!c.title && c.checked !== 0;
+// Photographed cards that may be ones already here. -> [{ id, ids, sure }]
+export function planPhotos(cards) {
+  const P = cards.filter((c) => c.via === "photo" && !c.soldAt && !c.alone && !c.buyKey && !c.src && named(c)), rest = P.length ? cards.filter((c) => c.via !== "photo" && !c.soldAt && named(c)) : [], out = [], used = new Set();
+  for (const c of [...P, ...rest]) c.r ||= read(c.title, c.player || person(c).join(" "));
+  for (const p of P) {
+    const like = rest.filter((c) => !used.has(c.id)).map((c) => [c, spaced(c.title) === spaced(p.title) ? "sure" : compare(c, p.title)]).filter(([c, v]) => v && !apart(colors(c.r), colors(p.r)) && !apart(c.r.products, p.r.products));
+    const sure = like.filter(([, v]) => v === "sure"), L = sure.length ? sure : like;
+    if (!L.length) continue;
+    if (sure.length) used.add(sure[0][0].id);
+    out.push({ id: p.id, ids: L.map(([c]) => c.id), sure: !!sure.length });
+  }
+  return out;
+}
+
 // ---------- which tab ----------
 // Bowman cards have their own tab, everything else is in the main one. A card moved by hand (or loaded as Bowman) stays put.
 export const tabOf = (c) => c.tab || (/\bbowman\b/i.test(c.title) || /\b(b?cpa|bcp|bdc|b?cda)-?[a-z0-9]{1,5}\b/i.test(c.title) ? "bowman" : "main");
@@ -151,7 +175,7 @@ const twin = (card, title, at) => Math.abs((card.boughtAt ?? card.added) - at) <
 //   same: the card is already here (from the list, or typed in).   before: bought before the collection was first loaded, so
 //   the owner may have left it out on purpose.   back: refunded after it was added.
 export function matchBuys(cards, buys) {
-  const out = { add: [], same: [], ask: [], before: [], other: [], back: [] }, used = new Set(), first = cards.reduce((a, c) => Math.min(a, c.added), Infinity);
+  const out = { add: [], same: [], ask: [], before: [], other: [], back: [] }, used = new Set(), first = cards.reduce((a, c) => c.via === "photo" ? a : Math.min(a, c.added), Infinity);
   for (const c of cards) c.r ||= read(c.title, c.player || person(c).join(" "));
   for (const b of [...buys].sort((a, b) => a.at - b.at)) {
     if (b.dead) { out.back.push(b); continue; }

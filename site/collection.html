@@ -78,24 +78,49 @@ dialog select{width:100%}.two{display:grid;grid-template-columns:1fr 1fr;gap:0 1
 .r .t{display:flex;gap:10px;align-items:center;min-width:0}.r .t>span{min-width:0}.th{width:42px;height:58px;object-fit:cover;flex:none;border:1px solid var(--line-2);background:#e4d8bb}
 .pics{display:flex;flex:none;gap:8px;overflow-x:auto;margin:12px 0 4px;padding-bottom:6px}.pics figure img{height:200px}.pics figure{flex:none;margin:0}.pics figure button{min-height:36px;padding:4px 8px;font-size:.9rem;margin-top:6px;width:100%}.pics img{display:block;height:220px;max-width:260px;object-fit:contain;border:1px solid var(--line-2);background:#fffdf6}
 .chk .b{display:flex;gap:12px}.chk .b>div{flex:1;min-width:0}.chk .b b{overflow-wrap:anywhere}.steps{padding-left:20px}.steps li{margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:12px 10px;align-items:start}
+.c{display:block;padding:0;min-height:0;background:none;color:var(--ink);text-align:left;text-transform:none;letter-spacing:0;font:500 .88rem/1.25 var(--body);position:relative}
+.c .im{display:block;aspect-ratio:5/7;background:#e4d8bb;border:1px solid var(--line-2);overflow:hidden}
+.c img{width:100%;height:100%;object-fit:contain;display:block}
+.c .t{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:5px;overflow-wrap:anywhere}
+.c small{color:var(--muted);font-size:.8rem;display:block}
+.c[aria-pressed=true] .im{outline:4px solid var(--red);outline-offset:-1px}
+.c .tick{position:absolute;top:6px;right:6px;background:var(--red);color:#fff8ec;font:700 .95rem/26px var(--cond);min-width:26px;text-align:center}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:3px solid var(--navy);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}.bar>div{max-width:1100px;margin:0 auto}.bar p{margin:0 0 8px}
+.pair{display:grid;grid-template-columns:28px 1fr 1fr;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.pair b{font:700 1.1rem var(--cond);color:var(--navy)}
+.pair img{width:100%;max-height:190px;object-fit:contain;display:block;background:#e4d8bb}
+.pair .none{border:1.5px dashed var(--line-2);color:var(--muted);display:grid;place-items:center;min-height:90px;text-align:center;font-size:.9rem;padding:6px}
+.pair .acts{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap}.pair .acts button{flex:1;padding:6px 8px;font-size:.95rem}
+.box{border:1px solid var(--line-2);background:#fffdf6;padding:12px;margin:12px 0}.box p:last-child{margin-bottom:0}
+.opts{display:grid;gap:8px;margin-top:10px}.opts button{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;justify-content:start;background:#fffdf6;color:var(--ink);border:1.5px solid var(--line-2);text-align:left;text-transform:none;letter-spacing:0;font:500 .98rem/1.3 var(--body);padding:6px 10px 6px 6px}.opts button.plain{display:block;padding:12px}.opts img{width:54px;height:72px;object-fit:contain;background:#e4d8bb}
+.box table{width:100%;border-collapse:collapse;margin:8px 0}.box td{padding:5px 0;border-bottom:1px solid var(--line)}.box td+td{text-align:right;font-variant-numeric:tabular-nums}
+progress{width:100%;height:12px;accent-color:var(--navy)}
+@media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+.ctag{position:absolute;top:6px;left:6px;font:700 .85rem/22px var(--cond);letter-spacing:.03em;padding:0 7px;color:#fff8ec;background:var(--green)}.ctag.b{background:var(--mustard);color:#221a04}.ctag.s{background:var(--red)}
+#st{margin-top:0}#st button{min-height:40px;padding:6px 10px;font-size:1rem}.r[aria-pressed=true]{background:#f6e3b4}.r .tk{flex:none;width:28px;height:28px;border:2px solid var(--navy);display:grid;place-items:center;font:700 1rem/1 var(--cond);color:#fff8ec}.r[aria-pressed=true] .tk{background:var(--red);border-color:var(--red)}
+.bar select{flex:1 1 150px}header button{padding:8px 12px}@media (max-width:640px){header{flex-wrap:wrap}h1{font-size:1.4rem}header button{min-height:42px;font-size:1rem;padding:8px 10px}}
+#rows .grid{margin-top:12px}
 </style>
 </head>
 <body>
-<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Collection</h1><button id="add" hidden>Add a card</button></header>
+<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>My cards</h1><button id="snap" hidden>Add photos</button><button id="add" class="ghost" hidden>Type one in</button></header>
 <main id="main"><p class="note">Loading…</p></main>
 <input type="file" id="shots" accept="image/*" multiple hidden>
 <input type="file" id="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+<input type="file" id="files" accept="image/*" multiple hidden>
 <dialog id="dlg" aria-labelledby="dT"></dialog>
+<dialog id="review" aria-labelledby="rT"></dialog>
 <script src="/gg-bar.js" defer></script>
-<script src="/grade-math.js?v=18a6f4ec"></script>
+<script src="/grade-math.js?v=5ebb1900"></script>
 <script type="module">
-// Owner-only collection: what each card cost, what it sells for now (and, for Bowman, what the ranker's model says), and what sold. Sales come from the
+// The owner's cards, from the first photo to the sale: to list, listed, keeping, sold. What each card cost, what it sells for now (and, for Bowman, what the ranker's model says), and what sold. Sales come from the
 // eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was. Purchases come from
 // eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos, and so do the owner's own baseball
 // listings. Price and Grade use the same sold-price lookup as /grade.
-import * as C from "/collection-math.js?v=e701b750";
+import * as C from "/collection-math.js?v=545720da";
 import {xlsxSheets,csvRows} from "/sheet.js?v=71b315bd";
 import {nameKey} from "/ranker-math.js?v=5712797c";
+import * as F from "/card-photos.js?v=7536e400";
 import * as P from "/ranker-pull.js?v=b7a1f4af";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -103,9 +128,13 @@ const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})
 const usd=c=>{if(c==null)return "–";const n=Math.abs(c)/100,t=n>=1000?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,"");return (c<0?"-$":"$")+t};
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 const iso=t=>t?new Date(t).toLocaleDateString("en-CA"):"", dollars=c=>c==null?"":(c/100).toFixed(2).replace(/\.00$/,"");
-const TABS={main:"Collection",bowman:"Bowman"};
+const TABS={main:"Collection",bowman:"Bowman"}, STAGES={list:"To list",listed:"Listed",keep:"Keeping",sold:"Sold"};
+const GR={Grade:["","Grade"],Borderline:["b","Borderline"],Skip:["s","Skip"]};
+// #bowman, #tolist, #listed, #keeping, #sold, #check
+const HASH={tolist:"list",listed:"listed",keeping:"keep",sold:"sold",check:"check"},hash=location.hash.slice(1);
+const unchecked=c=>!c.soldAt&&!C.named(c);
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
-let D=null,R=null,rank=C.readyRanker(null),tab=location.hash==="#bowman"?"bowman":"",q="",sort="value",show="",shown=100,msg="",bad=false,undo=[],M={check:[],none:[]},B={ask:[],before:[],other:[],back:[]},E={ask:[]},listed=0,allAsks=false,allBuys=false,live=new Map(),rows=[],sheet=null,shooting="";
+let D=null,R=null,rank=C.readyRanker(null),tab=hash==="bowman"?"bowman":"all",stage=HASH[hash]||"",grid=stage==="list"||stage==="check",picking=false,picked=[],naming=0,q="",sort="value",show="",shown=100,msg="",bad=false,undo=[],M={check:[],none:[]},B={ask:[],before:[],other:[],back:[]},E={ask:[]},J=[],listed=0,allAsks=false,allBuys=false,live=new Map(),rows=[],sheet=null,shooting="";
 const busy=new Set();
 
 async function call(url,body){
@@ -116,7 +145,7 @@ async function call(url,body){
   return j;
 }
 const post=body=>call("/api/owned",body);
-function signin(){$("add").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/collection">Sign in</a></div>`}
+function signin(){$("add").hidden=$("snap").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/collection">Sign in</a></div>`}
 function say(t,isBad){msg=t;bad=!!isBad;draw()}
 
 /* ---------- putting it together ---------- */
@@ -125,9 +154,11 @@ function worth(c){const m=C.modelValue(c,rank);return {...m,cents:m.value==null?
 const par=l=>l.split(" ").map(w=>w==="hta"?"HTA Choice":w.replace(/^x-/,"X-").replace(/^./,c=>c.toUpperCase())).join(" ");
 const got=c=>c.net??c.sale;          // a sale brought in from a list has no fees on it
 async function take(j){
-  D=j;const own=()=>D.cards.filter(c=>!c.soldAt);
+  D=j;const known=()=>D.cards.filter(C.named),own=()=>known().filter(c=>!c.soldAt);
+  // Until the list is loaded, sales, purchases and listings wait: many of them will be on it.
+  const ready=D.cards.some(c=>c.via!=="photo");
   const sold=()=>C.matchSales(own(),D.sales,D.cards.filter(c=>c.soldAt));
-  let m=sold();
+  let m=ready?sold():{sure:[],check:[],none:[],past:[]};
   if(m.sure.length){
     const names=new Map(D.cards.map(c=>[c.id,c.title])),gone=m.sure.flatMap(s=>s.ids.map(id=>names.get(id))),keys=new Set(m.sure.map(s=>s.key));
     D=await post({action:"match",matches:m.sure});
@@ -141,36 +172,39 @@ async function take(j){
     if(names.length)tell(`Counted as sold: ${some(names)}.`);
     m=sold();
   }
-  // Until the list is loaded, purchases wait: many of them will be on it.
   B={ask:[],before:[],other:[],back:[]};
-  if(D.cards.length){
-    B=C.matchBuys(D.cards,D.buys);
+  if(ready){
+    B=C.matchBuys(known(),D.buys);
     if(B.add.length||B.same.length){
       const names=B.add.map(b=>`${b.title} (${TABS[C.tabOf(b)]} tab)`);D=await post({action:"buy",add:B.add.map(b=>b.key),same:B.same});
       if(names.length)tell(`Bought and added: ${some(names)}.`);
-      B=C.matchBuys(D.cards,D.buys);
+      B=C.matchBuys(known(),D.buys);
     }
   }
   E={ask:[]};
-  if(D.cards.length){
-    E=C.planListings(D.cards,D.listings);
+  if(ready){
+    E=C.planListings(known(),D.listings);
     if(E.add.length||E.same.length){
       const n=E.add.length;D=await post({action:"list",add:E.add,same:E.same});
       if(n){const was=listed&&` ${many(listed,"baseball card")} from your eBay listings added.`;listed+=n;if(was&&msg)msg=(" "+msg).replace(was,"").trim();tell(`${many(listed,"baseball card")} from your eBay listings added.`)}
-      E=C.planListings(D.cards,D.listings);
+      E=C.planListings(known(),D.listings);
     }
   }
   M=m;live=C.matchListings(own(),D.listings);
-  if(!tab&&D.cards.length)tab=own().some(c=>C.tabOf(c)==="main")||!own().length?"main":"bowman";
+  J=C.planPhotos(D.cards);
+  settle();
+}
+// The rows as they stand, without working anything out first: what shows while sales and listings are being matched.
+function settle(){
   rows=D.cards.map(c=>{const w=c.soldAt?null:worth(c),cost=c.paid==null?null:c.paid*c.qty;
-    const val=c.soldAt||c.value==null?null:c.value*c.qty;return {c,w,cost,val,model:w?.cents==null?null:w.cents*c.qty,gain:c.soldAt?(cost==null||got(c)==null?null:got(c)-cost):(cost==null||val==null?null:val-cost),on:live.get(c.id)}});
+    const val=c.soldAt||c.value==null?null:c.value*c.qty;return {c,w,cost,val,model:w?.cents==null?null:w.cents*c.qty,gain:c.soldAt?(cost==null||got(c)==null?null:got(c)-cost):(cost==null||val==null?null:val-cost),on:live.get(c.id),stage:C.stageOf(c,live.has(c.id))}});
 }
 const some=L=>L.slice(0,6).join("; ")+(L.length>6?` and ${L.length-6} more`:"");
 function tell(t){msg=msg&&!bad?msg+" "+t:t;bad=false}
 // Reads new purchases' listings, then keeps copies of the photos: a few at a time until nothing is left.
 let filling=false;
 async function fill(){
-  if(filling||!D.cards.length)return;filling=true;
+  if(filling||!D.cards.some(c=>c.via!=="photo"))return;filling=true;
   const step=async action=>{const j=await post({action});if($("dlg").open){D=j;return}await take(j);draw()};
   try{
     const unread=()=>D.buys.filter(b=>!b.dead&&C.kindOf(b)==="wait");
@@ -187,27 +221,28 @@ async function act(body,done){const j=await post(body);undo=[];listed=0;msg=done
 
 /* ---------- the page ---------- */
 const SORT={value:["Worth most",(a,b)=>(b.val??-1)-(a.val??-1)],gain:["Biggest gain",(a,b)=>(b.gain??-1e12)-(a.gain??-1e12)],loss:["Biggest loss",(a,b)=>(a.gain??1e12)-(b.gain??1e12)],paid:["Paid most",(a,b)=>(b.cost??-1)-(a.cost??-1)],name:["Name",(a,b)=>a.c.title.localeCompare(b.c.title,undefined,{numeric:true})],new:["Newest",(a,b)=>(b.c.boughtAt||b.c.added)-(a.c.boughtAt||a.c.added)]};
-const SHOW={model:["Priced by your model",r=>r.model!=null,"bowman"],market:["Not priced by your model",r=>r.model==null,"bowman"],noval:["No market value yet",r=>r.val==null],nopaid:["No price paid",r=>r.cost==null],listed:["Listed on eBay",r=>!!r.on],not:["Not listed on eBay",r=>!r.on]};
+const SHOW={model:["Priced by your model",r=>r.model!=null,"bowman"],market:["Not priced by your model",r=>r.model==null,"bowman"],noval:["No market value yet",r=>r.val==null],nopaid:["No price paid",r=>r.cost==null],grade:["Worth grading",r=>callOf(r.c)==="Grade"],nopic:["No photos",r=>!r.c.photos.length]};
 const diff=(g,c)=>g==null?`<span class="note">–</span>`:`<span class="${g<0?"loss":"gain"}">${g>0?"+":""}${usd(g)}</span>${c?`<small>${g>0?"+":""}${Math.round(g/c*100)}%</small>`:""}`;
 function list(){
   const w=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
   let L=rows.filter(here);
-  if(tab!=="sold"){if(show&&(SHOW[show][2]||tab)===tab)L=L.filter(SHOW[show][1]);L.sort(SORT[sort][1])}else L.sort((a,b)=>b.c.soldAt-a.c.soldAt);
-  if(w.length)L=L.filter(r=>{const t=(r.c.title+" "+(r.c.player||"")+" "+(r.c.note||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return w.every(x=>t.includes(x))});
+  if(stage!=="sold"){if(show&&(SHOW[show][2]||tab)===tab)L=L.filter(SHOW[show][1]);L.sort(SORT[sort][1])}else L.sort((a,b)=>b.c.soldAt-a.c.soldAt);
+  if(w.length)L=L.filter(r=>{const t=(r.c.title+" "+(r.c.player||"")+" "+(r.c.note||"")+" "+(r.c.box||"")).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return w.every(x=>t.includes(x))});
   return L;
 }
 const sum=(L,f)=>L.reduce((a,r)=>a+(f(r)||0),0), many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`;
-const here=r=>tab==="sold"?!!r.c.soldAt:!r.c.soldAt&&C.tabOf(r.c)===tab;
+const inTab=(r,t=tab)=>t==="all"||C.tabOf(r.c)===t, inStage=(r,s=stage)=>s==="check"?unchecked(r.c):s?r.stage===s:r.stage!=="sold", here=r=>inTab(r)&&inStage(r);
 function totals(){
   const box=(k,v,s)=>`<div><span>${k}</span><b>${v}</b>${s?`<span>${s}</span>`:""}</div>`;
-  if(tab==="sold"){const L=rows.filter(r=>r.c.soldAt),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain);return box("Cards sold",sum(L,r=>r.c.qty).toLocaleString())+box("Sold for",usd(sum(L,r=>r.c.sale)))+box("After fees",usd(sum(L,r=>got(r.c))))+box("Profit",`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`,G.length<L.length?`on ${G.length} of ${L.length}`:"")}
+  if(stage==="sold"){const L=rows.filter(here),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain);return box("Cards sold",sum(L,r=>r.c.qty).toLocaleString())+box("Sold for",usd(sum(L,r=>r.c.sale)))+box("After fees",usd(sum(L,r=>got(r.c))))+box("Profit",`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`,G.length<L.length?`on ${G.length} of ${L.length}`:"")}
   const L=rows.filter(here),m=L.filter(r=>r.model!=null),v=L.filter(r=>r.val!=null),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain),no=L.filter(r=>r.cost==null).length,of=X=>X.length<L.length?`${X.length} of ${L.length} cards`:"";
   return box("Cards",sum(L,r=>r.c.qty).toLocaleString())+box("You paid",usd(sum(L,r=>r.cost)),no?`${no} without a price`:"")+(tab==="bowman"?box("Your model says",m.length?usd(sum(m,r=>r.model)):"–",of(m)):"")+box("Market value",v.length?usd(sum(v,r=>r.val)):"–",of(v))+box("Gain",G.length?`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`:"–",of(G));
 }
 const pic=u=>u.startsWith("/")?u:/^https:\/\/[^/]*ebayimg\.com\//.test(u)?"/api/img?u="+encodeURIComponent(u):u;
-const thumb=L=>L?.length?`<img class="th" src="${esc(pic(L[0]))}" alt="" loading="lazy">`:"";
+const small=u=>u.startsWith("/_blob/")?"/api/cards/thumb?id="+u.slice(7):pic(u.replace(/\/s-l\d+\.(?=\w+$)/i,"/s-l300."));
+const thumb=L=>L?.length?`<img class="th" src="${esc(small(L[0]))}" alt="" loading="lazy">`:"";
 function bought(){
-  if(tab==="sold")return "";
+  if(stage==="sold")return "";
   const one=(b,yes,no)=>`<div class="s b">${thumb(b.pics)}<div><b>${esc(b.title)}</b><p class="note">${PLAT[b.platform]} ${day(b.at)}, ${usd(b.cost)} with shipping and tax${b.qty>1?`, ${b.qty} of them`:""}. ${b.dead?"":`Goes in ${TABS[C.tabOf(b)]}.`}</p><div class="row">${yes}${no}</div></div></div>`;
   const btn=(b,d,t,g)=>`<button${g?' class="ghost"':""} data-buy="${d}" data-key="${esc(b.key)}">${t}</button>`;
   const box=(L,h,p,all)=>L.length?`<section class="chk"><h2>${h}</h2><p class="note">${p}</p>${all?`<div class="row"><button data-buy="add" data-all="${all}">Add all ${L.length}</button><button class="ghost" data-buy="no" data-all="${all}">Leave all out</button></div>`:""}${L.slice(0,50).map(b=>one(b,btn(b,"add","Add it"),btn(b,"no","Leave it out",1))).join("")}</section>`:"";
@@ -217,43 +252,53 @@ function bought(){
     +(allBuys?box(B.other,"Other things you bought","eBay doesn't list these as cards."):"");
 }
 function checks(){
-  if(tab==="sold"||!M.check.length)return "";
+  if(stage==="sold"||!M.check.length)return "";
   const by=new Map(D.cards.map(c=>[c.id,c]));
   const one=(s,ids,i)=>`<div class="s"><b>${esc(s.title)}</b><p class="note">Sold on ${PLAT[s.platform]} ${day(s.soldAt)} for ${usd(s.sale)}, ${usd(s.net)} after fees</p>${ids.slice(0,8).map(id=>{const c=by.get(id);return `<label><input type="checkbox" data-c="${i}" value="${id}"${ids.length===1?" checked":""}>${esc(c.title)}${c.paid!=null?` <span class="note">(paid ${usd(c.paid)})</span>`:""}</label>`}).join("")}${ids.length?`<div class="row"><button data-yes="${i}">Take it off</button><button class="ghost" data-no="${i}">None of these</button></div>`:""}</div>`;
   return `<section class="chk"><h2>Did you sell ${M.check.length===1?"this":"these"}?</h2><p class="note">These sales look like cards you have, but the names don't match closely enough to be sure. Tick the card that sold. None of these counts it as a card you used to have.</p>${M.check.slice(0,10).map((x,i)=>one(x.sale,x.ids,i)).join("")}${M.check.length>10?`<p class="note">${M.check.length-10} more after these.</p>`:""}</section>`;
 }
 // The owner's eBay listings that need a look: maybe already here, or maybe not one card.
 function asks(){
-  if(tab==="sold"||!E.ask.length)return "";
+  if(stage==="sold"||!E.ask.length)return "";
   const by=new Map(D.cards.map(c=>[c.id,c])),new_=E.ask.filter(x=>!x.ids.length);
   return `<section class="chk"><h2>Your eBay listings: ${many(E.ask.length,"question")}</h2><p class="note">Your other baseball listings are already in your collection.</p>${new_.length>1?`<div class="row"><button data-li="add" data-item="*">Add the ${new_.length} without a match</button><button class="ghost" data-li="no" data-item="*">Leave those ${new_.length} out</button></div>`:""}${E.ask.slice(0,allAsks?100:3).map(({l,ids,gone})=>`<div class="s b">${l.image?thumb([l.image]):""}<div><b>${esc(l.title)}</b><p class="note">Listed at ${usd(l.price)}. ${ids.length?"Is it one of these?":gone?"You sold one like this. Do you have another?":"This may be a lot or a set, or not baseball."}</p>${ids.slice(0,6).map((id,i)=>`<label><input type="radio" name="li${esc(l.ebayId)}" value="${esc(id)}"${ids.length===1?" checked":""}> ${esc(by.get(id).title)}${by.get(id).paid!=null?` <span class="note">(paid ${usd(by.get(id).paid)})</span>`:""}</label>`).join("")}<div class="row">${ids.length?`<button data-li="same" data-item="${esc(l.ebayId)}">Yes, that one</button>`:""}<button class="${ids.length?"ghost":""}" data-li="add" data-item="${esc(l.ebayId)}">${ids.length?"No, add it":"Add it"}</button><button class="ghost" data-li="no" data-item="${esc(l.ebayId)}">Leave it out</button></div></div></div>`).join("")}${E.ask.length>3?`<p><button class="ghost" data-li="all">${allAsks?"Show fewer":`Show all ${E.ask.length}`}</button></p>`:""}</section>`;
 }
 const CALL={Grade:["gain","Grade it"],Borderline:["","Borderline"],Skip:["loss","Skip grading"]};
 const graded=c=>!!(c.r||C.read(c.title,c.player||"")).grade;
 // A lookup priced another version of the card when its name and the priced card disagree on the parallel; it's only saved once agreed to.
-const call_=c=>c.prices&&!graded(c)?ggGrade.verdict(c.prices,c.title).call:null;
+const callOf=c=>graded(c)?null:c.grade&&!(c.prices?.at>c.grade.at)?c.grade.call:c.prices?ggGrade.verdict(c.prices,c.title).call:null;
 function line(r){
-  const c=r.c,bow=tab==="bowman",P=c.prices?.prices||{},sub=[c.qty>1?c.qty+" copies":"",c.soldAt?`${PLAT[c.platform]||"Sold"} ${day(c.soldAt)}`:"",r.on?"listed at "+usd(r.on.price):"",bow&&r.w.cents!=null&&r.w.label!=="base"&&r.w.like!=="base"?`${par(r.w.label)} ${r.w.times}x base`:""].filter(Boolean).join(" · ");
-  const v=tab==="sold"?null:call_(c),cell=(l,x,s)=>`<span class="m" data-l="${l}">${x}${s?`<small>${s}</small>`:""}</span>`,$$=d=>usd(d==null?null:Math.round(d*100));
-  const first=`<span class="t">${thumb(c.photos)}<span style="flex:1"><button class="nm">${esc(c.title)}</button><small>${esc(sub)}${v?`${sub?" · ":""}<span class="${CALL[v][0]}">${CALL[v][1]}</span>`:""}</small></span></span>`,paid=cell("Paid",usd(r.cost)),gain=(l)=>`<span class="m" data-l="${l}">${diff(r.gain,r.cost)}</span>`;
+  const c=r.c,bow=tab==="bowman",P=c.prices?.prices||{},sub=[stage||r.stage==="sold"?"":STAGES[r.stage],unchecked(c)&&c.title?"check this name":"",c.box,c.qty>1?c.qty+" copies":"",c.soldAt?`${PLAT[c.platform]||"Sold"} ${day(c.soldAt)}`:"",r.on?"listed at "+usd(r.on.price):"",bow&&r.w.cents!=null&&r.w.label!=="base"&&r.w.like!=="base"?`${par(r.w.label)} ${r.w.times}x base`:""].filter(Boolean).join(" · ");
+  const v=stage==="sold"?null:callOf(c),cell=(l,x,s)=>`<span class="m" data-l="${l}">${x}${s?`<small>${s}</small>`:""}</span>`,$$=d=>usd(d==null?null:Math.round(d*100));
+  const at=picked.indexOf(c.id),first=`<span class="t">${picking?`<span class="tk">${at>=0?at+1:""}</span>`:""}${thumb(c.photos)}<span style="flex:1"><button class="nm">${esc(c.title||"No name yet")}</button><small>${esc(sub)}${v?`${sub?" · ":""}<span class="${CALL[v][0]}">${CALL[v][1]}</span>`:""}</small></span></span>`,paid=cell("Paid",usd(r.cost)),gain=(l)=>`<span class="m" data-l="${l}">${diff(r.gain,r.cost)}</span>`;
   const wait=busy.has(c.id);
-  return `<div class="r" data-id="${esc(c.id)}">${first}${paid}${tab==="sold"?cell("You got",usd(got(c)),c.net==null?"before fees":"after fees")+gain("Profit")
+  return `<div class="r" data-id="${esc(c.id)}"${picking?` aria-pressed="${at>=0}"`:""}>${first}${paid}${stage==="sold"?cell("You got",usd(got(c)),c.net==null?"before fees":"after fees")+gain("Profit")
     :bow?cell("Model",usd(r.model),r.w.who?"pick the player":"")+cell("Market",usd(r.val))+gain("Gain")
     :cell(graded(c)?"Market":"Raw",usd(r.val),graded(c)?"graded":"")+cell("PSA 10",$$(P.psa10))+cell("PSA 9",$$(P.psa9))+cell("PSA 8",$$(P.psa8))+gain("Gain")+`<span class="do"><button data-do="price"${wait?" disabled":""}>${wait?"Wait…":"Price"}</button>${graded(c)?"":`<button class="ghost" data-do="grade"${wait?" disabled":""}>Grade</button>`}</span>`}</div>`;
 }
+function tile(r){
+  const c=r.c,i=picked.indexOf(c.id),v=callOf(c);
+  return `<button class="c" data-id="${esc(c.id)}"${picking?` aria-pressed="${i>=0}"`:""}><span class="im">${c.photos.length?`<img src="${esc(small(c.photos[0]))}" alt="" loading="lazy">`:""}</span>${v?`<span class="ctag ${GR[v][0]}">${GR[v][1]}</span>`:""}${i>=0?`<span class="tick">${i+1}</span>`:""}<span class="t">${esc(c.title||"No name yet")}</span>${unchecked(c)&&c.title?`<small>Check this name</small>`:""}<small>${esc([stage?"":STAGES[r.stage],c.box].filter(Boolean).join(" · "))}</small></button>`;
+}
 function draw(){
   const note=(msg?`<div class="${bad?"err":"ok"}" role="status">${esc(msg)}${undo.length?` <button class="ghost" id="undo" style="margin-top:8px">Put ${undo.length===1?"it":"them"} back</button>`:""}</div>`:"");
-  $("add").hidden=!D;if(!D){$("main").innerHTML=note;return}
-  if(!D.cards.length){$("main").innerHTML=note+`<div class="empty"><h2>Load your card list</h2><p>Choose the Excel or CSV file with the cards you own. You'll check which column is which before anything is saved.</p><div class="row"><button id="pick">Load my Bowman list</button><button class="ghost" id="pick2">Load other cards</button></div></div>`;$("pick").onclick=()=>{tab="bowman";$("file").click()};$("pick2").onclick=()=>{tab="main";$("file").click()};wireUndo();return}
+  $("add").hidden=$("snap").hidden=!D;if(!D){$("main").innerHTML=note;return}
+  if(!D.cards.length){$("main").innerHTML=note+`<div class="empty"><h2>Load your card list</h2><p>Choose the Excel or CSV file with the cards you own. You'll check which column is which before anything is saved. Or tap Add photos: photograph each card front, then back, then the next card, and they're paired up and named for you.</p><div class="row"><button id="pick">Load my Bowman list</button><button class="ghost" id="pick2">Load other cards</button></div></div>`;$("pick").onclick=()=>{tab="bowman";$("file").click()};$("pick2").onclick=()=>{tab="main";$("file").click()};wireUndo();return}
   if(!$("rows")){
-    $("main").innerHTML=`<div id="note"></div><div id="chk"></div><div class="tabs" id="tabs"></div><div class="big four" id="tot"></div><div class="find"><input type="search" id="q" aria-label="Search your cards" placeholder="Search your cards" autocomplete="off" autocorrect="off"><select id="show" aria-label="Show"></select><select id="sort" aria-label="Sort by">${Object.entries(SORT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select></div><div id="rows"></div><div id="foot"></div>`;
+    $("main").innerHTML=`<div id="note"></div><div id="chk"></div><div class="tabs" id="tabs"></div><div class="tabs" id="st"></div><div class="big four" id="tot"></div><div class="find"><input type="search" id="q" aria-label="Search your cards" placeholder="Search your cards" autocomplete="off" autocorrect="off"><select id="show" aria-label="Show"></select><select id="sort" aria-label="Sort by">${Object.entries(SORT).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select></div><div id="rows"></div><div id="foot"></div><div id="bar"></div>`;
     $("q").oninput=e=>{q=e.target.value;shown=100;draw()};$("show").onchange=e=>{show=e.target.value;shown=100;draw()};$("sort").onchange=e=>{sort=e.target.value;draw()};
   }
-  $("note").innerHTML=note;wireUndo();$("chk").innerHTML=checks()+bought()+asks();
-  $("tabs").innerHTML=[...Object.entries(TABS),["sold","Sold"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t} ${sum(rows.filter(r=>k==="sold"?r.c.soldAt:!r.c.soldAt&&C.tabOf(r.c)===k),r=>r.c.qty).toLocaleString()}</button>`).join("");
-  $("show").hidden=$("sort").hidden=tab==="sold";if(show&&(SHOW[show][2]||tab)!==tab&&tab!=="sold")show="";$("show").innerHTML=`<option value="">All cards</option>${Object.entries(SHOW).filter(([,[,,t]])=>!t||t===tab).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}`;$("show").value=show;$("sort").value=sort;$("tot").innerHTML=totals();
+  $("note").innerHTML=note;wireUndo();const todo=rows.filter(r=>unchecked(r.c)).length;if(stage==="check"&&!todo)stage="";
+  $("chk").innerHTML=(naming?`<p class="note" role="status">Naming ${many(naming,"card")} from the photos. Keep this page open.</p>`:"")+(picking?"":stage&&stage!=="sold"?(ask=>ask?`<p class="row" style="margin:0 0 12px"><button class="ghost" data-stage="">Some cards need an answer from you</button></p>`:"")(checks()+bought()+asks()+joins()):checks()+bought()+asks()+joins());
+  const count=f=>sum(rows.filter(f),r=>r.c.qty).toLocaleString();
+  $("tabs").innerHTML=[["all","All"],...Object.entries(TABS)].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t} ${count(r=>!r.c.soldAt&&inTab(r,k))}</button>`).join("")+`<button class="end" id="pickm" aria-pressed="${picking}">${picking?"Cancel":"Select"}</button><button id="gridb">${grid?"Show list":"Show photos"}</button>`;
+  $("st").innerHTML=[["","Everything here"],...Object.entries(STAGES),...(todo?[["check","To name"]]:[])].map(([k,t])=>`<button data-stage="${k}" aria-pressed="${stage===k}">${t}${k?" "+count(r=>inTab(r)&&inStage(r,k)):""}</button>`).join("");
+  $("gridb").onclick=()=>{grid=!grid;draw()};$("pickm").onclick=()=>{picking=!picking;picked=[];msg="";draw()};
+  $("show").hidden=$("sort").hidden=stage==="sold";if(show&&(SHOW[show][2]||tab)!==tab)show="";$("show").innerHTML=`<option value="">All cards</option>${Object.entries(SHOW).filter(([,[,,t]])=>!t||t===tab).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}`;$("show").value=show;$("sort").value=sort;$("tot").innerHTML=totals();
   const L=list();
-  $("rows").innerHTML=L.length?`<div class="list ${tab==="bowman"?"bow":tab==="main"?"col":""}"><div class="r h"><span>Card</span>${(tab==="sold"?["Paid","You got","Profit"]:tab==="bowman"?["Paid","Model","Market","Gain"]:["Paid","Raw","PSA 10","PSA 9","PSA 8","Gain",""]).map(x=>`<span class="m">${x}</span>`).join("")}</div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${tab==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":q||show?"No cards match.":tab==="bowman"?"No Bowman cards yet. Load your Bowman list below, or buy one.":"Nothing here yet. Cards that aren't Bowman go in this tab."}</p>`;
+  $("rows").innerHTML=(stage==="check"&&!naming&&(D.reader||D.matcher)&&L.some(r=>!r.c.title)?`<p><button class="ghost" id="nameAll">Name ${many(L.filter(r=>!r.c.title).length,"card")} from the photos</button></p>`:"")+(L.length&&grid?`<div class="grid">${L.slice(0,shown).map(tile).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:L.length?`<div class="list ${stage==="sold"?"":tab==="bowman"?"bow":"col"}"><div class="r h"><span>Card</span>${(stage==="sold"?["Paid","You got","Profit"]:tab==="bowman"?["Paid","Model","Market","Gain"]:["Paid","Raw","PSA 10","PSA 9","PSA 8","Gain",""]).map(x=>`<span class="m">${x}</span>`).join("")}</div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${stage==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":q||show?"No cards match.":stage==="list"?"Nothing to list. Tap Add photos to add cards, or move some here with Select.":stage?"No cards here.":tab==="bowman"?"No Bowman cards yet. Load your Bowman list below, or buy one.":"Nothing here yet. Cards that aren't Bowman go in this tab."}</p>`);
+  if($("nameAll"))$("nameAll").onclick=()=>identify(D.cards.filter(c=>!c.soldAt&&!c.title&&F.mine(c).length));
+  drawBar();
   if($("more"))$("more").onclick=()=>{shown+=200;draw()};
   const e=D.ebay;
   $("foot").innerHTML=`<p class="note" style="margin-top:22px">${e.connected?(e.error?`eBay sales aren't coming in: ${esc(e.error)} <a href="/consign">Fix it on Consignments</a>.`:`eBay sales checked ${e.lastSync?day(e.lastSync):"not yet"}.`):`eBay isn't connected, so sales there won't come off by themselves. <a href="/consign">Connect it on Consignments</a>.`} CollX sales come off after they're saved on <a href="/consign">Consignments</a> with the card's name. A sale that matches no card here is added to Sold as a card you used to have.</p>
@@ -261,12 +306,83 @@ function draw(){
 <p class="note">Gain is the market value less what you paid. The Price button looks up recent sales: what the card sells for raw, and as a PSA 10, 9 and 8. Each lookup uses 2 or 3 of your CompSniper requests. Until you press it, the market value is the one from your list.</p>
 ${tab==="bowman"?`<p class="note">${rank.ready?`Model values come from your <a href="/ranker">ranker</a> (stats from ${day(rank.at)}): its price for the player's base 1st Bowman Chrome auto, times what that parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base</a>. They are for raw cards, and it can't price pitchers or big leaguers.`:`Model values need your <a href="/ranker">ranker</a> set up first.`}</p>`:""}
 <div class="row acts" style="max-width:520px"><button class="ghost" id="pick">${tab==="bowman"?"Load a Bowman list":"Load a list"}</button><button class="ghost" id="csv">Download as CSV</button></div>`;
-  $("pick").onclick=()=>$("file").click();$("csv").onclick=csv;$("cx").onclick=()=>connect();if($("ob"))$("ob").onclick=()=>{allBuys=!allBuys;if(tab==="sold")tab="main";draw();if(allBuys)$("chk").scrollIntoView()};
+  $("pick").onclick=()=>$("file").click();$("csv").onclick=csv;$("cx").onclick=()=>connect();if($("ob"))$("ob").onclick=()=>{allBuys=!allBuys;if(stage==="sold")stage="";draw();if(allBuys)$("chk").scrollIntoView()};
+}
+// Photographed cards that look like ones already here.
+function joins(){
+  if(stage==="sold"||!J.length)return "";
+  const by=new Map(D.cards.map(c=>[c.id,c])),sure=J.filter(p=>p.sure).length,say=c=>`${esc(c.title)}${c.paid!=null?` <span class="note">(paid ${usd(c.paid)})</span>`:""}`;
+  return `<section class="chk"><h2>Same card twice? ${J.length}</h2><p class="note">You photographed ${J.length===1?"a card":"cards"} that may already be in your list. If it's the same one, its photos move to it.</p>${sure>1?`<div class="row"><button data-jo="yes" data-id="*">Yes to the ${sure} with the same name</button></div>`:""}${J.slice(0,allAsks?100:3).map(p=>`<div class="s b">${thumb(by.get(p.id).photos)}<div><b>${esc(by.get(p.id).title)}</b>${p.ids.slice(0,6).map((id,i)=>`<label><input type="radio" name="jo${esc(p.id)}" value="${esc(id)}"${p.ids.length===1||(p.sure&&!i)?" checked":""}> ${say(by.get(id))}</label>`).join("")}<div class="row"><button data-jo="yes" data-id="${esc(p.id)}">Same card</button><button class="ghost" data-jo="no" data-id="${esc(p.id)}">Another one</button></div></div></div>`).join("")}${J.length>3?`<p><button class="ghost" data-li="all">${allAsks?"Show fewer":`Show all ${J.length}`}</button></p>`:""}</section>`;
+}
+
+/* ---------- several cards at once ---------- */
+function pickOne(id){
+  if(picked.includes(id))picked=picked.filter(x=>x!==id);else picked.push(id);
+  for(const b of document.querySelectorAll("#rows [data-id]")){          // marks only, so the pictures don't reload
+    const i=picked.indexOf(b.dataset.id),k=b.querySelector(".tick"),t=b.querySelector(".tk");b.setAttribute("aria-pressed",i>=0);if(t)t.textContent=i>=0?i+1:"";
+    if(k)k.remove();if(i>=0&&b.classList.contains("c"))b.querySelector(".im").insertAdjacentHTML("afterend",`<span class="tick">${i+1}</span>`);
+  }
+  drawBar();
+}
+// iPhones only open the share sheet straight from a tap, so the photos have to be here before the button is pressed.
+let ready=null,readyFor="",savedN=0;
+function drawBar(){
+  const el=$("bar");if(!picking){el.innerHTML="";readyFor="";return}
+  const key=picked.join(),L=picked.map(id=>D.cards.find(c=>c.id===id)).filter(Boolean),photos=sum(L,c=>F.mine(c).length),many_=L.length>F.MAXPICK;
+  if(key!==readyFor){
+    readyFor=key;ready=null;savedN=0;
+    if(photos&&!many_)F.filesFor(L).then(f=>{if(readyFor===key){ready=f;drawBar()}},()=>{if(readyFor===key){readyFor="";say("Some photos didn't load. Check your connection, then tap Select and try again.",true)}});
+  }
+  el.innerHTML=`<div class="bar"><div><p>${!L.length?"Tap the cards you want. Photos save in the order you tap.":savedN?`Photos saved. Pick the newest ${savedN} in eBay or Card Dealer Pro.`:`${many(L.length,"card")}, ${many(photos,"photo")}${many_?`. Photos save for up to ${F.MAXPICK} cards at a time.`:""}`}</p><div class="row"><button id="bSave"${ready?"":" disabled"}>${photos&&!many_&&!ready?"Getting photos…":"Save to phone"}</button>${stage==="sold"?"":`<select id="bMove" aria-label="Move them to"${L.length?"":" disabled"}><option value="">Move to…</option>${["list","listed","keep"].map(k=>`<option value="${k}">${STAGES[k]}</option>`).join("")}</select>`}</div></div></div>`;
+  $("bSave").onclick=async()=>{try{const f=ready;if(await F.toPhone(f)){savedN=f.length;drawBar()}}catch(e){say(e.message,true)}};
+  if($("bMove"))$("bMove").onchange=async e=>{const to=e.target.value,ids=picked.slice();if(!to)return;e.target.disabled=true;try{picking=false;picked=[];await act({action:"stage",ids,stage:to},`${many(ids.length,"card")} moved to ${STAGES[to]}.`)}catch(x){say(x.message,true)}};
+}
+
+/* ---------- new cards from photos ---------- */
+F.setUp({reader:()=>D.reader,matcher:()=>D.matcher,
+  async api(path,body){
+    let r;try{r=await fetch("/api/cards"+path,{method:"POST",headers:{Authorization:"Bearer "+token},body})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+    const j=await r.json().catch(()=>({}));if(r.status===401){signin();throw new Error("Sign in again to keep going.")}
+    if(!r.ok)throw new Error(j.error||"That didn't work. Try again.");return j;
+  },
+  async added(L,all){D.cards.unshift(...L);stage="list";grid=true;q="";if($("q"))$("q").value="";settle();say(`${many(L.length,"card")} saved.${all?" You can delete those photos from your phone.":""}`);identify(L)}});
+$("snap").onclick=()=>{$("files").value="";$("files").click()};
+$("files").onchange=e=>F.pickCards([...e.target.files]);
+async function identify(L){
+  if(!D.reader&&!D.matcher||naming)return;
+  naming=L.length;draw();
+  for(const c of L){
+    try{if(unchecked(c)||!c.title)await F.identifyOne(c)}catch(e){naming=0;say(e.message+" Your cards are saved. Open To name to try again or name them yourself.",true);return}
+    naming--;const now=D.cards.find(x=>x.id===c.id);if(now&&now!==c&&unchecked(now))Object.assign(now,{title:c.title,matches:c.matches,checked:c.checked});
+    settle();if(!$("dlg").open&&!$("review").open&&!picking)draw();
+  }
+  naming=0;if(!$("dlg").open)draw();
+}
+// A photographed card with no name, or only a guess.
+function nameIt(c){
+  const can=D.reader||D.matcher,opts=c.matches.filter(m=>m.title!==c.title);
+  dialog(`${head(c.title?"Is this the right card?":"Which card is this?")}${shots(c,1)}${c.title?`<p><b>${esc(c.title)}</b></p><div class="row"><button id="yes">Yes, that's it</button></div>`:""}
+${opts.length?`<p class="note">${c.title?"Or pick":"Pick"} one that looks the same, from eBay listings. You can fix the wording later.</p><div class="opts">${opts.map((m,i)=>`<button type="button" data-opt="${i}"><img src="${esc(pic(m.image||""))}" alt="" loading="lazy"><span>${esc(m.title)}</span></button>`).join("")}</div>`:""}
+<form><label>Or type its name<input type="text" name="title" maxlength="200" required value="${esc(c.title)}" placeholder="2024 Bowman Chrome Paul Skenes"></label>${err}<div class="row acts"><button class="go">Save name</button>${can&&F.mine(c).length?`<button type="button" class="ghost" id="again">Look again</button>`:""}<button type="button" class="ghost" id="x">Close</button><button type="button" class="warn" id="del">Delete</button></div></form>`,f=>agree(f.title));
+  wireShots(c);wireDel(c.id);
+  // Straight on to the next one to name.
+  const agree=async title=>{await act({action:"name",id:c.id,title});const next=stage==="check"&&list()[0];setTimeout(()=>{if(next)open(next.c.id)})};
+  const pickIt=t=>agree(t).then(()=>{if(stage!=="check")$("dlg").close()},x=>{$("pe").textContent=x.message;$("pe").hidden=false});
+  if($("yes"))$("yes").onclick=()=>pickIt(c.title);
+  for(const b of $("dlg").querySelectorAll("[data-opt]"))b.onclick=()=>pickIt(opts[+b.dataset.opt].title);
+  if($("again"))$("again").onclick=async e=>{e.target.disabled=true;e.target.textContent="Looking…";try{await F.identifyOne(c,true);settle();draw();if($("dlg").open)open(c.id)}catch(x){$("pe").textContent=x.message;$("pe").hidden=false;e.target.disabled=false;e.target.textContent="Look again"}};
 }
 function wireUndo(){if($("undo"))$("undo").onclick=async e=>{e.target.disabled=true;try{let j;for(const id of undo)j=await post({action:"back",id});undo=[];msg="Back in your collection.";await take(j);draw()}catch(x){say(x.message,true)}}}
 $("main").onclick=async e=>{
-  const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]"),y=e.target.closest("[data-yes]"),n=e.target.closest("[data-no]"),k=e.target.closest("[data-buy]"),d=e.target.closest("[data-do]"),li=e.target.closest("[data-li]");
-  if(t){tab=t.dataset.tab;history.replaceState(null,"",tab==="bowman"?"#bowman":location.pathname);shown=100;msg="";undo=[];draw()}else if(d)look(r.dataset.id,d.dataset.do);
+  const sg=e.target.closest("[data-stage]"),jo=e.target.closest("[data-jo]"),t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]"),y=e.target.closest("[data-yes]"),n=e.target.closest("[data-no]"),k=e.target.closest("[data-buy]"),d=e.target.closest("[data-do]"),li=e.target.closest("[data-li]");
+  const go=()=>{const h=stage?Object.keys(HASH).find(k=>HASH[k]===stage):tab==="bowman"?"bowman":"";history.replaceState(null,"",h?"#"+h:location.pathname);shown=100;msg="";undo=[];draw()};
+  if(t){tab=t.dataset.tab;go()}else if(sg){stage=sg.dataset.stage;if(stage==="list"||stage==="check")grid=true;else if(!picking)grid=false;go()}
+  else if(r&&picking)pickOne(r.dataset.id);
+  else if(jo){
+    const x=jo.dataset.jo,i=jo.dataset.id,L=i==="*"?J.filter(p=>p.sure):J.filter(p=>p.id===i),to=p=>i==="*"?p.ids[0]:document.querySelector(`[name="jo${p.id}"]:checked`)?.value;
+    if(x==="yes"&&!L.every(to))return say("Pick the card it is first.",true);
+    jo.disabled=true;try{await act(x==="yes"?{action:"join",pairs:L.map(p=>({id:p.id,to:to(p)}))}:{action:"alone",ids:L.map(p=>p.id)},x==="yes"?`Photos put on ${many(L.length,"card")}.`:"Kept as its own card.")}catch(e){say(e.message,true)}
+  }else if(d)look(r.dataset.id,d.dataset.do);
   else if(li){
     if(li.dataset.li==="all"){allAsks=!allAsks;return draw()}
     const x=li.dataset.li,i=li.dataset.item,items=i==="*"?E.ask.filter(x=>!x.ids.length).map(x=>x.l.ebayId):[i],pick=x==="same"&&document.querySelector(`[name="li${i}"]:checked`);
@@ -285,7 +401,7 @@ $("main").onclick=async e=>{
 };
 function csv(){
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const out=[["Tab","Card","Player","How many","Paid each","Date bought","Model value each","Market value each","PSA 10","PSA 9","PSA 8","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[TABS[C.tabOf(r.c)],r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),dollars(r.w?.cents),dollars(r.c.value),...["psa10","psa9","psa8"].map(k=>r.c.prices?.prices[k]??""),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
+  const out=[["Tab","Where it is in its life","Kept in","Card","Player","How many","Paid each","Date bought","Model value each","Market value each","PSA 10","PSA 9","PSA 8","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[TABS[C.tabOf(r.c)],STAGES[r.stage],r.c.box,r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),dollars(r.w?.cents),dollars(r.c.value),...["psa10","psa9","psa8"].map(k=>r.c.prices?.prices[k]??""),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+out.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}));a.download="collection.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 
@@ -304,21 +420,27 @@ function open(id){
   const tr=(k,v)=>v?`<tr><th>${k}</th><td>${v}</td></tr>`:"";
   if(c.soldAt)return dialog(`${head(c.title)}${shots(c)}<div class="big"><div><span>Paid</span><b>${usd(r.cost)}</b></div><div><span>${c.net==null?"Sold for":"After fees"}</span><b>${usd(got(c))}</b></div><div><span>Profit</span><b>${usd(r.gain)}</b></div></div><table>${tr("Sold",day(c.soldAt)+(c.platform?" on "+PLAT[c.platform]:""))}${c.net==null?"":tr("Sold for",usd(c.sale))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("Note",esc(c.note))}</table>${err}<div class="row"><button class="ghost" id="back">Put it back</button><button class="ghost" id="x">Close</button><button class="warn" id="del">Delete</button></div>`),$("back").onclick=()=>run({action:"back",id},"Back in your collection."),void wireDel(id);
   const bow=C.tabOf(c)==="bowman",P=c.prices;
-  dialog(`${head(c.title)}${shots(c,1)}<div class="big${bow?" four":""}"><div><span>Paid${c.qty>1?" each":""}</span><b>${usd(c.paid)}</b></div>${bow?`<div><span>Model</span><b>${usd(w.cents)}</b></div>`:""}<div><span>Market</span><b>${usd(c.value)}</b></div><div><span>Gain</span><b>${c.paid==null||c.value==null?"–":usd(c.value-c.paid)}</b></div></div>
+  if(unchecked(c))return nameIt(c);
+  dialog(`${head(c.title)}${shots(c,1)}<div class="tabs" id="mv" role="group" aria-label="Where it is">${["list","listed","keep"].map(k=>`<button type="button" data-mv="${k}" aria-pressed="${r.stage===k}"${r.on?" disabled":""}>${STAGES[k]}</button>`).join("")}</div>${r.on?`<p class="note">It's on eBay now, so it counts as listed.</p>`:""}<div class="big${bow?" four":""}"><div><span>Paid${c.qty>1?" each":""}</span><b>${usd(c.paid)}</b></div>${bow?`<div><span>Model</span><b>${usd(w.cents)}</b></div>`:""}<div><span>Market</span><b>${usd(c.value)}</b></div><div><span>Gain</span><b>${c.paid==null||c.value==null?"–":usd(c.value-c.paid)}</b></div></div>
 ${bow?`<p class="note">${w.cents!=null?`Model: ${esc(w.p.n)}'s base 1st Bowman Chrome auto is ${usd(Math.round(w.base*100))}.${w.label==="base"?"":` ${/^[aeio]/.test(w.label)?"An":"A"} ${esc(par(w.label))} from ${w.release} ${w.like==="base"?"is priced the same, since it isn't numbered":w.like?`has no going rate yet, so this uses the ${esc(par(w.like))}'s, ${w.times} times that`:`usually sells for about ${w.times} times that`}.`}${w.graded?" This is the raw price; a graded card can be worth more.":""}`:esc(w.why)}</p>${w.who?`<div class="row">${w.who.map(p=>`<button class="ghost" data-who="${p.id}">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" "))}</button>`).join("")}</div>`:""}`:""}
 ${P?priceTable(P)+`<p class="note">Looked up ${day(P.at)}.</p>`:""}
-<table>${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("On eBay",r.on?`<a href="${esc(r.on.url)}" target="_blank" rel="noopener">${usd(r.on.price)}</a>`:"")}${tr("Note",esc(c.note))}</table>${err}
+${callOf(c)&&c.grade?`<p class="note">Grading: <span class="${CALL[callOf(c)][0]}">${CALL[callOf(c)][1]}</span>${c.grade.at>=(c.prices?.at||0)?`, ${d2(c.grade.edge)} against selling it raw (${day(c.grade.at)})`:""}.</p>`:""}
+<table>${tr("Kept in",esc(c.box))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("On eBay",r.on?`<a href="${esc(r.on.url)}" target="_blank" rel="noopener">${usd(r.on.price)}</a>`:"")}${tr("Note",esc(c.note))}</table>${err}
 <div class="row"><button id="pr">Price</button>${graded(c)?"":`<button id="gr">Grade</button>`}<button id="sell">Sold it</button></div><div class="row" style="margin-top:8px"><button class="ghost" id="ed">Edit</button><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(c.title.replace(/#\S+/g,""))}">eBay sold</a><button class="ghost" id="x">Close</button></div>`);
   $("pr").onclick=()=>{$("dlg").close();look(c.id,"price")};if($("gr"))$("gr").onclick=()=>{$("dlg").close();look(c.id,"grade")};wireShots(c);
+  for(const b of $("dlg").querySelectorAll("[data-mv]"))b.onclick=()=>{b.disabled=true;change(c.id,()=>post({action:"stage",ids:[c.id],stage:b.dataset.mv}))};
   for(const b of $("dlg").querySelectorAll("[data-who]"))b.onclick=async()=>{await run({action:"who",id:c.id,who:+b.dataset.who},"");if(!$("dlg").open)open(c.id)};
   $("sell").onclick=()=>sell(c);$("ed").onclick=()=>edit(c);
 }
 
 /* ---------- photos ---------- */
 function shots(c,own){
-  return `${c.photos.length?`<div class="pics">${c.photos.map((u,i)=>`<figure><a href="${esc(pic(u))}" target="_blank" rel="noopener"><img src="${esc(pic(u))}" alt="Photo ${i+1} of ${esc(c.title)}"></a>${own?`<button type="button" class="ghost" data-un="${esc(u)}">Remove</button>`:""}</figure>`).join("")}</div>`:""}${own?`<p><button type="button" class="ghost" id="shoot">Add photos</button></p>`:""}`;
+  return `${c.photos.length?`<div class="pics">${c.photos.map((u,i)=>`<figure><a href="${esc(pic(u))}" target="_blank" rel="noopener"><img src="${esc(pic(u))}" alt="Photo ${i+1} of ${esc(c.title)}"></a>${own?`<button type="button" class="ghost" data-un="${esc(u)}">Remove</button>`:""}</figure>`).join("")}</div>`:""}${own?`<p class="row">${F.mine(c).length?`<button type="button" id="toph" disabled>Getting photos…</button>`:""}<button type="button" class="ghost" id="shoot">Add photos</button></p><p class="note" id="tmsg" role="status"></p>`:""}`;
 }
 function wireShots(c){
+  const b=$("toph"),say2=t=>{if($("tmsg"))$("tmsg").textContent=t};let files=null;
+  const load=()=>F.filesFor([c]).then(f=>{files=f;b.disabled=false;b.textContent="Save to phone"},()=>{b.disabled=false;b.textContent="Try again";say2("The photos didn't load. Check your connection.")});
+  if(b){load();b.onclick=async()=>{if(!files){b.disabled=true;say2("");return load()}try{const how=await F.toPhone(files);if(how)say2(how==="shared"?"Done. If you chose Save Images, they're the newest photos on your phone. Pick them in eBay or Card Dealer Pro.":"Downloaded.")}catch(e){say2(e.message)}}}
   shooting=c.id;$("shoot").onclick=()=>$("shots").click();
   for(const b of $("dlg").querySelectorAll("[data-un]"))b.onclick=async()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent="Tap again";return}b.disabled=true;await change(c.id,()=>post({action:"unphoto",id:c.id,url:b.dataset.un}))};
 }
@@ -326,19 +448,12 @@ function wireShots(c){
 async function change(id,f){
   try{await take(await f());draw();open(id)}catch(x){if($("pe")){$("pe").textContent=x.message;$("pe").hidden=false;$("pe").scrollIntoView({block:"nearest"});const b=$("shoot");if(b){b.disabled=false;b.textContent="Add photos"}}else say(x.message,true)}
 }
-// Phone photos are several MB: 1600 pixels on the long side is eBay's zoom size.
-async function shrink(file){
-  let b;try{b=await createImageBitmap(file)}catch(e){throw new Error("This browser can't open that photo. Save it as a JPEG, or add it from your iPhone.")}
-  const k=Math.min(1,1600/Math.max(b.width,b.height)),c=document.createElement("canvas");c.width=Math.round(b.width*k);c.height=Math.round(b.height*k);
-  const g=c.getContext("2d");g.imageSmoothingQuality="high";g.drawImage(b,0,0,c.width,c.height);b.close();
-  return new Promise((ok,no)=>c.toBlob(x=>x?ok(x):no(new Error("That photo didn't work. Try another one.")),"image/jpeg",.85));
-}
 $("shots").onchange=async e=>{
   const files=[...e.target.files],id=shooting;e.target.value="";if(!files.length)return;
   const b=$("shoot");if(b){b.disabled=true;b.textContent="Adding…"}
   await change(id,async()=>{
     if(files.length>4)throw new Error("Pick up to 4 photos at a time.");
-    const f=new FormData();for(const x of files)f.append("photo",await shrink(x),"card.jpg");
+    const f=new FormData();for(const x of files){let p;try{p=await F.prepare(x,false)}catch(e){throw new Error("This browser can't open that photo. Save it as a JPEG, or add it from your iPhone.")}URL.revokeObjectURL(p.url);f.append("photo",p.blob,"card.jpg");f.append("thumb",p.thumb)}
     let r;try{r=await fetch("/api/owned?photos="+encodeURIComponent(id),{method:"POST",headers:{Authorization:"Bearer "+token},body:f})}catch(x){throw new Error("Couldn't reach the site. Check your connection and try again.")}
     const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"The photos didn't save. Try again.");return j;
   });
@@ -351,6 +466,7 @@ const priceTable=r=>`<table>${[["Raw","raw"],["PSA 10","psa10"],["PSA 9","psa9"]
 // what: "price" fills the prices in, "grade" also says if grading pays. how: {deep:1}, {id} for another PSA card, {} for sold listings by name.
 async function look(id,what,how){
   const c=D.cards.find(c=>c.id===id);if(!c||busy.has(id))return;
+  if(unchecked(c))return nameIt(c);          // prices for a wrong name help nobody
   if(what==="grade"&&!how&&c.prices&&Date.now()-c.prices.at<7*864e5)return verdict(c,c.prices);
   busy.add(id);draw();
   let r;
@@ -380,10 +496,13 @@ function which(c,r,what,warn){
 }
 function verdict(c,r){
   const v=ggGrade.verdict(r,c.title),m=v.m;
+  // The answer stays with the card, so every device shows the same one.
+  const kept=c.grade?.at>=(c.prices?.at||0)?c.grade:null;
+  if(v.call&&!kept)post({action:"graded",id:c.id,call:v.call,edge:m.edge}).then(j=>{D=j;settle();draw()},()=>{});
   const why=!v.call?"":v.call==="Grade"?`On average, grading beats selling it raw by ${d2(m.edge)}.`:v.call==="Borderline"?`Grading only beats selling it raw by about ${d2(m.edge)}.`:`On average, you'd end up ${d2(-m.edge)} behind selling it raw.`;
   const need=!v.call?"":m.beGem==null||m.beGem>1?"Even a sure PSA 10 wouldn't pay.":m.beGem<=0?"It pays even without a 10.":`It pays if your copy's chance of a 10 is over ${(m.beGem*100).toFixed(0)}%.${r.pop?.total>=20?` PSA gives this card a 10 ${r.pop.gemRate}% of the time.`:""}`;
-  dialog(`${head(v.call?CALL[v.call][1]:"Not enough sales to say")}<p>${esc(c.title)}</p>${v.call?`<p><b>${why}</b> ${need}</p>`:""}${priceTable(r)}<p class="note">${v.notes.map(esc).join(" ")}${v.call?` Counts $${v.o.cost} for grading, $${v.o.ship} shipping and ${v.o.fee}% selling fees. It can't see the card's condition, so check the corners, edges and centering yourself.`:""}</p>${err}<div class="row acts"><button class="ghost" id="calc">Open in the calculator</button><button class="ghost" id="x">Close</button></div>`);
-  $("calc").onclick=()=>{try{sessionStorage.setItem("gg-grade-load",JSON.stringify(v.o))}catch(e){}location.href="/grade"};
+  dialog(`${head(v.call?CALL[v.call][1]:"Not enough sales to say")}<p>${esc(c.title)}</p>${v.call?`<p><b>${why}</b> ${need}</p>`:""}${kept?.o&&kept.call!==v.call?`<p class="note">With your own numbers in the calculator, your saved answer is <b>${CALL[kept.call][1]}</b>.</p>`:""}${priceTable(r)}<p class="note">${v.notes.map(esc).join(" ")}${v.call?` Counts $${v.o.cost} for grading, $${v.o.ship} shipping and ${v.o.fee}% selling fees. It can't see the card's condition, so check the corners, edges and centering yourself.`:""}</p>${err}<div class="row acts"><button class="ghost" id="calc">Open in the calculator</button><button class="ghost" id="x">Close</button></div>`);
+  $("calc").onclick=()=>{try{sessionStorage.setItem("gg-grade-load",JSON.stringify({...v.o,card:c.title,buy:c.paid==null?"":dollars(c.paid),cardId:c.id}))}catch(e){}location.href="/grade"};
 }
 async function run(body,done){try{await act(body,done);$("dlg").close()}catch(x){$("pe").textContent=x.message;$("pe").hidden=false}}
 function sell(c){
@@ -391,7 +510,7 @@ function sell(c){
 }
 function edit(c){
   const t=c||{title:"",player:"",qty:1},L=c?D.listings.map(l=>[l,C.compare(c,l.title)]).filter(([l,v])=>v||l.ebayId===c.ebayId).slice(0,20):[];
-  dialog(`${head(c?"Edit card":"Add a card")}<form><label>Card<input type="text" name="title" maxlength="200" required value="${esc(t.title)}" placeholder="2025 Bowman Chrome Jane Doe 1st Auto Blue /150"></label><div class="two"><label>Player<input type="text" name="player" maxlength="80" value="${esc(t.player)}"></label><label>How many<input type="number" name="qty" min="1" max="9999" value="${t.qty}"></label>${money("paid","Paid, each",t.paid)}<label>Date bought<input type="date" name="bought" value="${iso(t.boughtAt)}"></label>${money("value","Market value, each",t.value)}<label>Note<input type="text" name="note" maxlength="300" value="${esc(t.note)}"></label><label>Tab<select name="tab">${[["","By its name"],["main","Collection"],["bowman","Bowman"]].map(([v,x])=>`<option value="${v}"${v===(c?c.tab||"":tab==="bowman"?tab:"")?" selected":""}>${x}</option>`).join("")}</select></label></div>
+  dialog(`${head(c?"Edit card":"Add a card")}<form><label>Card<input type="text" name="title" maxlength="200" required value="${esc(t.title)}" placeholder="2025 Bowman Chrome Jane Doe 1st Auto Blue /150"></label><div class="two"><label>Player<input type="text" name="player" maxlength="80" value="${esc(t.player)}"></label><label>How many<input type="number" name="qty" min="1" max="9999" value="${t.qty}"></label>${money("paid","Paid, each",t.paid)}<label>Date bought<input type="date" name="bought" value="${iso(t.boughtAt)}"></label>${money("value","Market value, each",t.value)}<label>Note<input type="text" name="note" maxlength="300" value="${esc(t.note)}"></label><label>Where it's kept<input type="text" name="box" maxlength="60" value="${esc(t.box||"")}" placeholder="Box 3"></label><input type="hidden" name="stage" value="${esc(t.stage||"")}"><label>Tab<select name="tab">${[["","By its name"],["main","Collection"],["bowman","Bowman"]].map(([v,x])=>`<option value="${v}"${v===(c?c.tab||"":tab==="bowman"?tab:"")?" selected":""}>${x}</option>`).join("")}</select></label></div>
 <p class="note">Gain is worked out from the market value. The Price button fills it in from recent sales.</p>${L.length?`<label>Its eBay listing<select name="ebayId"><option value="">Match by name</option>${L.map(([l])=>`<option value="${esc(l.ebayId)}"${l.ebayId===c.ebayId?" selected":""}>${esc(l.title)} (${usd(l.price)})</option>`).join("")}</select></label><p class="note">Pick it when the names differ, and the card comes off by itself when that listing sells.</p>`:c?.ebayId?`<input type="hidden" name="ebayId" value="${esc(c.ebayId)}">`:""}${err}<div class="row acts"><button class="go">Save</button><button type="button" class="ghost" id="x">Cancel</button>${c?`<button type="button" class="warn" id="del">Delete</button>`:""}</div></form>`,f=>act({action:c?"edit":"add",id:c?.id,...tidy(f)},c?"Saved.":"Card added."));
   if(c)wireDel(c.id);
 }
@@ -488,7 +607,8 @@ async function putStats(s){const r=await fetch("/api/ranker?part=stats",{method:
   try{
     // What's recorded shows first; then eBay is checked for new sales.
     const [saved,r]=await Promise.all([call("/api/owned?saved=1"),call("/api/ranker").catch(()=>null)]);
-    R=r;rank=C.readyRanker(r);await take(saved);draw();price();
+    R=r;rank=C.readyRanker(r);D=saved;live=new Map();const by=new Map(D.listings.map(l=>[l.ebayId,l]));for(const c of D.cards)if(!c.soldAt&&by.has(c.ebayId))live.set(c.id,by.get(c.ebayId));settle();draw();
+    await new Promise(r=>requestAnimationFrame(()=>setTimeout(r)));await take(D);draw();price();
     if(D.ebay.connected){const fresh=await call("/api/owned");if(!$("dlg").open){await take(fresh);draw()}}
     fill();
   }catch(e){if(!$("main").querySelector(".empty"))say(e.message,true)}

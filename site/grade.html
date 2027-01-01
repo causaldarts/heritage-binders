@@ -158,6 +158,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
       <form id="f" autocomplete="off">
         <fieldset>
           <legend>Card</legend>
+          <label class="wide" id="whichL" hidden>Your card<small>The answer is saved on it, and shows on your collection page</small><select id="which"><option value="">Not one of my cards</option></select></label>
           <label class="wide">Card name<input id="card" type="text" placeholder="2022 Topps Chrome Albert Pujols #160"></label>
           <label>What you paid<small>Blank means you'd sell it raw instead</small><span class="pre" data-u="$"><input id="buy" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
           <label>Raw value<small>What it sells for ungraded</small><span class="pre" data-u="$"><input id="raw" type="number" min="0" step="0.01" inputmode="decimal"></span></label>
@@ -216,7 +217,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
   <div class="band sec">
     <div class="in">
       <h2>Saved cards</h2>
-      <p class="sub">Kept in this browser. Tap a card to load it back into the calculator.</p>
+      <p class="sub"><span id="where">Kept in this browser.</span> Tap a card to load it back into the calculator.</p>
       <div class="scroll">
         <table>
           <thead><tr><th>Card</th><th>Call</th><th>Expected</th><th>Paid</th><th></th></tr></thead>
@@ -241,7 +242,7 @@ background:var(--gg-bg);color:var(--gg-ink);font:16px/1.55 Barlow,"Helvetica Neu
 
 <footer class="foot"><span>Gavel &amp; Glove · Sports cards &amp; collectibles</span><a href="/">Home</a><a href="/auctions">Auction Watch</a></footer>
 
-<script src="/grade-math.js?v=18a6f4ec"></script>
+<script src="/grade-math.js?v=5ebb1900"></script>
 <script>
 {
 const {model}=ggGrade;
@@ -299,13 +300,42 @@ function calc(){
   return m;
 }
 
-let saved;
+let saved,sent=null;
 try{saved=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){saved=null}
 saved=Array.isArray(saved)?saved.filter(x=>x&&!x.sample):[];
 const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(saved))}catch(e){}};
+// The owner's answers live on the site: on the card when it's one of theirs, else in a list of their own.
+let cards=null,loose=[];
+const owner=()=>{try{const t=localStorage.getItem('heritage-owner-token')||'';return +t.split('.')[0]>Date.now()?t:null}catch(e){return null}};
+async function ask(path,body){
+  let r;try{r=await fetch(path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+owner(),...(body?{'Content-Type':'application/json'}:{})},body:body&&JSON.stringify(body)})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status===401?'Your sign-in has run out. Sign in again to save.':j.error||"That didn't work. Try again.");return j;
+}
+// A card's numbers: the ones its answer was saved with, else its last sold prices.
+const numbers=c=>({...BLANK,...(c.grade?.o||{...(c.prices?ggGrade.verdict(c.prices,c.title).o:{}),buy:c.paid==null?'':c.paid/100}),card:c.title});
+const pickable=c=>!c.soldAt&&c.title&&c.checked!==0;
+function showMine(L){
+  cards=L.filter(pickable).sort((a,b)=>a.title.localeCompare(b.title));
+  saved=[...cards.filter(c=>c.grade).sort((a,b)=>b.grade.at-a.grade.at).map(c=>({...numbers(c),cardId:c.id,call:c.grade.call,edge:c.grade.edge})),...loose];
+  const was=$('which').value||sent?.cardId||'';
+  $('which').innerHTML='<option value="">Not one of my cards</option>'+cards.map(c=>`<option value="${esc(c.id)}">${esc(c.title)}${c.paid!=null?' ('+usd(c.paid/100)+')':''}</option>`).join('');
+  $('which').value=cards.some(c=>c.id===was)?was:'';$('whichL').hidden=!cards.length;
+  $('where').textContent='Saved to your account, on every device.';list();
+}
+async function loadMine(){
+  if(!owner())return;
+  try{
+    const [o,g]=await Promise.all([ask('/api/owned?saved=1'),ask('/api/grade-saved')]);loose=g.saved;
+    // What this browser kept before moves to the account once.
+    const old=saved.filter(x=>x.card&&!loose.some(y=>y.card===x.card));
+    if(old.length)loose=(await ask('/api/grade-saved',{put:old})).saved;
+    try{localStorage.removeItem(KEY)}catch(e){}
+    showMine(o.cards);
+  }catch(e){toast(e.message)}
+}
 function list(){
-  $('list').innerHTML=saved.length?saved.map((o,i)=>{const m=run(o),no=hole(o),t=no?'':m.call==='Grade'?'t-g':m.call==='Borderline'?'t-b':'t-s';
-    return `<tr><td><button type="button" class="ghost" data-load="${i}" style="text-transform:none;font:600 15px Barlow,sans-serif;letter-spacing:0;border:0;padding:4px 0;text-align:left">${esc(o.card||'Untitled card')}</button>${o.sample?' <small style="color:var(--gg-muted)">(sample)</small>':''}</td><td><span class="tag ${t}">${no?'No call':m.call}</span></td><td class="n">${no?'—':usd(m.paid?m.gradeP:m.edge,1)}</td><td class="n">${o.buy!==''&&o.buy!=null?usd(num(o.buy)):'—'}</td><td><button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(o.card||'card')}">Remove</button></td></tr>`}).join('')
+  $('list').innerHTML=saved.length?saved.map((o,i)=>{const m=run(o),no=!o.cardId&&hole(o);if(o.cardId){m.call=o.call;if(!m.paid||hole(o)){m.paid=false;m.edge=o.edge}}const t=no?'':m.call==='Grade'?'t-g':m.call==='Borderline'?'t-b':'t-s';
+    return `<tr><td><button type="button" class="ghost" data-load="${i}" style="text-transform:none;font:600 15px Barlow,sans-serif;letter-spacing:0;border:0;padding:4px 0;text-align:left">${esc(o.card||'Untitled card')}</button>${o.sample?' <small style="color:var(--gg-muted)">(sample)</small>':''}</td><td><span class="tag ${t}">${no?'No call':m.call}</span></td><td class="n">${no?'—':usd(m.paid?m.gradeP:m.edge,1)}</td><td class="n">${o.buy!==''&&o.buy!=null?usd(num(o.buy)):'—'}</td><td>${o.cardId?'<small style="color:var(--gg-muted)">On your card</small>':`<button type="button" class="ghost" data-del="${i}" aria-label="Remove ${esc(o.card||'card')}">Remove</button>`}</td></tr>`}).join('')
   :'<tr><td colspan="5" class="empty">No saved cards yet.</td></tr>';
 }
 const toast=t=>{$('toast').textContent=t;clearTimeout(toast.h);toast.h=setTimeout(()=>$('toast').textContent='',3000)};
@@ -317,15 +347,28 @@ $('f').addEventListener('input',e=>{
 });
 $('f').addEventListener('change',e=>{if(e.target.id==='tier'&&e.target.value==='custom')$('cost').focus()});
 $('f').addEventListener('submit',e=>e.preventDefault());
-$('save').addEventListener('click',()=>{
+$('which').addEventListener('change',()=>{
+  const c=cards.find(c=>c.id===$('which').value);if(!c)return;
+  fill(numbers(c));$('match').hidden=true;if(hole(read()))$('q').value=c.title;lastQ=c.title;
+});
+$('save').addEventListener('click',async()=>{
   const o=read(),no=hole(o);
   if(!o.card.trim()){toast('Name the card first.');$('card').focus();return}
   if(no){toast(no==='price'?'Add the raw and PSA 10 prices first.':'Fix the '+(no==='odds'?'odds':'selling fees')+' first.');return}
+  if(cards){
+    const c=cards.find(c=>c.id===$('which').value),m=run(o);$('save').disabled=true;
+    try{
+      if(c)showMine((await ask('/api/owned',{action:'graded',id:c.id,call:m.call,edge:m.edge,o})).cards);
+      else{loose=(await ask('/api/grade-saved',{put:[o]})).saved;showMine(cards)}
+      toast(c?'Saved on your card.':'Saved.');
+    }catch(e){toast(e.message)}finally{$('save').disabled=false}
+    return;
+  }
   const i=saved.findIndex(x=>x.card===o.card);
   if(i>=0)saved[i]=o;else saved.unshift(o);
   store();list();toast(i>=0?'Updated in saved cards.':'Saved.');
 });
-$('reset').addEventListener('click',()=>{fill(BLANK);$('match').hidden=true;lastQ='';toast('Cleared. Fees and odds kept at the usual defaults.')});
+$('reset').addEventListener('click',()=>{$('which').value='';fill(BLANK);$('match').hidden=true;lastQ='';toast('Cleared. Fees and odds kept at the usual defaults.')});
 $('copy').addEventListener('click',async()=>{
   const o=read(),m=calc();
   if(!m){toast('Nothing to copy yet. Add the prices first.');return}
@@ -334,15 +377,16 @@ $('copy').addEventListener('click',async()=>{
 });
 $('list').addEventListener('click',e=>{
   const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');
-  if(l){fill(saved[+l.dataset.load]);toast('Loaded.');$('f').scrollIntoView({block:'start'})}
+  if(l){const x=saved[+l.dataset.load];fill(x);if(cards)$('which').value=x.cardId||'';toast('Loaded.');$('f').scrollIntoView({block:'start'})}
+  if(d&&cards){const x=saved[+d.dataset.del];ask('/api/grade-saved',{del:x.card}).then(j=>{loose=j.saved;showMine(cards);toast(`Removed ${x.card}.`)},e=>toast(e.message));return}
   if(d){const [x]=saved.splice(+d.dataset.del,1);store();list();toast(`Removed ${x.card||'card'}.`)}
 });
 
-// A card sent here from /cards ("Open in the calculator"), else an empty calculator.
-let sent=null;try{sent=JSON.parse(sessionStorage.getItem('gg-grade-load')||'null');sessionStorage.removeItem('gg-grade-load')}catch(e){}
+// A card sent here from /collection ("Open in the calculator"), else an empty calculator.
+try{sent=JSON.parse(sessionStorage.getItem('gg-grade-load')||'null');sessionStorage.removeItem('gg-grade-load')}catch(e){}
 fill(sent?{...BLANK,...sent}:BLANK);
-$('example').addEventListener('click',()=>{fill(SAMPLE[0]);$('match').hidden=true;lastQ='';$('f').scrollIntoView({block:'start',behavior:'smooth'})});
-list();
+$('example').addEventListener('click',()=>{$('which').value='';fill(SAMPLE[0]);$('match').hidden=true;lastQ='';$('f').scrollIntoView({block:'start',behavior:'smooth'})});
+list();loadMine();
 
 // --- look up: the site's /api/grade reads an eBay link or a card name and finds the card's sold prices
 // on SportsCardsPro (raw, grade 8, PSA 9, PSA 10). Uses the same sign-in as the rest of the site.
@@ -417,7 +461,10 @@ function show(r,q){
   const u=r.usage,left=u&&u.limit!=null?` ${u.left} of ${u.limit} lookups left today.`:'';
   st((any?'Filled in. Put in what you paid if it isn\'t there, and check the odds.':'Couldn\'t find prices for that card. Try the year, set, player and card number.')+left);
 }
-$('sf').addEventListener('submit',e=>{e.preventDefault();search($('q').value)});
+$('sf').addEventListener('submit',e=>{e.preventDefault();
+  // Another card looked up isn't the one picked before.
+  const c=cards?.find(c=>c.id===$('which').value);if(c&&$('q').value.trim()!==c.title)$('which').value='';
+  search($('q').value)});
 $('m-alts').addEventListener('click',e=>{const b=e.target.closest('[data-alt]');if(b)search($('q').value,b.dataset.alt);if(e.target.closest('#goDeep'))search(lastQ,null,true)});
 }
 </script>

@@ -5,7 +5,7 @@
 // no = left out, kept = refunded but still here. The page decides which is which (matchBuys in site/collection-math.js).
 import { getDoc, putDoc } from "./auth.js";
 import { cdb, userToken, cents, unxml } from "./consign.js";
-import { ownedDb } from "./owned.js";
+import { ownedDb, saveThumb } from "./owned.js";
 import { PHOTO_TYPES, putPhoto, deletePhoto } from "./photos.js";
 
 const KEY = "owned/buys", DAY = 864e5, MAX_PICS = 4;
@@ -122,12 +122,18 @@ export async function lookUpLists(env) {
 // Listing photos disappear from eBay some weeks after a sale, so each card gets its own copies. A card the owner has
 // listed shows the listing's own photos until the listing ends, which saves storage.
 function copyable(u) { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(ebayimg\.com|collx\.app)$/i.test(x.hostname); } catch { return false; } }
-async function copy(env, u) {
+async function copy(env, u, first) {
   const r = await fetch(u, { headers: { accept: "image/jpeg,image/png,image/webp" } }), type = (r.headers.get("content-type") || "").split(";")[0];
   if (!r.ok || !PHOTO_TYPES.includes(type)) throw new Error("no photo");
   const buf = await r.arrayBuffer();
   if (!buf.byteLength || buf.byteLength > 4 * 1024 * 1024) throw new Error("no photo");
-  return "/_blob/" + (await putPhoto(env, buf, type));
+  const id = await putPhoto(env, buf, type);
+  if (first && /ebayimg\.com\//.test(u)) await small(env, u, id).catch(() => {});
+  return "/_blob/" + id;
+}
+async function small(env, u, id) {
+  const r = await fetch(u.replace(/\/s-l\d+\./i, "/s-l300."), { headers: { accept: "image/jpeg" } }), b = new Uint8Array(await r.arrayBuffer());
+  if (r.ok && /image\/jpeg/.test(r.headers.get("content-type") || "") && b.length < 45000) await saveThumb(env, id, btoa(Array.from(b, (x) => String.fromCharCode(x)).join("")));
 }
 export async function copyPhotos(env) {
   if (!env.PHOTOS && !env.CARD_PHOTOS) return;
@@ -135,7 +141,7 @@ export async function copyPhotos(env) {
   const DB = await ownedDb(env), L = (await DB.prepare(`SELECT id, photos FROM owned WHERE photos LIKE '%"https:%' AND photo_try < 3
     AND NOT (sold_at IS NULL AND buy_key IS NULL AND EXISTS (SELECT 1 FROM cs_ebay e WHERE e.item_id = owned.ebay_id AND e.state = 'active')) ORDER BY photo_try, added DESC LIMIT 5`).all()).results;
   for (const c of L) {
-    const was = JSON.parse(c.photos), now = await Promise.all(was.map((u) => copyable(u) ? copy(env, u).catch(() => u) : u));
+    const was = JSON.parse(c.photos), now = await Promise.all(was.map((u, i) => copyable(u) ? copy(env, u, !i).catch(() => u) : u));
     // Two copies of one card share photos, and a card can change while this runs: only swap what it still shows.
     const r = await DB.prepare("UPDATE owned SET photos = ?, photo_try = photo_try + 1 WHERE id = ? AND photos = ? RETURNING id").bind(JSON.stringify(now), c.id, c.photos).first();
     if (!r) await dropPhotos(env, now.filter((u) => !was.includes(u)));
@@ -146,7 +152,7 @@ export async function dropPhotos(env, urls) {
   const DB = await ownedDb(env);
   for (const u of urls) {
     const id = (/^\/_blob\/([0-9a-f]{32})$/.exec(u) || [])[1];
-    if (id && !(await DB.prepare("SELECT 1 FROM owned WHERE instr(photos, ?) > 0").bind(id).first())) await deletePhoto(env, id).catch(() => {});
+    if (id && !(await DB.prepare("SELECT 1 FROM owned WHERE instr(photos, ?) > 0").bind(id).first())) { await deletePhoto(env, id).catch(() => {}); await DB.prepare("DELETE FROM owned_thumbs WHERE photo = ?").bind(id).run(); }
   }
 }
 
