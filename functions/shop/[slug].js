@@ -49,6 +49,11 @@ export async function onRequestGet(ctx) {
 <h2><span>Players</span></h2>${players.length ? links(players) : '<p class="note">The listings didn\'t load just now. Try again in a minute.</p>'}${sets.length ? `<h2><span>Sets</span></h2>${links(sets)}` : ""}`,
   });
   const g = players.find((p) => p.slug === slug) || sets.find((s) => s.slug === slug);
+  // eBay didn't answer and nothing is saved: a passing fault, so a 503 keeps search engines from dropping the page.
+  if (!items.length) return page({
+    title: "For sale · Gavel & Glove", desc: "The listings didn't load just now.", path: "/shop", index: false, status: 503, maxAge: 0,
+    body: `<h1>The listings didn't load</h1><p class="lead">Try again in a minute, or see everything in the <a href="https://www.ebay.com/str/mythicdugout" rel="noopener">eBay store</a>.</p>`,
+  });
   if (!g) return page({
     title: "None listed right now · Gavel & Glove", desc: "Nothing listed for this page right now.", path: "/shop/" + slug.replace(/[^a-z0-9-]/g, ""), index: false, status: 404, maxAge: 60,
     body: `<p class="kick"><a href="/shop">For sale</a></p><h1>None listed right now</h1><p class="lead">Those cards have sold or come down. New ones go up often, so check back or look through the rest.</p>

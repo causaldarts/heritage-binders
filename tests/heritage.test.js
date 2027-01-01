@@ -79,6 +79,8 @@ test("/shop/<player> shows their cards, escapes titles, and says so when there a
   assert.equal(none.status, 404);
   assert.match(text, /noindex/);
   assert.ok(!/nobody here/i.test(text));
+  const down = await ctx({ slug: "james-wood" }); await putDoc(down.env, "shop/listings", { at: Date.now(), items: [] });
+  assert.equal((await shopPage(down)).status, 503);
   assert.match(await (await shopPage(await ctx({ slug: "players" }))).text(), /href="\/shop\/jac-caglianone"/);
   const map = await (await sitemap(await ctx())).text();
   assert.ok(map.includes("/heritage/2001<") && map.includes("/shop/james-wood<") && map.includes("/checklists<"));
