@@ -60,6 +60,11 @@ dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);p
 .pair img{width:100%;max-height:190px;object-fit:contain;display:block;background:#e4d8bb}
 .pair .none{border:1.5px dashed var(--line-2);color:var(--muted);display:grid;place-items:center;min-height:90px;text-align:center;font-size:.9rem;padding:6px}
 .pair .acts{grid-column:2/4;display:flex;gap:8px;flex-wrap:wrap}.pair .acts button{flex:1;padding:6px 8px;font-size:.95rem}
+.tag{position:absolute;top:6px;left:6px;font:700 .85rem/22px var(--cond);letter-spacing:.03em;padding:0 7px;color:#fff8ec;background:var(--green)}.tag.b{background:var(--mustard);color:#221a04}.tag.s{background:var(--red)}
+.box{border:1px solid var(--line-2);background:#fffdf6;padding:12px;margin:12px 0}.box p:last-child{margin-bottom:0}
+.opts{display:grid;gap:8px;margin-top:10px}.opts button{display:grid;grid-template-columns:54px 1fr;gap:10px;align-items:center;justify-content:start;background:#fffdf6;color:var(--ink);border:1.5px solid var(--line-2);text-align:left;text-transform:none;letter-spacing:0;font:500 .98rem/1.3 var(--body);padding:6px 10px 6px 6px}.opts button.plain{display:block;padding:12px}.opts img{width:54px;height:72px;object-fit:contain;background:#e4d8bb}
+.call{font:700 2.2rem/1 var(--cond);color:var(--green);margin:0}.call.b{color:#8a6412}.call.s{color:var(--red)}
+.box table{width:100%;border-collapse:collapse;margin:8px 0}.box td{padding:5px 0;border-bottom:1px solid var(--line)}.box td+td{text-align:right;font-variant-numeric:tabular-nums}
 progress{width:100%;height:12px;accent-color:var(--navy)}
 @media (min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
 </style>
@@ -71,6 +76,7 @@ progress{width:100%;height:12px;accent-color:var(--navy)}
 <dialog id="review" aria-labelledby="rT"></dialog>
 <dialog id="card" aria-labelledby="cT"></dialog>
 <script src="/gg-bar.js" defer></script>
+<script src="/grade-math.js"></script>
 <script>
 // The owner's card photo library. Photos come in from the iPhone's Photos app (front, back, front, back...), get
 // trimmed to the card, and are kept on the site (functions/api/cards). To list a card: find it, tap Save to phone,
@@ -80,7 +86,9 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const n1=(n,w)=>n.toLocaleString()+" "+w+(n===1?"":"s");
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}};
 const token=store(KEY);
-let cards=[],reader=false,tab="have",q="",shown=60,picking=false,picked=[],msg="",bad=false,readLeft=0;
+let cards=[],reader=false,matcher=false,tab="have",q="",shown=60,picking=false,picked=[],msg="",bad=false,readLeft=0;
+const unchecked=c=>!c.title||c.checked===0;      // no name yet, or a suggested one
+const GR={Grade:["","Grade"],Borderline:["b","Borderline"],Skip:["s","Skip"]};
 
 async function api(method,path,body,raw){
   const h={Authorization:"Bearer "+token};
@@ -98,7 +106,7 @@ function say(t,isBad){msg=t;bad=!!isBad;draw()}
 const words=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
 function list(){
   const w=words(q);
-  return cards.filter(c=>(tab==="noname"?!c.title:c.status===tab)&&(!w.length||w.every(x=>words(c.title+" "+c.box).join(" ").includes(x))));
+  return cards.filter(c=>(tab==="check"?unchecked(c):tab==="grade"?c.grade&&c.grade.call==="Grade":c.status===tab)&&(!w.length||w.every(x=>words(c.title+" "+c.box).join(" ").includes(x))));
 }
 function shell(){
   $("add").hidden=false;
@@ -108,20 +116,20 @@ function shell(){
 }
 function draw(){
   if(!$("grid"))return;
-  const count=s=>cards.filter(c=>c.status===s).length, noname=cards.filter(c=>!c.title).length, L=list();
-  if(tab==="noname"&&!noname)return tab="have",draw();
-  $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(readLeft?`<p class="note" role="status">Naming ${n1(readLeft,"card")}…</p>`:"");
-  $("tabs").innerHTML=[["have","To list",count("have")],["listed","Listed",count("listed")]].concat(noname?[["noname","No name",noname]]:[]).map(([k,t,n])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t} ${n.toLocaleString()}</button>`).join("")+(cards.length?`<button class="end" id="pick" aria-pressed="${picking}">${picking?"Cancel":"Select"}</button>`:"");
-  $("grid").innerHTML=!cards.length?`<div class="empty"><h2>Add your first cards</h2><ol><li>In the Camera app, photograph each card on a plain surface that isn't the color of its border: front, then back, then the next card.</li><li>Tap Add photos and pick them all. They're paired up for you.</li><li>When you want to list one, find it here and tap Save to phone.</li></ol></div>`
-    :(tab==="noname"&&reader&&!readLeft?`<p><button class="ghost" id="nameAll">Name ${n1(noname,"card")} from the photos</button></p>`:"")+(L.length?`<div class="grid">${L.slice(0,shown).map(tile).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:16px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${q?`Nothing here matches “${esc(q)}”.`:"No cards here."}</p>`);
+  const count=s=>cards.filter(c=>c.status===s).length, check=cards.filter(unchecked).length, noname=cards.filter(c=>!c.title).length, worth=cards.filter(c=>c.grade&&c.grade.call==="Grade").length, L=list();
+  if((tab==="check"&&!check)||(tab==="grade"&&!worth))return tab="have",draw();
+  $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(readLeft?`<p class="note" role="status">Identifying ${n1(readLeft,"card")}… Keep this page open.</p>`:"");
+  $("tabs").innerHTML=[["have","To list",count("have")],["listed","Listed",count("listed")]].concat(check?[["check","To check",check]]:[],worth?[["grade","Worth grading",worth]]:[]).map(([k,t,n])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t} ${n.toLocaleString()}</button>`).join("")+(cards.length?`<button class="end" id="pick" aria-pressed="${picking}">${picking?"Cancel":"Select"}</button>`:"");
+  $("grid").innerHTML=!cards.length?`<div class="empty"><h2>Add your first cards</h2><ol><li>In the Camera app, photograph each card on a plain surface that isn't the color of its border: front, then back, then the next card.</li><li>Tap Add photos and pick them all. They're paired up and identified for you.</li><li>When you want to list one, find it here and tap Save to phone.</li></ol></div>`
+    :(tab==="check"&&!readLeft?`<p class="note">Tap a card to agree with its name or pick another.</p>${noname&&(reader||matcher)?`<p><button class="ghost" id="nameAll">Identify ${n1(noname,"card")}</button></p>`:""}`:"")+(L.length?`<div class="grid">${L.slice(0,shown).map(tile).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:16px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${q?`Nothing here matches “${esc(q)}”.`:"No cards here."}</p>`);
   if($("pick"))$("pick").onclick=()=>{picking=!picking;picked=[];msg="";draw()};
   if($("more"))$("more").onclick=()=>{shown+=120;draw()};
-  if($("nameAll"))$("nameAll").onclick=()=>nameCards(cards.filter(c=>!c.title));
+  if($("nameAll"))$("nameAll").onclick=()=>identify(cards.filter(c=>!c.title));
   drawBar();
 }
 function tile(c){
   const i=picked.indexOf(c.id);
-  return `<button class="c" data-id="${c.id}"${picking?` aria-pressed="${i>=0}"`:""}><span class="im"><img src="/api/cards/thumb?id=${c.id}" alt="" loading="lazy"></span>${i>=0?`<span class="tick">${i+1}</span>`:""}<span class="t">${esc(c.title||"No name yet")}</span>${c.box?`<small>${esc(c.box)}</small>`:""}</button>`;
+  return `<button class="c" data-id="${c.id}"${picking?` aria-pressed="${i>=0}"`:""}><span class="im"><img src="/api/cards/thumb?id=${c.id}" alt="" loading="lazy"></span>${c.grade?`<span class="tag ${GR[c.grade.call][0]}">${GR[c.grade.call][1]}</span>`:""}${i>=0?`<span class="tick">${i+1}</span>`:""}<span class="t">${esc(c.title||"No name yet")}</span>${c.title&&c.checked===0?`<small>Check this name</small>`:""}${c.box?`<small>${esc(c.box)}</small>`:""}</button>`;
 }
 $("main").onclick=e=>{
   const t=e.target.closest("[data-tab]"), c=e.target.closest("[data-id]");
@@ -191,18 +199,19 @@ async function change(ids,patch){
 /* ---------- one card ---------- */
 function openCard(id){
   const c=cards.find(x=>x.id===id),d=$("card");if(!c)return;
-  let files=null;
+  let files=null;d.dataset.id=id;
   d.innerHTML=`<h2 id="cT">${esc(c.title||"No name yet")}</h2><div class="two">${["front","back"].filter(s=>c[s]).map(s=>`<figure><img src="/_blob/${c[s]}" alt="${s==="front"?"Front":"Back"} of the card"><figcaption>${s==="front"?"Front":"Back"}</figcaption></figure>`).join("")}</div>
   <div class="row"><button id="cSave" disabled>Getting photos…</button><button class="ghost" id="cMark">${c.status==="listed"?"Mark not listed":"Mark listed"}</button></div>
   <p id="cMsg" role="status" class="note"></p>
+  <div id="cId"></div><div id="cGrade"></div>
   <label for="cName">Name</label><input type="text" id="cName" maxlength="120" value="${esc(c.title)}" placeholder="2024 Bowman Chrome Paul Skenes" autocomplete="off">
   <label for="cBox">Where it is</label><input type="text" id="cBox" maxlength="60" value="${esc(c.box)}" placeholder="Box 3" autocomplete="off">
   <div class="row" style="margin-top:14px"><button class="ghost" id="cCopy">Copy name</button><button class="warn" id="cDel">Delete</button><button class="ghost" id="cClose">Close</button></div>`;
   const note=t=>{if($("cMsg"))$("cMsg").textContent=t};
   const save=async()=>{
-    const title=$("cName").value.replace(/\s+/g," ").trim(),box=$("cBox").value.replace(/\s+/g," ").trim();
-    if(title===c.title&&box===c.box)return true;
-    try{await api("PATCH","",{ids:[id],title,box});Object.assign(c,{title,box});$("cT").textContent=title||"No name yet";note("Saved.");return true}catch(e){note(e.message);return false}
+    const typed=$("cName").value.replace(/\s+/g," ").trim(),title=$("cName").value===$("cName").defaultValue?c.title:typed,box=$("cBox").value.replace(/\s+/g," ").trim();
+    if($("cName").value===$("cName").defaultValue&&box===c.box)return true;   // untouched: the name may have been filled in since
+    try{await api("PATCH","",{ids:[id],box,...(title!==c.title?{title}:{})});if(title!==c.title)Object.assign(c,{checked:1,matches:[],grade:null});Object.assign(c,{title,box});showName(c);note("Saved.");return true}catch(e){note(e.message);return false}
   };
   $("cName").onchange=$("cBox").onchange=save;
   const load=()=>filesFor([c]).then(f=>{files=f;$("cSave").disabled=false;$("cSave").textContent="Save to phone"},()=>{$("cSave").disabled=false;$("cSave").textContent="Try again";note("The photos didn't load. Check your connection.")});
@@ -220,7 +229,90 @@ function openCard(id){
   };
   $("cClose").onclick=async()=>{if(await save())d.close()};
   d.onclose=()=>draw();
-  d.showModal();
+  idBox(c);gradeBox(c);
+  if(!d.open)d.showModal();
+  d.scrollTop=0;
+}
+const showName=c=>{$("cT").textContent=c.title||"No name yet";$("cName").value=$("cName").defaultValue=c.title;idBox(c);gradeBox(c)};
+const openIs=c=>$("card").open&&$("card").dataset.id===c.id;
+
+/* ---------- is this the right card? ---------- */
+function idBox(c){
+  const el=$("cId"),can=reader||matcher;
+  if(!unchecked(c)){el.innerHTML=can?`<p><button class="ghost" id="iAgain">Identify again</button></p>`:"";if(can)$("iAgain").onclick=again;return}
+  const opts=c.matches.filter(m=>m.title!==c.title);
+  el.innerHTML=`<div class="box"><h2>${c.title?"Is this the right card?":"Which card is this?"}</h2>${c.title?`<p>${esc(c.title)}</p><div class="row"><button id="iYes">Yes, that's it</button></div>`:""}
+    ${opts.length?`<p class="note">${c.title?"Or pick":"Pick"} one that looks the same, from eBay listings. You can fix the wording below.</p><div class="opts">${opts.map((m,i)=>`<button data-opt="${i}"><img src="${esc(m.image)}" alt="" loading="lazy"><span>${esc(m.title)}</span></button>`).join("")}</div>`:c.title?"":`<p class="note">Nothing found yet. Type its name below${can?", or":"."}</p>`}
+    ${!c.title&&can?`<p><button class="ghost" id="iAgain">Identify it</button></p>`:""}</div>`;
+  const agree=async title=>{
+    const swap=title!==c.title;
+    try{await api("PATCH","",{ids:[c.id],...(swap?{title}:{checked:true})})}catch(e){$("cMsg").textContent=e.message;return}
+    Object.assign(c,{title,checked:1,matches:[]});if(swap)c.grade=null;
+    const next=tab==="check"&&!swap&&list().find(unchecked);       // straight on to the next one to check
+    if(next)return openCard(next.id);
+    showName(c);$("cMsg").textContent="Saved.";
+  };
+  async function again(){
+    const b=$("iAgain");b.disabled=true;b.textContent="Identifying…";$("cMsg").textContent="";
+    try{await identifyOne(c,true);if(!openIs(c))return;showName(c);if(!c.title)$("cMsg").textContent="Couldn't tell which card this is. Type its name below."}
+    catch(e){if(openIs(c)){$("cMsg").textContent=e.message;idBox(c)}}
+  }
+  if($("iYes"))$("iYes").onclick=()=>agree(c.title);
+  if($("iAgain"))$("iAgain").onclick=again;
+  el.querySelectorAll("[data-opt]").forEach(b=>b.onclick=()=>agree(opts[+b.dataset.opt].title));
+}
+
+/* ---------- should it be graded? ---------- */
+// Sold prices and PSA's pop report come from /api/grade; the call is made by grade-math.js, as on /grade.
+const usd=(n,sign)=>(n<0?"−":sign&&n>0?"+":"")+"$"+Math.abs(n).toFixed(Math.abs(n)>=100?0:2);
+function gradeBox(c,state){
+  const el=$("cGrade");
+  if(!c.title){el.innerHTML="";return}
+  if(/\b(PSA|BGS|SGC|CGC|CSG|TAG)\s?\d/i.test(c.title)){el.innerHTML=`<p class="note">This one's already graded.</p>`;return}
+  if(!state){
+    const g=c.grade;
+    el.innerHTML=`<p class="row"><button class="ghost" id="gGo">${g?"Check grading again":"Should I grade it?"}</button></p>${g?`<p class="note">Last answer: ${GR[g.call][1]}, ${usd(g.edge,1)} against selling it raw (${new Date(g.at).toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"})}).</p>`:""}`;
+    $("gGo").onclick=()=>gradeCard(c,{deep:1});return;
+  }
+  if(state.busy){el.innerHTML=`<div class="box"><p role="status">Finding sold prices and the PSA pop report…</p></div>`;return}
+  if(state.error){el.innerHTML=`<div class="box"><p>${esc(state.error)}</p><p><button class="ghost" id="gGo">Try again</button></p></div>`;$("gGo").onclick=()=>gradeCard(c,{deep:1});return}
+  const r=state.r,name=x=>(x.set.replace(/^\w+ Cards /i,"")+" "+x.name).trim();
+  const alts=(r.alternatives||[]).filter(a=>a&&a.id);
+  const pick=alts.length?`<p class="note">${r.card?"Not the same card? Pick the right one:":"PSA lists it under another name. Which one is it?"}</p><div class="opts">${alts.map(a=>`<button class="plain" data-alt="${esc(a.id)}">${esc(name(a))}</button>`).join("")}${r.card?"":`<button class="plain" data-alt="">None of these</button>`}</div>`:"";
+  if(!r.card&&alts.length)el.innerHTML=`<div class="box">${pick}</div>`;
+  else{
+    const v=ggGrade.verdict(r,c.title),P=r.prices||{},N=r.counts||{},m=v.m;
+    const why=!v.call?"":v.call==="Grade"?`On average, grading beats selling it raw by ${usd(m.edge)}.`:v.call==="Borderline"?`Grading only beats selling it raw by about ${usd(m.edge)}.`:`On average, you'd end up ${usd(-m.edge)} behind selling it raw.`;
+    const need=!v.call?"":m.beGem==null||m.beGem>1?"Even a sure PSA 10 wouldn't pay.":m.beGem<=0?"It pays even without a 10.":`It pays if your copy's chance of a 10 is over ${(m.beGem*100).toFixed(0)}%. ${r.pop&&r.pop.total>=20?`PSA gives this card a 10 ${r.pop.gemRate}% of the time.`:""}`;
+    // Prices for what looks like another version: no call until the right one is picked or this one is agreed to.
+    const hold=v.warn&&v.call&&!state.ok;
+    el.innerHTML=`<div class="box">${hold?`<h2>Is this your version?</h2>`:v.call?`<p class="call ${GR[v.call][0]}">${v.call==="Grade"?"Grade it":v.call==="Skip"?"Skip grading":"Borderline"}</p><p>${why} ${need}</p>`:`<h2>Not enough sales to say</h2>`}${v.warn&&!state.ok?`<p class="err">${esc(v.warn)}</p>`:""}${hold?`<p><button id="gSame">It's the same card</button></p>`:""}
+      <table>${[["Raw","raw"],["PSA 10","psa10"],["PSA 9","psa9"],["PSA 8","psa8"]].map(([l,k])=>`<tr><td>${l}</td><td>${P[k]==null?"No sales":usd(P[k])+(N[k]?` <span class="note">(${n1(N[k],"sale")})</span>`:"")}</td></tr>`).join("")}</table>
+      <p class="note">${r.card?`Priced as ${/^https:\/\//.test(r.card.url||"")?`<a href="${esc(r.card.url)}" target="_blank" rel="noopener">${esc(name(r.card))}</a>`:esc(name(r.card))}. `:"Prices are from sold eBay listings with this name. "}${v.notes.map(esc).join(" ")}${v.call?` Counts $${v.o.cost} for grading, $${v.o.ship} shipping and ${v.o.fee}% selling fees. It can't see the card's condition, so check the corners, edges and centering yourself.`:""}</p>
+      ${pick}<p><button class="ghost" id="gCalc">Open in the calculator</button></p></div>`;
+    if(hold)$("gSame").onclick=()=>{gradeBox(c,{r,ok:1});keepGrade(c,v)};
+    $("gCalc").onclick=()=>{try{sessionStorage.setItem("gg-grade-load",JSON.stringify(v.o))}catch(e){}location.href="/grade"};
+  }
+  el.querySelectorAll("[data-alt]").forEach(b=>b.onclick=()=>gradeCard(c,b.dataset.alt?{id:b.dataset.alt}:{}));
+}
+async function keepGrade(c,v){
+  const grade={call:v.call,edge:v.m.edge};
+  try{await api("PATCH","",{ids:[c.id],grade});c.grade={...grade,at:Date.now()}}catch(e){}
+}
+async function gradeCard(c,how){
+  gradeBox(c,{busy:1});const title=c.title;
+  const ask=async how=>{
+    let r;try{r=await fetch("/api/grade?"+new URLSearchParams(how.id?{id:how.id}:{q:title,...how}),{headers:{Authorization:"Bearer "+token}})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
+    const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"The price lookup didn't work. Try again.");return j;
+  };
+  try{
+    let r=await ask(how);
+    if(how.deep&&!r.card&&!(r.alternatives||[]).length)r=await ask({});       // PSA doesn't know it: sold listings by name
+    if(c.title!==title)return;
+    const v=ggGrade.verdict(r,title);
+    if(v.call&&!v.warn)await keepGrade(c,v);
+    if(openIs(c))gradeBox(c,{r});
+  }catch(e){if(openIs(c))gradeBox(c,{error:e.message})}
 }
 
 /* ---------- adding photos ---------- */
@@ -314,32 +406,42 @@ async function upload(){
   busy=false;
   if(err){pics=pairs.flat();review((added.length?`${n1(added.length,"card")} saved. The ones below aren't yet. `:"")+err)}
   else{d.close();tab="have";q="";if($("q"))$("q").value="";say(`${n1(added.length,"card")} saved. You can delete those photos from your phone.`)}
-  if(reader&&added.length)nameCards(added);
+  if(added.length)identify(added);
 }
 window.addEventListener("beforeunload",e=>{if(busy)e.preventDefault()});
 
-/* ---------- naming from the photos ---------- */
-async function nameCards(list){
-  readLeft+=list.length;draw();
+/* ---------- identifying from the photos ---------- */
+// First eBay's photo search suggests a name; then, when it's set up, Claude reads the card itself.
+async function identifyOne(c,again){
+  const im=[],more=again?"&again=1":"";
+  for(const s of ["front","back"])if(c[s])im.push(await createImageBitmap(await fetchPhoto(c[s])));
+  let trouble=null;
+  const take=j=>{for(const k of ["title","matches","checked","grade"])c[k]=j.card[k]};
+  if(matcher)try{take(await api("POST","?match="+c.id+more,b64(paint(im[0],0,0,im[0].width,im[0].height,1000),.85),true))}catch(e){trouble=e}
+  if(reader)try{
+    const H=1100,ws=im.map(b=>b.width*H/b.height),cv=canvas(ws.reduce((a,b)=>a+b,0),H),g=cv.getContext("2d");let x=0;
+    im.forEach((b,i)=>{g.drawImage(b,x,0,ws[i],H);x+=ws[i]});
+    take(await api("POST","?read="+c.id+more,b64(cv,.85),true));trouble=null;
+  }catch(e){trouble=trouble||(matcher?null:e)}
+  im.forEach(b=>b.close&&b.close());
+  if(trouble)throw trouble;
+}
+async function identify(list){
+  if(!reader&&!matcher)return;
+  readLeft+=list.length;draw();let done=0;
   for(const c of list){
-    try{
-      if(cards.includes(c)&&!c.title){
-        const im=[];for(const s of ["front","back"])if(c[s])im.push(await createImageBitmap(await fetchPhoto(c[s])));
-        const H=1100,ws=im.map(b=>b.width*H/b.height),cv=canvas(ws.reduce((a,b)=>a+b,0),H),g=cv.getContext("2d");let x=0;
-        im.forEach((b,i)=>{g.drawImage(b,x,0,ws[i],H);x+=ws[i];if(b.close)b.close()});
-        const {card}=await api("POST","?read="+c.id,b64(cv,.85),true);
-        if(!c.title)c.title=card.title;
-      }
-      readLeft--;
-    }catch(e){readLeft=Math.max(0,readLeft-(list.length-list.indexOf(c)));say(e.message+" The cards are saved; the rest still need names.",true);return}
-    if(!$("card").open)draw();
+    try{if(cards.includes(c)&&unchecked(c))await identifyOne(c)}
+    catch(e){readLeft-=list.length-done;say(e.message+" Your cards are saved. Open To check to try again or name them yourself.",true);return}
+    done++;readLeft--;
+    if(openIs(c)&&unchecked(c)&&$("cName").value===$("cName").defaultValue)showName(c);
+    if(!$("card").open&&!$("review").open)draw();
   }
-  draw();
+  if(!readLeft&&!$("card").open)draw();
 }
 
 (async()=>{
   if(!token)return signin();
-  try{const j=await api("GET","");cards=j.cards;reader=j.reader;shell()}
+  try{const j=await api("GET","");cards=j.cards;reader=j.reader;matcher=j.matcher;shell()}
   catch(e){if(!$("main").querySelector(".empty"))$("main").innerHTML=`<p class="err">${esc(e.message)}</p>`}
 })();
 </script>
