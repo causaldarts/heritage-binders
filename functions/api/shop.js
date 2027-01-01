@@ -1,4 +1,4 @@
-// Public "For sale" page: everything Nolan has live on eBay, for anyone (no sign-in).
+// Public "For sale" page: everything the owner has live on eBay, for anyone (no sign-in).
 // GET /api/shop -> { items: [...], total, at, seller, sold, featured: [eBay item numbers] }
 // POST /api/shop { featured: [...] } (owner) sets the Featured cards shown above the rest.
 // Whose listings: the EBAY_SELLER setting (an eBay user name) if set; otherwise the eBay account
@@ -52,8 +52,8 @@ async function recentSold(env) {
   } catch { return []; }
 }
 
-// Featured cards: Nolan picks them on /shop when signed in. Kept apart from the 10-minute eBay list so a
-// change shows at once. Stored as eBay item numbers, in his order; ones that sell or end just drop out.
+// Featured cards: the owner picks them on /shop when signed in. Kept apart from the 10-minute eBay list so a
+// change shows at once. Stored as eBay item numbers, in the owner's order; ones that sell or end just drop out.
 const FEATURED_KEY = "shop/featured";
 const MAX_FEATURED = 12;
 const featuredIds = async (env) => ((await getDoc(env, FEATURED_KEY)) || {}).ids || [];

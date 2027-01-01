@@ -38,7 +38,7 @@ export const csCard = (c, specId) => ({
   url: /^https:\/\/www\.psacard\.com\//.test(c?.populationUrl || "") ? c.populationUrl : "",
 });
 
-// ---------- daily limits (Nolan, 2026-12-21) ----------
+// ---------- daily limits (set 2026-12-21) ----------
 // Owner: no limit. A consignment friend: COMPSNIPER_FRIEND_DAILY lookups (50) each. Guests: COMPSNIPER_GUEST_DAILY
 // (100) in one pool shared by everyone on every guest code. Days turn over at midnight Central.
 // A lookup is one press of Comps, Look up or "Go deeper" that reached CompSniper; saved answers cost nothing and

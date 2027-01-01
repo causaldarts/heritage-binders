@@ -103,7 +103,7 @@ test("a cancelled sale brings the card back", async () => {
 
 test("a CollX order saved as the owner's own comes off, two cards at once, money shared to the cent", async () => {
   const { e, own } = await loaded();
-  const r = await consignPost({ env: e, request: new Request("https://x/api/consign", { method: "POST", headers: { authorization: "Bearer " + (await makeToken(e)) }, body: JSON.stringify({ action: "addCollxSales", sales: [{ order: "AB1", friendId: "nolan", title: "2024 Bowman Joe Twin Auto; 2025 Bowman Chrome Jose Star Auto Refractor /499", sale: "30.01", received: "27.01", soldAt: "2099-01-01" }] }) }) });
+  const r = await consignPost({ env: e, request: new Request("https://x/api/consign", { method: "POST", headers: { authorization: "Bearer " + (await makeToken(e)) }, body: JSON.stringify({ action: "addCollxSales", sales: [{ order: "AB1", friendId: "mine", title: "2024 Bowman Joe Twin Auto; 2025 Bowman Chrome Jose Star Auto Refractor /499", sale: "30.01", received: "27.01", soldAt: "2099-01-01" }] }) }) });
   assert.equal(r.status, 200);
   let s = await call(e, null, "?saved=1"); const m = C.matchSales(own(s), s.sales); assert.equal(m.sure[0].ids.length, 2);
   s = await call(e, { action: "match", matches: m.sure });

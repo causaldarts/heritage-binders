@@ -34,5 +34,5 @@ export async function onRequestPost({ request, env }) {
     if (g) { await attempt.undo(); await logSignIn(env, request, "guest", g.name); return json({ token: await makeGuestToken(env, g), role: "guest", name: g.id === SHARED_GUEST ? "" : g.name }); }
   }
   await failedTry(env);
-  return json({ error: body.friends ? "That code doesn't work. Check it with Nolan." : "wrong password" }, 401);
+  return json({ error: body.friends ? "That code doesn't work. Check it with whoever gave it to you." : "wrong password" }, 401);
 }
