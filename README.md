@@ -68,6 +68,12 @@ binder page only downloads the cards on it.
 - **Sales.** eBay sales come from the `/consign` connection; CollX sales from its sorter, when one of the owner's own is saved with the
   card's name. A sale that clearly names one card takes one copy off by itself (first bought goes first), with a *Put it back*
   button. Anything less clear is asked about. A cancelled eBay order puts the card back.
+- **Purchases** (`functions/_lib/buys.js`). eBay ones come from the account's own orders, through the same connection (GetOrders as the
+  buyer, 90 days back at most), and each listing is read once for its category, player and photos. A single card is added by itself;
+  lots, sets and boxes are asked about, and so are cards bought before the list was first loaded. The cost is price, shipping and tax,
+  shared over an order by price. CollX has no connection, so *Connect CollX* makes a small Google Apps Script for the Gmail that gets
+  CollX's order confirmations; it posts them to `/api/buys` with a key that can only add purchases. Up to 4 photos a card are
+  copied to this site, since eBay drops them after a sale. A card that is on the list too isn't added twice.
 
 ## Card photo library (`/cards`, owner only)
 - **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts

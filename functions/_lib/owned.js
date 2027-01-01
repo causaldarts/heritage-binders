@@ -8,8 +8,20 @@ export async function ownedDb(env) {
     net INTEGER, sale_key TEXT, added INTEGER NOT NULL, updated INTEGER NOT NULL)`);
   // The owner's own CollX sales, by card name (CollX has no connection, so these come from the CollX sorter on /consign).
   await ensure(env, "CREATE TABLE IF NOT EXISTS owned_collx (key TEXT PRIMARY KEY, title TEXT NOT NULL, sale INTEGER, net INTEGER, sold_at INTEGER NOT NULL)");
+  // Bought on eBay or CollX (buys.js): what came in, and the listing's photos on the card it became.
+  await ensure(env, `CREATE TABLE IF NOT EXISTS owned_buys (key TEXT PRIMARY KEY, platform TEXT NOT NULL, item TEXT, title TEXT NOT NULL, player TEXT, qty INTEGER NOT NULL DEFAULT 1,
+    cost INTEGER, at INTEGER NOT NULL, cat TEXT, pics TEXT, looked INTEGER NOT NULL DEFAULT 0, done TEXT NOT NULL DEFAULT '', dead INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL)`);
+  await addColumns(env);
   // Sales the owner said weren't from the collection.
   return ensure(env, "CREATE TABLE IF NOT EXISTS owned_skips (key TEXT PRIMARY KEY)");
+}
+const widened = new WeakSet();
+async function addColumns(env) {
+  if (widened.has(env.DB)) return;
+  const have = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('owned')").all()).results.map((r) => r.name));
+  for (const [n, t] of [["photos", "TEXT"], ["buy_key", "TEXT"], ["photo_try", "INTEGER NOT NULL DEFAULT 0"]])
+    if (!have.has(n)) await env.DB.prepare(`ALTER TABLE owned ADD COLUMN ${n} ${t}`).run().catch((e) => { if (!/duplicate/i.test(e.message)) throw e; });
+  widened.add(env.DB);
 }
 export async function saveOwnCollx(env, rows) {
   const n = {}, list = rows.map((r) => ({ ...r, key: "collx:" + r.order + "#" + (n[r.order] = (n[r.order] || 0) + 1) })).filter((r) => r.title);
