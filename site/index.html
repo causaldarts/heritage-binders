@@ -69,6 +69,8 @@ h2 span{display:inline-block;background:var(--navy);color:var(--paper);padding:6
 .ledger .v em{display:inline;margin-left:8px;font:600 .8rem var(--cond);font-style:normal;letter-spacing:.1em;text-transform:uppercase;color:var(--red)}
 .ledger .v em:empty{display:none}
 .ledger a:hover .k,.ledger a:focus-visible .k{color:var(--red);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.ledger .also{display:block;padding:0 0 10px;font-size:.95rem;text-align:right;text-decoration:none}
+.ledger .also span{text-decoration:underline;text-underline-offset:3px;color:var(--navy);font-weight:600}
 .ledger li.big .k{font-size:1.9rem;color:var(--red)}
 .ledger li.big a:hover .k{color:var(--navy)}
 .trivia{margin:0;padding:10px 16px 12px;border-top:2px solid var(--navy);font-size:.9rem;color:var(--ink)}
@@ -83,6 +85,9 @@ h2 span{display:inline-block;background:var(--navy);color:var(--paper);padding:6
 .fresh a:nth-child(even) .p{transform:rotate(2deg)}
 .fresh .n{display:-webkit-box;margin-top:16px;font-size:.76rem;line-height:1.25;color:var(--muted);-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .fresh a:hover .ph,.fresh a:focus-visible .ph{border-color:var(--navy)}
+.fresh .n{min-height:2.5em}
+.fresh .hold .ph{background:var(--stock)}
+#fresh h2{margin-top:0}#fresh{margin-bottom:30px}
 .more-link{display:inline-block;margin-top:14px;font:700 1rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--red)}
 @media (max-width:640px){.fresh{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
@@ -104,6 +109,7 @@ footer .owner a{color:var(--navy)}
   .sub{grid-column:1/-1}
   .ledger a{grid-template-columns:1fr auto}
   .ledger .dots{display:none}
+  .ledger .also{text-align:left}
   .ledger .v{grid-column:1/-1;text-align:left;font-size:.9rem;color:var(--muted)}
   .ledger li.big .k{font-size:1.6rem}
   .ledger .v em{display:block;margin-left:0}
@@ -122,9 +128,9 @@ footer .owner a{color:var(--navy)}
 @media (max-width:620px){.doors{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.fresh .ph{transition:none}}
 </style>
-<script src="/gg-bar.js" defer></script>
 </head>
 <body>
+<script src="/gg-bar.js"></script>
 <main class="wrap">
   <header class="mast">
     <img class="logo" src="/brand/logo-plate.svg" width="150" height="168" alt="Gavel &amp; Glove, sports cards and collectibles">
@@ -136,11 +142,16 @@ footer .owner a{color:var(--navy)}
   </header>
   <div class="rule" aria-hidden="true"></div>
 
+  <section id="fresh" aria-labelledby="fT">
+    <h2 id="fT"><span>Just listed</span></h2>
+    <div class="fresh" id="freshRow" aria-busy="true"><span class="hold"><span class="ph"></span><span class="n"></span></span><span class="hold"><span class="ph"></span><span class="n"></span></span><span class="hold"><span class="ph"></span><span class="n"></span></span><span class="hold"><span class="ph"></span><span class="n"></span></span><span class="hold"><span class="ph"></span><span class="n"></span></span><span class="hold"><span class="ph"></span><span class="n"></span></span></div>
+    <a class="more-link" href="/shop">See everything for sale</a>
+  </section>
+
   <nav class="back" aria-label="Gavel &amp; Glove elsewhere">
     <p class="back-head">Where to find the cards <small>Shop · Follow · Browse</small></p>
     <ul class="ledger">
-      <li class="big"><a href="/shop"><span class="k">For sale</span><span class="dots"></span><span class="v">Every card listed right now<em id="sStat"></em></span></a></li>
-      <li><a href="https://www.ebay.com/str/mythicdugout" rel="noopener"><span class="k">eBay store</span><span class="dots"></span><span class="v">Auctions and Buy It Now · Mythic Dugout</span></a></li>
+      <li class="big"><a href="/shop"><span class="k">For sale</span><span class="dots"></span><span class="v">Every card listed right now<em id="sStat"></em></span></a><a class="also" href="https://www.ebay.com/str/mythicdugout" rel="noopener">or browse them in the <span>eBay store</span></a></li>
       <li><a href="https://www.instagram.com/gavel_and_glove/" rel="noopener"><span class="k">Instagram</span><span class="dots"></span><span class="v">@gavel_and_glove · pulls, sales and DMs</span></a></li>
       <li><a href="https://share.collx.app/MythicDugout" rel="noopener"><span class="k">CollX</span><span class="dots"></span><span class="v">The collection and cards for sale · MythicDugout</span></a></li>
       <li><a href="/heritage"><span class="k">Heritage binders</span><span class="dots"></span><span class="v">Every Topps Heritage set, 2001 to 2026<em id="hStat"></em></span></a></li>
@@ -157,12 +168,6 @@ footer .owner a{color:var(--navy)}
   <section id="featH" hidden aria-labelledby="fhT">
     <h2 id="fhT"><span>Featured</span></h2>
     <div class="fresh" id="featRow"></div>
-  </section>
-
-  <section id="fresh" hidden aria-labelledby="fT">
-    <h2 id="fT"><span>Just listed</span></h2>
-    <div class="fresh" id="freshRow"></div>
-    <a class="more-link" href="/shop">See everything for sale</a>
   </section>
 
   <section aria-labelledby="cT">
@@ -188,25 +193,24 @@ try{const t=localStorage.getItem("heritage-owner-token")||"",f=(localStorage.get
   if(owner||friend)aw.querySelector(".lock").textContent="Open";
   if(owner){cs.href="/consign";cs.querySelector("b").textContent="Consignments";cs.querySelector("span").textContent="Friends' cards, sales and payouts.";cs.querySelector(".lock").textContent="Open"}
   else if(friend&&f[0]==="f"){cs.href="/friend";cs.querySelector(".lock").textContent="Open"}
-  else if(friend)cs.querySelector(".lock").textContent="Not on your code";
+  else if(friend){cs.remove();document.querySelector(".doors").style.gridTemplateColumns="1fr"}   // a guest code has no consignment page
 }catch(e){}
 // How many cards are listed right now, for the For Sale tile.
-fetch("/api/shop").then(r=>r.ok?r.json():null).then(d=>{
+fetch("/api/shop",AbortSignal.timeout?{signal:AbortSignal.timeout(20000)}:{}).then(r=>r.ok?r.json():null).then(d=>{
   const n=d&&d.items?d.items.length:0;
   if(n)document.getElementById("sStat").textContent=n+" card"+(n==1?"":"s")+" up now";
   const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const money=v=>new Intl.NumberFormat("en-US",{style:"currency",currency:"USD"}).format(v||0);
-  const tile=i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="p">${money(i.price)}</span></span><span class="n">${esc(i.title)}</span></a>`;
+  const tile=i=>`<a href="${esc(i.url)}" rel="noopener" target="_blank" aria-label="${esc(i.title)}, ${money(i.price)}"><span class="ph"><img src="/api/img?u=${encodeURIComponent(String(i.image).replace(/\/s-l\d+\./,"/s-l300."))}" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="p">${money(i.price)}</span></span><span class="n">${esc(i.title)}</span></a>`;
   // Featured: the cards picked on /shop, in that order.
   const byId=new Map((d&&d.items||[]).map(i=>[String(i.id).split("|")[1]||String(i.id),i]));
   const feat=(d&&d.featured||[]).map(id=>byId.get(id)).filter(i=>i&&i.image).slice(0,6);
   if(feat.length){document.getElementById("featRow").innerHTML=feat.map(tile).join("");document.getElementById("featH").hidden=false}
   const newest=(d&&d.items||[]).filter(i=>i.image).sort((a,b)=>(Date.parse(b.listedAt)||0)-(Date.parse(a.listedAt)||0)).slice(0,6);
-  if(newest.length>=3){
-    document.getElementById("freshRow").innerHTML=newest.map(tile).join("");
-    document.getElementById("fresh").hidden=false;
-  }
-}).catch(()=>{});
+  const row=document.getElementById("freshRow");row.removeAttribute("aria-busy");
+  if(newest.length>=3)row.innerHTML=newest.map(tile).join("");
+  else document.getElementById("fresh").hidden=true;
+}).catch(()=>{document.getElementById("fresh").hidden=true});
 // Live card count for the Heritage binders, if the server answers.
 fetch("/api/summary").then(r=>r.ok?r.json():null).then(d=>{
   if(!d||!d.counts)return;

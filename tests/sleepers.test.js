@@ -177,3 +177,17 @@ test("ending soonest with bids drops no-bid listings and reads 200 at a time", a
   assert.equal(r.next, 200);
   assert.ok(seen.some((p) => p.limit === "200" && p.sort === "endingSoonest"));
 });
+
+test("a near-miss name that is another real player isn't called a misspelling", async () => {
+  const handler = (p) => p.fieldgroups === "ASPECT_REFINEMENTS" ? { refinement: { aspectDistributions: [{ localizedAspectName: "Player/Athlete", aspectValueDistributions: [
+    { localizedAspectValue: "Jackson Chourio" }, { localizedAspectValue: "Jaison Chourio" }] }] } }
+    : { itemSummaries: [item(1, "2024 Bowman Chrome Jaison Chourio 1st"), item(2, "2024 Bowman Chrome Jakson Chourio 1st"), item(3, "Jackson & Jaison Chourio dual")] };
+  const seen = fakeEbay(handler), ebay = globalThis.fetch;
+  globalThis.fetch = async (url) => String(url).includes("statsapi.mlb.com")
+    ? new Response(JSON.stringify({ people: [{ fullName: "Jaison Chourio" }] })) : ebay(url);
+  const r = await sleeperSearch(env, { player: "Jackson Chourio", sport: "Baseball", kw: "real-name test" });
+  assert.deepEqual(r.items.filter((x) => x.finds.some((f) => f.kind === "typo")).map((x) => x.title), ["2024 Bowman Chrome Jakson Chourio 1st"]);
+  assert.ok(!seen.some((p) => (p.aspect_filter || "").includes("Jaison")));
+  const s = await searchBoxes(env, { player: "Jackson Chourio", net: "broad" });
+  assert.deepEqual(s.items.map((x) => x.finds.length), [0, 1, 0]);
+});

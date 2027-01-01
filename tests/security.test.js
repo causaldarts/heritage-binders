@@ -139,7 +139,7 @@ test("shared code: one code, two people, one pool; new code signs both out; no c
   assert.equal(again.length, 1); assert.equal(again[0].login, g.login);
   const a = await run(login, e, { password: g.login, friends: true }, { ip: "5.5.5.5" }), b = await run(login, e, { password: g.login, friends: true }, { ip: "6.6.6.6" });
   assert.equal(a.role, "guest");
-  globalThis.fetch = async (u) => new Response(JSON.stringify(String(u).includes("oauth2") ? { access_token: "t" } : { title: "2024 Bowman Chrome Jane Doe Auto", items: [] }));
+  globalThis.fetch = async (u) => new Response(JSON.stringify(String(u).includes("oauth2") ? { access_token: "t" } : { title: "2024 Bowman Chrome Jane Doe Auto " + (String(u).match(/\/item\/(\d)/) || [])[1], items: [] }));
   const sold = (t, id) => run(auctions, e, null, { token: t, url: "https://x.com/api/auctions?sold=" + id });
   assert.equal((await sold(a.token, "123456789012")).usage.left, 1);
   assert.equal((await sold(b.token, "223456789012")).usage.left, 0);

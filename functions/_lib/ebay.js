@@ -3,6 +3,7 @@
 // The Browse API only shows live listings; sold prices come from links to eBay's own sold search.
 import { hobbyTypos, nameJoined, nameParts, nameTypos } from "./typos.js";
 import { broadQuery, fitScore, gloveScore, narrowKeep } from "./fit.js";
+import { nearNames, realPlayers, swapped } from "./players.js";
 export const SPORTS_CARD_SINGLES = "261328";   // eBay category: Sports Trading Card Singles
 
 let cached = null;                              // { token, exp } kept while the function instance lives
@@ -107,7 +108,7 @@ export function searchPieces(f) {
   const extra = want.join(" ");
   const type = f.type === "bin" ? "FIXED_PRICE" : f.type === "all" ? "AUCTION|FIXED_PRICE" : "AUCTION";
   const filter = ["buyingOptions:{" + type + "}"];
-  const max = f.max !== "" && f.max != null && isFinite(+f.max) ? Math.max(0, +f.max) : null;
+  const max = f.max !== "" && f.max != null && +f.max > 0 && isFinite(+f.max) ? +f.max : null;
   if (max != null) filter.push("price:[.." + max + "]", "priceCurrency:USD");
   const sorts = { ending: "endingSoonest", bids: "endingSoonest", new: "newlyListed", low: "price", high: "-price", fit: "", glove: "" };   // fit: eBay's best match, then ours
   const drop = String(f.exclude || "").toLowerCase().split(/[\s,]+/).filter(Boolean);
@@ -144,13 +145,14 @@ export async function searchBoxes(env, f) {
     return { player, list, total: j.total ?? list.length, next: !!j.next };
   });
   const done = await Promise.all(runs);
+  const real = await realPlayers(done.flatMap((r) => (r.player ? nearNames(r.list.map((it) => it.title), r.player) : [])));
   const seen = new Set();
   const items = [];
   for (const r of done) for (const it of r.list.map(summarize)) {
     if (seen.has(it.id) || !p.keep(it)) continue;
     if (p.net === "narrow" && !narrowKeep(it.title, r.player, p.want)) continue;
     seen.add(it.id);
-    it.finds = titleFinds(it.title, r.player);
+    it.finds = titleFinds(it.title, r.player, real);
     items.push(p.fit(it, r.player));
   }
   if (done.length > 1 || f.sort === "fit" || f.sort === "glove") items.sort(sorter(f.sort));
@@ -186,10 +188,12 @@ export const sorter = (s) => (a, b) =>
   : String(a.endsAt || "9").localeCompare(String(b.endsAt || "9"));
 
 // Spelling slips in a title that hide it from normal searches (shown as tags on each listing).
-export function titleFinds(title, player) {
+// real: names that belong to another player (realPlayers), so they aren't slips.
+export function titleFinds(title, player, real = new Set()) {
   const out = [];
   if (player) {
-    for (const t of nameTypos(title, player)) out.push({ kind: "typo", text: "Name misspelled: \u201c" + t.wrong + "\u201d" });
+    const typos = nameTypos(title, player);
+    if (typos.length && !real.has(swapped(player, typos))) for (const t of typos) out.push({ kind: "typo", text: "Name misspelled: \u201c" + t.wrong + "\u201d" });
     if (nameJoined(title, player)) out.push({ kind: "typo", text: "Name run together" });
   }
   for (const t of hobbyTypos(title, nameParts(player || ""))) out.push({ kind: "typo", text: "\u201c" + t.wrong + "\u201d for " + t.right });
@@ -260,7 +264,34 @@ export const SHOP_SPORTS = [
   { key: "soccer", aspect: /soccer|^football \(soccer\)$/i, title: /\b(soccer|premier league|mls|uefa|fifa|bundesliga|la liga)\b/i },
   { key: "racing", aspect: /racing|nascar|motor|formula/i, title: /\b(nascar|racing|daytona|formula 1|f1)\b/i },
 ];
-export const sportFromTitle = (t) => (SHOP_SPORTS.find((s) => s.title.test(t || "")) || {}).key || "";
+// A sport named in the title wins over a brand: "2024 Topps Heritage Football" is football, though Heritage is mostly baseball.
+export const sportFromTitle = (t) => (/\bbaseball\b/i.test(t || "") ? "baseball"
+  : (SHOP_SPORTS.slice(1).find((s) => s.title.test(t || "")) || SHOP_SPORTS.find((s) => s.title.test(t || "")) || {}).key || "");
+export const sportFromAspect = (v) => (v ? (SHOP_SPORTS.find((s) => s.aspect.test(v)) || {}).key || "other" : "");
+
+// What only the full listing says, for the For Sale page: sport, player, shipping cost, condition.
+// ids: eBay item numbers, 20 to a request. Returns { itemNumber: { sport, player, shipping, shipType, condition } };
+// listings eBay doesn't answer for (or a request that fails) are left out.
+export async function listingDetails(env, ids) {
+  const out = {}, groups = [];
+  for (let i = 0; i < ids.length; i += 20) groups.push(ids.slice(i, i + 20));
+  const token = groups.length ? await appToken(env) : "";
+  const one = async (g) => {
+    try {
+      const r = await fetch("https://api.ebay.com/buy/browse/v1/item/?item_ids=" + encodeURIComponent(g.map((x) => "v1|" + x + "|0").join(",")), {
+        headers: { authorization: "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" } });
+      if (!r.ok) return;
+      for (const it of (await r.json()).items || []) {
+        const a = (n) => (it.localizedAspects || []).find((x) => x.name === n)?.value || "";
+        const s = it.shippingOptions?.[0], cost = s?.shippingCost?.value;
+        out[it.legacyItemId || String(it.itemId).split("|")[1]] = { sport: sportFromAspect(a("Sport")), player: a("Player/Athlete") || a("Player"),
+          shipping: cost != null ? +cost : null, shipType: s?.shippingCostType || "", condition: it.condition || "" };
+      }
+    } catch {}
+  };
+  for (let i = 0; i < groups.length; i += 6) await Promise.all(groups.slice(i, i + 6).map(one));
+  return out;
+}
 
 // { legacyItemId: sportKey } for one seller's live card singles, from eBay's Sport refinement.
 export async function sellerSports(env, seller) {

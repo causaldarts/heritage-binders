@@ -102,17 +102,27 @@ dialog{max-height:calc(100dvh - 24px)}
 .dlg{max-height:calc(100dvh - 26px);overflow:auto;padding-bottom:0}
 .dlg .actions{position:sticky;bottom:0;background:var(--surface);padding:10px 0 14px;margin-top:10px;border-top:1px solid var(--line)}
 .fsearch{flex:1;min-width:150px}
-/* Same printed card-shop look as the public pages: flat paper, square corners, offset shadow. */
+/* The card-shop look of the public pages: flat paper with grain, square corners, navy frames, tabbed headings. */
+:root{--paper:#f3ebda;--stock:#ecdfc1;--surface:#fffdf7;--line-2:#b9a77f;--muted:#6a604e;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");}
 html{background:var(--paper)}
-body{background:var(--paper)}
-.box,.fr,.row,.empty,dialog,table.pay,.calc,.err,.ok{border-radius:2px}
-.box,.fr{box-shadow:3px 3px 0 rgba(31,58,95,.12)}
-button,.btn,.tab,input,select,textarea,.row .ph,.code,.st{border-radius:2px}
+body{background:var(--grain),var(--paper)}
+header{padding:10px 18px;border-bottom:3px solid var(--navy);box-shadow:0 2px 0 var(--paper),0 4px 0 var(--red);background:var(--paper);backdrop-filter:none}
+.box,.fr,.row,.empty,dialog,table.pay,.calc,.err,.ok,button,.btn,.tab,input,select,textarea,.row .ph,.code,.st{border-radius:0}
+button.ghost,.btn.ghost,.tab{border:1.5px solid var(--navy)}
+.box{background:var(--grain),var(--stock);border:2px solid var(--navy);box-shadow:none}
+.fr{border:1px solid var(--line-2);border-left:6px solid var(--navy);box-shadow:3px 3px 0 rgba(31,58,95,.14)}
+.fr.owes{border-left-color:var(--mustard)}
+.row{border-color:var(--line-2)}.row .ph{background:var(--stock)}
+.calc{background:var(--stock)}
+h2{font-size:1.2rem;line-height:1;letter-spacing:.08em;border-bottom:3px solid var(--navy);padding-bottom:6px}
+h2::after{display:none}
+.signin h2{border:0}
+dialog{border:2px solid var(--navy)}
 @media (max-width:620px){.row{grid-template-columns:auto 48px 1fr}.row.noch{grid-template-columns:48px 1fr}.row .r{grid-column:1/-1;flex-direction:row;justify-content:flex-end;align-items:center}.row .ph{width:48px;height:48px}.two{grid-template-columns:1fr}}
 </style>
-<script src="/gg-bar.js" defer></script>
 </head>
 <body>
+<script src="/gg-bar.js"></script>
 <header>
   <a href="/"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a>
   <h1><small>Gavel &amp; Glove</small>Consignments</h1>
@@ -153,7 +163,7 @@ let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().
 
 async function api(path,opt={}){
   const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
-  const r=await fetch(path,Object.assign({},opt,{headers:h}));
+  let r;try{r=await fetch(path,Object.assign({},opt,{headers:h}))}catch(e){throw new Error("The connection dropped before the site answered. Check your signal and try again."+(/"once"/.test(opt.body||"")?" It's safe to tap again: this can't be recorded twice.":""))}
   const j=await r.json().catch(()=>({}));
   if(r.status===401&&path!=="/api/login"){setToken(null);showSignin();throw new Error("sign in")}
   if(!r.ok)throw new Error(j.error||("Request failed ("+r.status+")"));
@@ -185,7 +195,7 @@ async function act(body,msg){
   try{D=await api("/api/consign",{method:"POST",body:JSON.stringify(body)});flash=msg||"";render();return true}
   catch(e){if(e.message!=="sign in")alertBox(e.message);return false}
 }
-function alertBox(m){const el=document.querySelector("#form .err");if(el&&$("dlg").open){el.textContent=m;el.hidden=false}else{flash="!"+m;render()}}
+function alertBox(m){const el=document.querySelector("#form .err");if(el&&$("dlg").open){el.textContent=m;el.hidden=false;el.scrollIntoView({block:"center"})}else{flash="!"+m;render()}}
 
 function syncBox(){
   const e=D.ebay;
@@ -350,11 +360,12 @@ function collxBox(){
 function beforeOf(f){return unpaidOf(f).filter(i=>i.soldAt<D.trackerFrom)}
 function beforeBtn(f){const b=beforeOf(f);return b.length?`<button class="ghost sm" data-before="${f.id}" title="Record that you already paid these ${b.length} older sales">Paid before (${b.length})</button>`:""}
 function addSaleForm(f){
+  const once=onceId();
   dialog(`<h3>Add a sale for ${esc(f.name)}</h3><p class="muted" style="margin:0">For a card that sold off eBay (CollX, in person) and isn't on their list. eBay sales come in on their own.</p>
   <label class="fl">Card<input name="title" required maxlength="200" placeholder="2024 Topps Chrome Jane Doe RC"></label>
   <div class="two"><label class="fl">Where<select name="platform"><option value="collx">CollX</option><option value="other">Other / in person</option><option value="ebay">eBay</option></select></label><label class="fl">Date sold<input name="soldAt" type="date" value="${new Date().toLocaleDateString("en-CA")}"></label></div>
   <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" min="0" placeholder="optional"></label><label class="fl">Received after fees<input name="received" type="number" step="0.01" min="0" required></label></div>`,
-  fd=>act({action:"addSale",friendId:f.id,...fd},"Sale added."));
+  fd=>act({action:"addSale",once,friendId:f.id,...fd},"Sale added."));
 }
 function taxCsv(){
   const {rows,t,sent}=taxData(taxYear);
@@ -406,10 +417,12 @@ function friendHtml(f){
   <h2>Payments</h2>${pays.length?`<table class="pay">${pays.map(p=>`<tr><td>${day(p.paidAt)}</td><td>${esc(p.method)}${p.note?" · "+esc(p.note):""}</td><td class="n">${$$(p.amount)}</td><td style="text-align:right"><button class="danger sm" data-undo="${p.id}">Undo</button></td></tr>`).join("")}</table>`:`<p class="muted">None yet.</p>`}`;
 }
 
+// One id per open form: if a save is sent twice, the site sees it's the same one.
+const onceId=()=>crypto.randomUUID?crypto.randomUUID():[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
 function dialog(html,onSubmit){
   $("form").innerHTML=html+`<p class="err" hidden></p><div class="actions"><button type="button" class="ghost" id="dx">Cancel</button><button id="dok">Save</button></div>`;
   $("dx").onclick=()=>$("dlg").close();
-  $("form").onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData($("form")));$("dok").disabled=true;const ok=await onSubmit(fd);$("dok").disabled=false;if(ok)$("dlg").close()};
+  $("form").onsubmit=async e=>{e.preventDefault();const fd=Object.fromEntries(new FormData($("form")));$("dok").disabled=true;const er=$("form").querySelector(".err");if(er)er.hidden=true;const ok=await onSubmit(fd);$("dok").disabled=false;if(ok)$("dlg").close()};
   $("dlg").showModal();
 }
 function friendForm(f){
@@ -488,7 +501,7 @@ function memoFor(f,cards,amount){
   return head+(full.length?"":"part payment, ")+text+(full.length&&part?" + part of 1 more":"");
 }
 function payForm(f){
-  const owed=Math.max(0,f.totals.owed),cards=unpaidOf(f);
+  const owed=Math.max(0,f.totals.owed),cards=unpaidOf(f),once=onceId();
   dialog(`<h3>Pay ${esc(f.name)}</h3><p class="muted" style="margin:0">Owed now: <b>${$$(owed)}</b></p>
   ${cards.length?`<table class="pay paylist">${cards.map(c=>`<tr><td>${esc(c.title)}<div class="muted">${PLAT[c.platform]||""} · sold ${day(c.soldAt)} for ${$$(c.sale)}</div></td><td class="n">${$$(c.payout)}</td></tr>`).join("")}</table>`:""}
   <div class="two"><label class="fl">Amount<input name="amount" type="number" step="0.01" min="0.01" required value="${dol(owed)}"></label><label class="fl">Their Venmo<input name="venmo" placeholder="@username" value="${esc(f.venmo)}"></label></div>
@@ -500,7 +513,7 @@ function payForm(f){
     if(!overOk(+fd.amount))return false;
     const v=venmoUser(fd.venmo);
     if(v!==venmoUser(f.venmo))await api("/api/consign",{method:"POST",body:JSON.stringify({action:"updateFriend",id:f.id,venmo:v?"@"+v:""})}).catch(()=>{});
-    return act({action:"markPaid",friendId:f.id,amount:fd.amount,method:fd.method,note:fd.note,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},`Recorded ${$$(Math.round(+fd.amount*100))} to ${f.name}.`);
+    return act({action:"markPaid",once,friendId:f.id,amount:fd.amount,method:fd.method,note:fd.note,paidAt:fd.paidAt?fd.paidAt+"T12:00:00":""},`Recorded ${$$(Math.round(+fd.amount*100))} to ${f.name}.`);
   });
   $("dok").textContent="Mark paid";
   const F=$("form").elements;
