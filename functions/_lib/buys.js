@@ -4,11 +4,12 @@
 // owned_buys keeps every purchase seen. done: '' = not decided yet, added = in the collection, have = it was already there,
 // no = left out, kept = refunded but still here. The page decides which is which (matchBuys in site/collection-math.js).
 import { getDoc, putDoc } from "./auth.js";
-import { cdb, userToken, cents, signInMode, unxml } from "./consign.js";
-import { compareBought, either, newBought, pairUp } from "./ebaynew.js";
-import { browseListing, warmUp } from "./listing.js";
+import { cdb, userToken, cents, unxml } from "./consign.js";
 import { ownedDb } from "./owned.js";
 import { PHOTO_TYPES, putPhoto, deletePhoto } from "./photos.js";
+import { signInMode } from "./consign.js";
+import { compareBought, either, newBought, pairUp } from "./ebaynew.js";
+import { browseListing, warmUp } from "./listing.js";
 
 const KEY = "owned/buys", DAY = 864e5, MAX_PICS = 4;
 export const MAIL = "owned/mail";
