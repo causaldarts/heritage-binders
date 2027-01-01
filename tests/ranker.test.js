@@ -74,3 +74,27 @@ test("the site keeps the setup, the stats and the owner's prices, for the owner 
   let got = await call(e, "GET", ""); assert.equal(got.prices[1].p, 41.26); assert.equal(got.setup.list[1].f, 150); assert.equal(got.stats.season, 2026);
   await call(e, "POST", "", { id: 1, price: null }); got = await call(e, "GET", ""); assert.deepEqual(got.prices, {});
 });
+
+test("30-day windows end today or on a level's last day", () => {
+  assert.equal(M.trendSeason({ season: 2026, weight: 1 }), 2026); assert.equal(M.trendSeason({ season: 2027, weight: 0.2 }), 2026);
+  const leagues = { leagues: [{ id: 123, seasonDateInfo: { regularSeasonEndDate: "2026-09-06" } }, { id: 121, seasonDateInfo: { regularSeasonEndDate: "2026-07-23" } }] };
+  const at = (now) => M.windowUrls(2026, leagues, now).map((w) => [w.last, w.prev].map((u) => /startDate=(.*?)&endDate=(.*?)&/.exec(u).slice(1).join(" ")));
+  assert.deepEqual(at(Date.UTC(2027, 0, 1))[3], ["2026-08-08 2026-09-06", "2026-07-09 2026-08-07"]);
+  assert.equal(at(Date.UTC(2026, 7, 1, 12))[3][0], "2026-07-03 2026-08-01"); assert.equal(at(Date.UTC(2026, 7, 1, 12))[4][0], "2026-06-24 2026-07-23");
+});
+
+test("trends add up levels, skip rookie ball once a player is above it, and need enough trips to the plate", () => {
+  const w = (rookie, last, prev) => ({ rookie, last: { stats: [{ splits: last }] }, prev: { stats: [{ splits: prev }] } });
+  const s = (id, pa, hits, hr) => ({ player: { id }, stat: { plateAppearances: pa, atBats: pa, hits, totalBases: hits + 3 * hr, homeRuns: hr, strikeOuts: pa / 4 } });
+  const T = M.readTrends([w(true, [s(1, 50, 50, 50), s(2, 60, 12, 0)], [s(2, 60, 24, 3)]), w(false, [s(1, 50, 20, 4)], [s(1, 30, 6, 0)]), w(false, [], [s(1, 30, 6, 0)])]);
+  assert.deepEqual(T.get(1), [[50, 0.4, 0.4, 0.64, 4, 0, 0.25, 0], [60, 0.2, 0.2, 0.2, 0, 0, 0.25, 0]]);
+  assert.equal(M.trend(T.get(1)).way, "up"); assert.equal(M.trend(T.get(2)).way, "down");
+  assert.equal(M.trend([[39, 1, 1, 1], [90, 0, 0, 0]]), null); assert.equal(M.trend([T.get(1)[0], null]), null); assert.equal(M.trend(null), null);
+});
+
+test("big-market teams add to the expected price, and advanced stats come along", () => {
+  const seasons = { 2026: M.readSeason({ 14: body }) }, plan = { season: 2026, weight: 1 };
+  const plain = M.rank(model, seasons, new Map(), plan)[0], up = M.rank({ ...model, teams: { MIL: 0.25 } }, seasons, new Map(), plan, new Set(), new Map([[1, [null, null]]]))[0];
+  assert.equal(+(up.v - plain.v).toFixed(4), 0.25);
+  assert.deepEqual(plain.a.slice(0, 3), [0.247, 0.382, 0.667]); assert.equal(plain.a[3], null); assert.equal(plain.tr, null); assert.deepEqual(up.tr, [null, null]);
+});

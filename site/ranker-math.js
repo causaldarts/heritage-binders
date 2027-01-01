@@ -7,6 +7,7 @@ const SPORTS = { 11: "AAA", 12: "AA", 13: "A+", 14: "A", 16: "CPX" }, DSL = 130;
 const LEVEL_AGE = [18, 19.5, 20.5, 21.5, 23, 24.5];
 const ORGS = { 108: "LAA", 109: "ARI", 110: "BAL", 111: "BOS", 112: "CHC", 113: "CIN", 114: "CLE", 115: "COL", 116: "DET", 117: "HOU", 118: "KCR", 119: "LAD", 120: "WSN", 121: "NYM", 133: "OAK", 134: "PIT", 135: "SDP", 136: "SEA", 137: "SFG", 138: "STL", 139: "TBR", 140: "TEX", 141: "TOR", 142: "MIN", 143: "PHI", 144: "ATL", 145: "CHW", 146: "MIA", 147: "NYY", 158: "MIL" };
 const COUNTS = ["plateAppearances", "atBats", "hits", "doubles", "triples", "homeRuns", "baseOnBalls", "intentionalWalks", "hitByPitch", "sacFlies", "strikeOuts", "stolenBases", "totalBases", "numberOfPitches"];
+const ADVANCED = ["swingAndMisses", "totalSwings", "ballsInPlay", "groundOuts", "lineOuts", "flyOuts", "popOuts", "groundHits", "lineHits", "flyHits", "popHits"];
 
 // ---------- buy rating ----------
 // 3.0 is a fair price. Every 50% that fair value sits above the price adds a point; 2.0 and 5.0 are the ends.
@@ -25,8 +26,8 @@ export const nameKey = (s) => String(s || "").normalize("NFKD").replace(/[\u0300
   .replace(/\b(jr|sr|ii|iii)\b\.?/g, "").replace(/[^a-z]/g, "");
 
 // ---------- stats ----------
-const FIELDS = "stats,type,displayName,splits,stat," + COUNTS.join(",") + ",swingAndMisses,player,id,fullName,birthDate,mlbDebutDate,primaryPosition,abbreviation,league,team,parentOrgId";
-export const statsUrl = (sport, season) => `${API}/stats?stats=season,seasonAdvanced&group=hitting&season=${season}&sportIds=${sport}&playerPool=ALL&limit=3000&hydrate=person,team&fields=${FIELDS}`;
+const FIELDS = "stats,type,displayName,splits,stat," + [...COUNTS, ...ADVANCED].join(",") + ",player,id,fullName,birthDate,mlbDebutDate,primaryPosition,abbreviation,league,team,parentOrgId,currentTeam";
+export const statsUrl = (sport, season) => `${API}/stats?stats=season,seasonAdvanced&group=hitting&season=${season}&sportIds=${sport}&playerPool=ALL&limit=3000&hydrate=person(currentTeam),team&fields=${FIELDS}`;
 export const draftUrl = (year) => `${API}/draft/${year}?fields=drafts,rounds,picks,pickNumber,rank,signingBonus,person,id,fullName,birthDate,primaryPosition,abbreviation,team`;
 export const SPORT_IDS = Object.keys(SPORTS).map(Number);
 
@@ -49,17 +50,64 @@ export function readSeason(responses) {
     }
     for (const { x, d, w, g, lv } of rows) {
       let q = players.get(x.player.id);
-      if (!q) players.set(x.player.id, q = { p: x.player, org: "", t: { ...Object.fromEntries(COUNTS.map((k) => [k, 0])), swingAndMisses: 0, n: 0, wp: 0, lv: 0, ga: 0, hi: 0 } });
-      const t = q.t; q.org = ORGS[x.team?.parentOrgId] || q.org;
+      if (!q) players.set(x.player.id, q = { p: x.player, org: "", t: { ...Object.fromEntries(COUNTS.map((k) => [k, 0])), ...Object.fromEntries(ADVANCED.map((k) => [k, 0])), n: 0, wp: 0, lv: 0, ga: 0, hi: 0 } });
+      const t = q.t; q.org = ORGS[x.player.currentTeam?.parentOrgId] || ORGS[x.player.currentTeam?.id] || ORGS[x.team?.parentOrgId] || q.org;
       for (const k of COUNTS) t[k] += d[k];
       if (w[1]) { t.n += w[1]; t.wp += w[1] * (100 + 170 * ((w[0] / w[1]) / (g[0] / g[1]) - 1)); t.lv += w[1] * lv; t.ga += w[1] * LEVEL_AGE[lv]; }
       if (d.plateAppearances >= 15) t.hi = Math.max(t.hi, lv);
     }
-    for (const x of group("seasonAdvanced")) { const q = players.get(x.player.id); if (q) q.t.swingAndMisses += +x.stat.swingAndMisses || 0; }
+    for (const x of group("seasonAdvanced")) { const q = players.get(x.player.id); if (q) for (const k of ADVANCED) q.t[k] += +x.stat[k] || 0; }
   }
   for (const { t } of players.values()) { const n = t.n || 1; t.wp = t.n ? t.wp / n : 100; t.lv /= n; t.ga = t.n ? t.ga / n : 20; }
   return players;
 }
+// ---------- last 30 days against the 30 before ----------
+// Each level has its own calendar, so a window ends today or, once that level is done, on its last day.
+const WINDOWS = [{ sport: 11, lg: 117 }, { sport: 12, lg: 109 }, { sport: 13, lg: 116 }, { sport: 14, lg: 123 }, { sport: 16, lg: 121, only: "121,124" }, { sport: 16, lg: 130, only: "130" }];
+export const trendSeason = (plan) => plan.weight >= 0.45 ? plan.season : plan.season - 1;      // from mid-May on, this year's
+export const leaguesUrl = (season) => `${API}/league?leagueIds=${WINDOWS.map((w) => w.lg).join(",")}&season=${season}&fields=leagues,id,seasonDateInfo,regularSeasonEndDate`;
+export function windowUrls(season, leagues, now = Date.now()) {
+  const day = (t) => new Date(t).toISOString().slice(0, 10), out = [];
+  for (const w of WINDOWS) {
+    const last = Date.parse(leagues.leagues?.find((l) => l.id === w.lg)?.seasonDateInfo?.regularSeasonEndDate || `${season}-09-06`), end = Math.min(last, now);
+    const url = (from, to) => `${API}/stats?stats=byDateRange&group=hitting&season=${season}&sportIds=${w.sport}${w.only ? "&leagueIds=" + w.only : ""}&playerPool=ALL&limit=3000&startDate=${day(end - from * 864e5)}&endDate=${day(end - to * 864e5)}&fields=stats,splits,stat,${COUNTS.join(",")},player,id`;
+    out.push({ rookie: w.sport === 16, last: url(29, 0), prev: url(59, 30) });
+  }
+  return out;
+}
+// windows: [{ rookie, last, prev }] with API answers -> Map(player id -> [last, prev]), each line
+// [PA, AVG, OBP, SLG, HR, SB, K rate, BB rate]. Rookie-ball weeks count only for players with nothing above it.
+export function readTrends(windows) {
+  const add = (rookie, part) => {
+    const m = new Map();
+    for (const w of windows) if (w.rookie === rookie) for (const x of w[part].stats?.[0]?.splits || []) {
+      const d = m.get(x.player.id) || Object.fromEntries(COUNTS.map((k) => [k, 0]));
+      for (const k of COUNTS) d[k] += +x.stat[k] || 0;
+      m.set(x.player.id, d);
+    }
+    return m;
+  };
+  const out = new Map(), r3 = (n, d) => +(d ? n / d : 0).toFixed(3);
+  const short = (d) => d ? [d.plateAppearances, r3(d.hits, d.atBats), r3(d.hits + d.baseOnBalls + d.hitByPitch, d.atBats + d.baseOnBalls + d.hitByPitch + d.sacFlies), r3(d.totalBases, d.atBats), d.homeRuns, d.stolenBases, r3(d.strikeOuts, d.plateAppearances), r3(d.baseOnBalls, d.plateAppearances)] : null;
+  for (const rookie of [true, false]) {
+    const last = add(rookie, "last"), prev = add(rookie, "prev");
+    for (const id of new Set([...last.keys(), ...prev.keys()])) out.set(id, [short(last.get(id)), short(prev.get(id))]);
+  }
+  return out;
+}
+// "up" or "down" when OPS moved by 150 points or more with at least 40 trips to the plate in both windows.
+export function trend(tr) {
+  if (!tr?.[0] || !tr[1] || tr[0][0] < 40 || tr[1][0] < 40) return null;
+  const change = tr[0][2] + tr[0][3] - tr[1][2] - tr[1][3];
+  return { change, way: change >= 0.15 ? "up" : change <= -0.15 ? "down" : "" };
+}
+// [ISO, BABIP, BB/K, contact per swing, swings per pitch, pitches per PA, ground, line, fly, pop-up shares]
+function advanced(t) {
+  const r = (n, d) => d > 0 ? +(n / d).toFixed(3) : null, bip = t.ballsInPlay;
+  return [r(t.totalBases - t.hits, t.atBats), r(t.hits - t.homeRuns, t.atBats - t.strikeOuts - t.homeRuns + t.sacFlies), r(t.baseOnBalls, t.strikeOuts), t.totalSwings ? +(1 - t.swingAndMisses / t.totalSwings).toFixed(3) : null, r(t.totalSwings, t.numberOfPitches),
+    r(t.numberOfPitches, t.plateAppearances), r(t.groundOuts + t.groundHits, bip), r(t.lineOuts + t.lineHits, bip), r(t.flyOuts + t.flyHits, bip), r(t.popOuts + t.popHits, bip)];
+}
+
 // bodies: { year: API answer } -> Map(player id -> { y, pick, rank, bonus, p })
 export function readDrafts(bodies) {
   const out = new Map();
@@ -100,12 +148,13 @@ export function features(cur, prev, draft, season) {
 }
 
 // ---------- model ----------
-// model: { names, base, trees: [[feature, cut, left, right] | value, ...], a, b }. Returns ln(fair value).
-export function predict(model, f) {
+// model: { names, base, trees: [[feature, cut, left, right] | value, ...], a, b, teams }. Returns ln(fair value).
+// teams: { NYY: 0.2, ... } is what a player's organization adds.
+export function predict(model, f, org) {
   const x = model.names.map((n) => f[n]);
   let y = model.base;
   for (const t of model.trees) { let n = t[0]; while (Array.isArray(n)) n = t[x[n[0]] <= n[1] ? n[2] : n[3]]; y += n; }
-  return model.a + model.b * y;
+  return model.a + model.b * y + (model.teams?.[org] || 0);
 }
 
 // ---------- seasons ----------
@@ -116,7 +165,7 @@ export function seasonPlan(now = Date.now()) {
   return weight > 0 ? { season: y, weight } : { season: y - 1, weight: 1 };
 }
 // seasons: { year: readSeason() }, drafts: readDrafts(). Keeps hitters who could matter plus everyone in `keep` (ids or name keys).
-export function rank(model, seasons, drafts, plan, keep = new Set()) {
+export function rank(model, seasons, drafts, plan, keep = new Set(), trends = new Map()) {
   const S = plan.season, at = (y) => seasons[y] || new Map(), ids = new Set([...at(S).keys(), ...at(S - 1).keys()]), out = [];
   for (const [id, d] of drafts) if (d.y >= S - 1) ids.add(id);
   for (const id of ids) {
@@ -125,13 +174,14 @@ export function rank(model, seasons, drafts, plan, keep = new Set()) {
     const age = ageOn(p.birthDate, S), pos = p.primaryPosition?.abbreviation || "";
     const pa = (c?.t.plateAppearances || 0), pa1 = q?.t.plateAppearances || 0;
     if (!wanted && (pos === "P" || p.mlbDebutDate || age > 25.5 || (pa < 60 && !(plan.weight < 1 && pa1 >= 60) && !(d && d.pick < 100)))) continue;
-    let v = c || d || plan.weight === 1 ? predict(model, features(c, q, d, S)) : 0;
-    if (plan.weight < 1 && (q || d)) { const last = predict(model, features(q, o, d, S - 1)); v = c ? plan.weight * v + (1 - plan.weight) * last : last; }
-    const show = c || q, t = show?.t;
-    out.push({ id, n: p.fullName, k: nameKey(p.fullName), org: show?.org || d?.org || "", pos, age: +ageOn(p.birthDate, S).toFixed(1), v: +v.toFixed(4),
+    const show = c || q, t = show?.t, org = show?.org || d?.org || "";
+    let v = c || d || plan.weight === 1 ? predict(model, features(c, q, d, S), org) : 0;
+    if (plan.weight < 1 && (q || d)) { const last = predict(model, features(q, o, d, S - 1), org); v = c ? plan.weight * v + (1 - plan.weight) * last : last; }
+    out.push({ id, n: p.fullName, k: nameKey(p.fullName), org, pos, age: +ageOn(p.birthDate, S).toFixed(1), v: +v.toFixed(4),
       dr: d ? [d.y, d.pick] : null, yr: c ? S : q ? S - 1 : null, lv: t?.n ? LEVELS[t.hi] : "",
       s: t?.plateAppearances ? [t.plateAppearances, t.homeRuns, t.stolenBases, +(t.hits / Math.max(t.atBats, 1)).toFixed(3), +((t.hits + t.baseOnBalls + t.hitByPitch) / Math.max(t.atBats + t.baseOnBalls + t.hitByPitch + t.sacFlies, 1)).toFixed(3), +(t.totalBases / Math.max(t.atBats, 1)).toFixed(3),
-        +(t.strikeOuts / t.plateAppearances).toFixed(3), +(t.baseOnBalls / t.plateAppearances).toFixed(3), +(t.swingAndMisses / Math.max(t.numberOfPitches, 1)).toFixed(3), Math.round(t.wp), +(t.ga + 0.5 - age).toFixed(1)] : null, w: wanted ? 1 : 0 });
+        +(t.strikeOuts / t.plateAppearances).toFixed(3), +(t.baseOnBalls / t.plateAppearances).toFixed(3), +(t.swingAndMisses / Math.max(t.numberOfPitches, 1)).toFixed(3), Math.round(t.wp), +(t.ga + 0.5 - age).toFixed(1)] : null,
+      a: t?.plateAppearances ? advanced(t) : null, tr: trends.get(id) || null, w: wanted ? 1 : 0 });
   }
   return out.sort((a, b) => b.v - a.v);
 }

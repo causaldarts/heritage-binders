@@ -49,6 +49,9 @@ binder page only downloads the cards on it.
 - **Fair value** is a stats model (age for level, hitting vs the league, power, strikeouts, whiffs, speed, draft slot), trained to
   line up with a rankings list the owner follows. *Matched to list* adds back each listed player's gap to the list on the day it was loaded,
   so ratings equal the list's and move as the stats do. *Stats only* leaves that out.
+- **Team:** the model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
+- **30-day trend and advanced stats** are shown on each player and can be filtered, but don't move the expected price: tested
+  against the list, they made the match worse. A trend needs 40 plate appearances in both windows and a 150-point OPS move.
 - **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
 - The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
   rankings workbook can be loaded the same way.
