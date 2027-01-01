@@ -9,6 +9,7 @@ Nolan's Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `topps
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
+- `/ranker`: owner only. Hitter prospect ranker for 1st Bowman autos.
 - `/cards`: owner only. Photo library of every card, for listing from the phone.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
@@ -41,6 +42,16 @@ binder page only downloads the cards on it.
   `EBAY_CLIENT_ID`, `EBAY_CLIENT_SECRET`, `EBAY_RUNAME`.
   Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_FRIEND_DAILY` (lookups a day for each consignment friend, 50),
   `COMPSNIPER_GUEST_DAILY` (lookups a day shared by everyone with a guest code, 100), `OWNER_2FA` = `off` (see below).
+
+## Prospect ranker (`/ranker`, owner only)
+- **Stats** come from MLB's free Stats API (`statsapi.mlb.com`, no key), straight into the browser: two seasons of minor-league
+  hitting plus six drafts. *Update stats* pulls them; in season a visit does it by itself once a day. The scored result is kept in D1.
+- **Fair value** is a stats model (age for level, hitting vs the league, power, strikeouts, whiffs, speed, draft slot), trained to
+  line up with a rankings list the owner follows. *Matched to list* adds back each listed player's gap to the list on the day it was loaded,
+  so ratings equal the list's and move as the stats do. *Stats only* leaves that out.
+- **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
+- The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
+  rankings workbook can be loaded the same way.
 
 ## Card photo library (`/cards`, owner only)
 - **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts
