@@ -80,7 +80,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
 const usd=n=>n==null?"–":"$"+(n>=100?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,""));
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-let setup=null,stats=null,prices={},tab="buys",q="",lv="",only=false,shown=60,msg="",bad=false,busy="";
+let setup=null,stats=null,prices={},tab="buys",q="",lv="",worth="",deal="",only=false,shown=60,msg="",bad=false,busy="";
 
 async function api(method,path="",body){
   let r;try{r=await fetch("/api/ranker"+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
@@ -169,15 +169,20 @@ function rows(){
   const w=q.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean);
   let L=stats.players.map(row);
   L.sort((a,b)=>b.fair-a.fair||(a.e?.r||999)-(b.e?.r||999));L.forEach((r,i)=>r.rk=i+1);
-  if(tab==="buys")L=L.filter(r=>r.score!=null).sort((a,b)=>b.fair/b.price-a.fair/a.price);
+  if(tab==="buys")L=L.filter(r=>r.score!=null||deal==="n").sort((a,b)=>b.fair/(b.price||1e9)-a.fair/(a.price||1e9));
   if(tab==="off")L=L.filter(r=>!r.e);
   if(lv)L=L.filter(r=>r.p.lv===lv);
+  if(worth)L=L.filter(r=>WORTH[worth][1](r.fair));
+  if(deal)L=L.filter(r=>DEAL[deal][1](r.score));
   if(w.length)L=L.filter(r=>{const t=(r.p.n+" "+r.p.org+" "+r.p.pos).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");return w.every(x=>t.includes(x))});
   return L;
 }
+// Filters: what the auto should sell for, and how the price compares with that.
+const WORTH={a:["Worth $100 or more",f=>f>=100],b:["Worth $50 or more",f=>f>=50],c:["Worth $25 or more",f=>f>=25],d:["Worth under $25",f=>f<25]};
+const DEAL={s:["Strong buys (4.5+)",x=>x>=4.5],b:["Buys (4.0+)",x=>x>=4],l:["Lean buys and up (3.5+)",x=>x>=3.5],f:["Close to fair (2.5 to 3.4)",x=>x!=null&&x>=2.5&&x<3.5],o:["Overpriced (under 2.5)",x=>x!=null&&x<2.5],n:["No price yet",x=>x==null]};
 const mood=s=>s==null?"":s>=3.5?"up":s<2.5?"dn":"";
 const rate=r=>r.score==null?`<span class="tag note">Add a price</span>`:`<span class="tag ${mood(r.score)}"><i>${r.score.toFixed(1)}</i><span>${r.action}</span></span>`;
-const NOTE={buys:"Every hitter with a price, best value first.",all:"Hitters by fair value of their base 1st Bowman Chrome auto.",off:"Hitters the stats like who aren't on the rankings list. Check that a 1st Bowman auto exists, then add a price to get a rating."};
+const NOTE={buys:"Every hitter with a price, best value first.",all:"Hitters by expected price of their base 1st Bowman Chrome auto.",off:"Hitters the stats like who aren't on the rankings list. Check that a 1st Bowman auto exists, then add a price to get a rating."};
 function draw(){
   if(!setup){
     $("refresh").hidden=true;
@@ -187,9 +192,10 @@ function draw(){
   }
   $("refresh").hidden=false;$("refresh").disabled=!!busy;
   if(!$("rows")){
-    $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p><div class="seg" role="group" aria-label="Fair value from"><button data-only="0">Matched to list</button><button data-only="1">Stats only</button></div></div>
-<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search player, team, position" autocomplete="off" autocorrect="off"><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select></div><p class="note" id="what"></p><div id="rows"></div><p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and fair values replace the old list's. Prices you typed yourself stay.</p>`;
+    $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p><div class="seg" role="group" aria-label="Expected from"><button data-only="0">Matched to list</button><button data-only="1">Stats only</button></div></div>
+<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search player, team, position" autocomplete="off" autocorrect="off"><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select></div><p class="note" id="what"></p><div id="rows"></div><p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`;
     $("q").oninput=e=>{q=e.target.value;shown=60;draw()};$("lv").onchange=e=>{lv=e.target.value;shown=60;draw()};
+    $("worth").onchange=e=>{worth=e.target.value;shown=60;draw()};$("deal").onchange=e=>{deal=e.target.value;shown=60;draw()};
     $("pick").onclick=()=>$("file").click();
   }
   $("pick").disabled=!!busy;
@@ -199,8 +205,8 @@ function draw(){
   if(!stats){$("rows").innerHTML=busy?"":`<div class="empty"><h2>No stats yet</h2><p>Tap Update stats to pull them from MLB.</p></div>`;return}
   const L=rows();
   $("tabs").innerHTML=[["buys","Best buys"],["all","Rankings"],["off","Not on the list"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
-  $("what").textContent=NOTE[tab];
-  $("rows").innerHTML=L.length?`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="m">Price</span><span class="m">Fair value</span><span>Rating</span></div>${L.slice(0,shown).map((r,i)=>`<button class="r" data-id="${r.p.id}"><span class="n">${tab==="all"?r.rk:i+1}</span><span><b>${esc(r.p.n)}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}</small></span><span class="m px">${usd(r.price)}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>fair value</small>"}</span></span>${rate(r)}</button>`).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">No players match.</p>`;
+  $("what").textContent=(tab==="buys"&&deal==="n"?"Hitters without a price, highest expected price first.":NOTE[tab])+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
+  $("rows").innerHTML=L.length?`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="m">Price</span><span class="m">Expected</span><span>Rating</span></div>${L.slice(0,shown).map((r,i)=>`<button class="r" data-id="${r.p.id}"><span class="n">${tab==="all"?r.rk:i+1}</span><span><b>${esc(r.p.n)}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}</small></span><span class="m px">${usd(r.price)}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>expected</small>"}</span></span>${rate(r)}</button>`).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">No players match.</p>`;
   if($("more"))$("more").onclick=()=>{shown+=120;draw()};
 }
 $("main").onclick=e=>{
@@ -215,7 +221,7 @@ function open(id){
   if(p.dr)lines.push(["Drafted",p.dr[0]+", pick "+p.dr[1]]);
   const rt=v=>v.score==null?"":` · ${v.score.toFixed(1)} ${v.action}`;
   $("dlg").innerHTML=`<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}</p>
-<div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Fair value</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r).replace("Add a price","Add a price to get a rating")}
+<div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Expected</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r).replace("Add a price","Add a price to get a rating")}
 <table>${r.e?`<tr><th>Matched to list</th><td>${usd(a.fair)}${rt(a)}</td></tr>`:""}<tr><th>Stats only</th><td>${usd(b.fair)}${rt(b)}</td></tr>${lines.map(([k,v])=>`<tr><th>${k}</th><td>${esc(v)}</td></tr>`).join("")}</table>
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
 <p class="note">${prices[id]?`Your price from ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>
