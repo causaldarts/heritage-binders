@@ -8,6 +8,7 @@ import { MAIL, syncBuys, buysStatus, lookUp, copyPhotos, dropPhotos } from "../_
 
 const LOOK_BACK = 45 * 864e5;                 // sales this much older than the list are still offered, never taken off by themselves
 const str = (v, n) => String(v ?? "").trim().slice(0, n);
+const tabIs = (v) => (v === "bowman" || v === "main" ? v : null);      // empty: the page goes by the card's name (tabOf)
 const whole = (v) => (Number.isInteger(v) ? v : null);
 const dayOf = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || "")); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], 18) : null; };
 
@@ -23,7 +24,7 @@ async function saleRows(env, DB, since) {
 async function state(env) {
   const DB = await ownedDb(env);
   const cards = (await DB.prepare(`SELECT id, title, player, qty, paid, bought_at AS boughtAt, value, note, src, who, ebay_id AS ebayId, sold_at AS soldAt, platform, sale, net,
-    sale_key AS saleKey, buy_key AS buyKey, photos, photo_try AS photoTry, added FROM owned ORDER BY added DESC, rowid`).all()).results.map((c) => ({ ...c, photos: c.photos ? JSON.parse(c.photos) : [] }));
+    sale_key AS saleKey, buy_key AS buyKey, tab, photos, photo_try AS photoTry, added FROM owned ORDER BY added DESC, rowid`).all()).results.map((c) => ({ ...c, photos: c.photos ? JSON.parse(c.photos) : [] }));
   const own = cards.filter((c) => !c.soldAt);
   const since = own.reduce((a, c) => Math.min(a, c.added), Infinity) - LOOK_BACK;
   const used = new Set([...cards.map((c) => c.saleKey), ...(await DB.prepare("SELECT key FROM owned_skips").all()).results.map((r) => r.key)]);
@@ -42,8 +43,8 @@ function sell(DB, c, n, s) {
   const now = Date.now(), v = [s.soldAt, s.platform, s.sale, s.net, s.key || null, now];
   if (n >= c.qty) return [DB.prepare("UPDATE owned SET sold_at = ?, platform = ?, sale = ?, net = ?, sale_key = ?, updated = ? WHERE id = ? AND sold_at IS NULL").bind(...v, c.id)];
   return [
-    DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, who, buy_key, photos, photo_try, sold_at, platform, sale, net, sale_key, updated, added)
-      SELECT ?, title, player, ?, paid, bought_at, value, note, src, who, buy_key, photos, photo_try, ?, ?, ?, ?, ?, ?, added FROM owned WHERE id = ?`).bind(newId(), n, ...v, c.id),
+    DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, who, buy_key, tab, photos, photo_try, sold_at, platform, sale, net, sale_key, updated, added)
+      SELECT ?, title, player, ?, paid, bought_at, value, note, src, who, buy_key, tab, photos, photo_try, ?, ?, ?, ?, ?, ?, added FROM owned WHERE id = ?`).bind(newId(), n, ...v, c.id),
     DB.prepare("UPDATE owned SET qty = qty - ?, updated = ? WHERE id = ?").bind(n, now, c.id),
   ];
 }
@@ -56,7 +57,7 @@ const fields = (b) => {
   const title = str(b.title, 200), money = (v, what) => { if (v == null || v === "") return null; const c = cents(v); if (c == null || c < 0) throw new Error(`Enter ${what} in dollars.`); return c; };
   if (!title) throw new Error("Name the card.");
   const qty = Math.round(+b.qty || 1); if (qty < 1 || qty > 9999) throw new Error("How many do you have?");
-  return { title, player: str(b.player, 80), qty, paid: money(b.paid, "what you paid"), bought: dayOf(b.bought), value: money(b.value, "the market value"), note: str(b.note, 300), ebay: (/\d{9,15}/.exec(String(b.ebayId || "")) || [])[0] || null };
+  return { title, player: str(b.player, 80), qty, paid: money(b.paid, "what you paid"), bought: dayOf(b.bought), value: money(b.value, "the market value"), note: str(b.note, 300), tab: tabIs(b.tab), ebay: (/\d{9,15}/.exec(String(b.ebayId || "")) || [])[0] || null };
 };
 
 // Deletes cards, and their photos when no other card shows them.
@@ -70,9 +71,9 @@ const ACTIONS = {
   // sold, newer market values, and unsold cards to delete because they're no longer in it.
   async load(DB, b, env) {
     const now = Date.now(), arr = (x) => (Array.isArray(x) ? x : []).slice(0, 2000), list = arr(b.cards).map((c) => ({ id: newId(), title: str(c.title, 200), player: str(c.player, 80), qty: Math.max(1, Math.min(9999, whole(c.qty) || 1)),
-      paid: whole(c.paid), bought: whole(c.boughtAt), value: whole(c.value), note: str(c.note, 300), src: str(c.src, 300), soldAt: whole(c.soldAt), sale: whole(c.soldAt) ? whole(c.sale) : null })).filter((c) => c.title);
-    if (list.length) await DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, sold_at, sale, added, updated)
-      SELECT value ->> 'id', value ->> 'title', value ->> 'player', value ->> 'qty', value ->> 'paid', value ->> 'bought', value ->> 'value', value ->> 'note', value ->> 'src', value ->> 'soldAt', value ->> 'sale', ?, ? FROM json_each(?)`).bind(now, now, JSON.stringify(list)).run();
+      paid: whole(c.paid), bought: whole(c.boughtAt), value: whole(c.value), note: str(c.note, 300), src: str(c.src, 300), tab: tabIs(c.tab), soldAt: whole(c.soldAt), sale: whole(c.soldAt) ? whole(c.sale) : null })).filter((c) => c.title);
+    if (list.length) await DB.prepare(`INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, src, tab, sold_at, sale, added, updated)
+      SELECT value ->> 'id', value ->> 'title', value ->> 'player', value ->> 'qty', value ->> 'paid', value ->> 'bought', value ->> 'value', value ->> 'note', value ->> 'src', value ->> 'tab', value ->> 'soldAt', value ->> 'sale', ?, ? FROM json_each(?)`).bind(now, now, JSON.stringify(list)).run();
     if (arr(b.update).length) await DB.prepare("UPDATE owned SET value = u.v, updated = ? FROM (SELECT value ->> 'id' AS id, value ->> 'value' AS v FROM json_each(?)) u WHERE owned.id = u.id").bind(now, JSON.stringify(arr(b.update).map((u) => ({ id: String(u.id), value: whole(u.value) })))).run();
     // Cards that came in as purchases and are now on the list too: remember which row is which.
     if (arr(b.link).length) await DB.prepare("UPDATE owned SET src = u.s FROM (SELECT value ->> 'id' AS id, value ->> 'src' AS s FROM json_each(?)) u WHERE owned.id = u.id").bind(JSON.stringify(arr(b.link).map((u) => ({ id: String(u.id), src: str(u.src, 300) })))).run();
@@ -84,13 +85,13 @@ const ACTIONS = {
   },
   async add(DB, b) {
     const v = fields(b), now = Date.now();
-    await DB.prepare("INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, ebay_id, added, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
-      .bind(newId(), v.title, v.player, v.qty, v.paid, v.bought, v.value, v.note, v.ebay, now, now).run();
+    await DB.prepare("INSERT INTO owned (id, title, player, qty, paid, bought_at, value, note, ebay_id, tab, added, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .bind(newId(), v.title, v.player, v.qty, v.paid, v.bought, v.value, v.note, v.ebay, v.tab, now, now).run();
   },
   async edit(DB, b) {
     const c = await mine(DB, b.id), v = fields(b);
-    await DB.prepare("UPDATE owned SET title = ?, player = ?, qty = ?, paid = ?, bought_at = ?, value = ?, note = ?, ebay_id = ?, updated = ? WHERE id = ?")
-      .bind(v.title, v.player, v.qty, v.paid, v.bought, v.value, v.note, v.ebay, Date.now(), c.id).run();
+    await DB.prepare("UPDATE owned SET title = ?, player = ?, qty = ?, paid = ?, bought_at = ?, value = ?, note = ?, ebay_id = ?, tab = ?, updated = ? WHERE id = ?")
+      .bind(v.title, v.player, v.qty, v.paid, v.bought, v.value, v.note, v.ebay, v.tab, Date.now(), c.id).run();
   },
   // Sold by hand: a CollX or in-person sale. `sale` and `received` are for all the copies sold.
   async sold(DB, b) {

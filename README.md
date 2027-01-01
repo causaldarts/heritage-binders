@@ -61,6 +61,8 @@ binder page only downloads the cards on it.
 - **In.** Load an Excel or CSV list and check which column is which. Loading a newer copy of the same list adds new cards, moves ones
   it says are sold, and updates market values. Three copies of a card stay three rows, each with its own price. The list itself is
   not in this repo.
+- **Tabs.** Bowman cards have their own tab (`/collection#bowman`), everything else is in *Collection* (`tabOf`, by the card's name, unless
+  the card was moved by hand or its list was loaded as Bowman). Purchases go to the right tab, and a sale takes the card off either.
 - **Model value** (`site/collection-math.js`): the ranker's price for the player's base 1st Bowman Chrome auto, times what that
   parallel usually sells for against a base (`TIMES`, from Prospect Pulse; `LIKE` covers parallels with no rate yet). Pitchers and
   big leaguers have no model value, so the list's market value shows instead. New players trigger a fresh stats pull

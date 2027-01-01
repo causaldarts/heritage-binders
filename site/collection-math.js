@@ -128,6 +128,10 @@ export function matchSales(cards, sales) {
   }
   return { sure, check, none };
 }
+// ---------- which tab ----------
+// Bowman cards have their own tab, everything else is in the main one. A card moved by hand (or loaded as Bowman) stays put.
+export const tabOf = (c) => c.tab || (/\bbowman\b/i.test(c.title) || /\b(b?cpa|bcp|bdc|b?cda)-?[a-z0-9]{1,5}\b/i.test(c.title) ? "bowman" : "main");
+
 // ---------- purchases ----------
 // A single card, something that may be one (a lot, a set, a listing that couldn't be read), or not a card at all.
 export function kindOf(b) {

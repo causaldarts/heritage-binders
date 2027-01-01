@@ -19,7 +19,7 @@ const widened = new WeakSet();
 async function addColumns(env) {
   if (widened.has(env.DB)) return;
   const have = new Set((await env.DB.prepare("SELECT name FROM pragma_table_info('owned')").all()).results.map((r) => r.name));
-  for (const [n, t] of [["photos", "TEXT"], ["buy_key", "TEXT"], ["photo_try", "INTEGER NOT NULL DEFAULT 0"]])
+  for (const [n, t] of [["photos", "TEXT"], ["buy_key", "TEXT"], ["tab", "TEXT"], ["photo_try", "INTEGER NOT NULL DEFAULT 0"]])
     if (!have.has(n)) await env.DB.prepare(`ALTER TABLE owned ADD COLUMN ${n} ${t}`).run().catch((e) => { if (!/duplicate/i.test(e.message)) throw e; });
   widened.add(env.DB);
 }

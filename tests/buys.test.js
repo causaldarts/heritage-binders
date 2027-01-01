@@ -98,3 +98,17 @@ test("the Gmail script needs its key, and sending an order twice changes nothing
   assert.equal(C.matchBuys(s.cards, s.buys).add.length, 1);
   const next = (await call({ action: "mailKey", fresh: true })).mailKey; assert.notEqual(next, mailKey); assert.equal((await send(mailKey, [])).status, 401);
 });
+
+test("Bowman cards have their own tab, and a sale takes a card off either one", async () => {
+  const tab = (title, t) => C.tabOf({ title, tab: t });
+  assert.deepEqual([tab("2026 Bowman Chrome Jose Star"), tab("2003 Bowman's Best #12"), tab("Jose Star 1st Auto #CPA-JS"), tab("2024 Topps Jane Doe RC"), tab("Jane Doe", "bowman"), tab("2024 Bowman x", "main")], ["bowman", "bowman", "bowman", "main", "bowman", "main"]);
+  env.DB.raw.exec("DELETE FROM owned");
+  await call({ action: "load", cards: [{ title: "2024 Chrome Joe Twin Auto", player: "Joe Twin", qty: 2, tab: "bowman" }] });
+  let s = await call({ action: "add", title: "2020 Topps Jane Doe RC", tab: "nope" });
+  assert.deepEqual(s.cards.map(C.tabOf).sort(), ["bowman", "main"]);
+  const at = Date.now() + 1000, m = C.matchSales(s.cards, [{ key: "a", title: "2024 Chrome Joe Twin Auto", soldAt: at, platform: "ebay" }, { key: "b", title: "2020 Topps Jane Doe Rookie", soldAt: at, platform: "collx" }]);
+  assert.equal(m.sure.length, 2);
+  const c = s.cards.find((c) => c.qty === 2); s = await call({ action: "sold", id: c.id, qty: 1, received: "5", platform: "ebay" });
+  assert.deepEqual(s.cards.filter((x) => x.title === c.title).map((x) => x.tab), ["bowman", "bowman"]);
+  s = await call({ action: "edit", id: c.id, title: c.title, qty: 1, tab: "main" }); assert.equal(C.tabOf(s.cards.find((x) => x.id === c.id)), "main");
+});
