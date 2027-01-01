@@ -6,7 +6,7 @@ import { broadQuery, fitScore, gloveScore, narrowKeep } from "./fit.js";
 export const SPORTS_CARD_SINGLES = "261328";   // eBay category: Sports Trading Card Singles
 
 let cached = null;                              // { token, exp } kept while the function instance lives
-async function appToken(env) {
+export async function appToken(env) {
   if (cached && cached.exp > Date.now() + 60e3) return cached.token;
   const r = await fetch("https://api.ebay.com/identity/v1/oauth2/token", {
     method: "POST",
