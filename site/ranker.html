@@ -26,6 +26,7 @@
 /* The whole screen says which model is on: blue for the owner's own, gold for the rankings list. */
 html[data-model=mine]{--paper:#d3e0ef;--surface:#f4f8fc;--line:#c0cfe0;--line-2:#9db3cb;--muted:#55647a;--field:#fff}
 html[data-model=list]{--paper:#f0cd72;--surface:#fdf3d6;--line:#dfc37d;--line-2:#b98f35;--navy:#6a3d0c;--navy-2:#4d2b06;--muted:#6d5527;--field:#fffaf0;--ink:#33220c}
+html[data-model=own]{--paper:#dccfea;--surface:#f9f5fd;--line:#cdbddd;--line-2:#a78fc0;--navy:#4a2c6e;--navy-2:#351d52;--muted:#635873;--field:#fff;--ink:#2a1d3b}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{background:var(--paper)}
@@ -73,6 +74,12 @@ td small{color:var(--muted);font-weight:400}
 @media (max-width:640px){.r{grid-template-columns:30px minmax(0,1fr) 92px;gap:6px 8px;padding:10px}.r .st{grid-column:1/4;grid-row:auto;max-width:none}.r .tag{grid-column:2/4}.r .tag:empty{display:none}.model p{flex-basis:100%;font-size:.88rem}.seg{width:100%}.seg button{flex:1}.r .fv{grid-column:3;grid-row:1}.r .px{display:none}.r.h{display:none}.wide{display:none}.find select{flex:1 1 44%;min-width:0}}
 .hot{color:var(--green);font-weight:600;white-space:nowrap}.cold{color:var(--red);font-weight:600;white-space:nowrap}table.t3 td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}table.t3 th+th{text-align:right}h3{margin:14px 0 0;font:700 1.15rem var(--cond);color:var(--navy)}
 @media (min-width:641px){.slim{display:none}}
+.seg{flex-wrap:wrap}.box{border:2px solid var(--navy);background:var(--surface);padding:12px 14px;margin:10px 0}.box .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.box .top h2{flex:1 1 150px;margin:0}.box button{min-height:42px;padding:8px 12px;font-size:1rem}
+.sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 22px;margin-top:8px}.sl label{display:flex;justify-content:space-between;margin-top:6px}.sl input{width:100%;height:32px;margin:0;accent-color:var(--navy);grid-column:1/-1}.sl output{font-variant-numeric:tabular-nums}
+details.more{margin:8px 0}details.more summary{cursor:pointer;font:600 1.05rem var(--cond);color:var(--navy);padding:8px 0;letter-spacing:.03em}.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 10px}.nums label{margin:0;font-size:.92rem}.nums input,.nums select{width:100%;min-height:42px;padding:8px}
+.tray{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--navy);color:#fff8ec;padding:10px 14px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}.tray button{background:#fff8ec;color:var(--navy);min-height:42px}.tray button.ghost{background:transparent;color:#fff8ec;border-color:#fff8ec}
+.wide-t{overflow-x:auto}.cmp td,.cmp th{text-align:right;white-space:nowrap;font-weight:500}.cmp th:first-child{text-align:left;white-space:normal;min-width:96px;position:sticky;left:0;background:var(--surface)}dialog.big-d{max-width:900px}
+svg.ch{display:block;width:100%;height:auto;margin:6px 0}.ch text{font:15px var(--body);fill:var(--muted)}.lk{background:none;border:0;padding:0;min-height:0;color:var(--navy);text-decoration:underline;font:inherit;letter-spacing:0;text-transform:none}
 </style>
 </head>
 <body>
@@ -85,22 +92,30 @@ td small{color:var(--muted);font-weight:400}
 <script type="module">
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
-import * as M from "/ranker-math.js?v=5712797c";
-import * as P from "/ranker-pull.js?v=b7a1f4af";
+import * as M from "/ranker-math.js?v=b034a13e";
+import * as P from "/ranker-pull.js?v=95a0da54";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
-const $=id=>document.getElementById(id), KEY="heritage-owner-token";
+import * as C from "/collection-math.js?v=b0c3a810";
+const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
+const token=(()=>{try{return localStorage.getItem("heritage-owner-token")||localStorage.getItem("gg-friend-token")||""}catch(e){return ""}})();
 const usd=n=>n==null?"–":"$"+(n>=100?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,""));
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-let setup=null,stats=null,prices={},owned=[],tab="price",q="",lv="",worth="",deal="",heat="",mine=true,shown=60,msg="",bad=false,busy="";
+let setup=null,stats=null,prices={},owned=[],weights=null,watch={},last=null,N={},star=false,tray=[],tab="price",q="",lv="",worth="",deal="",heat="",which="gg",w=M.EVEN,role="",shown=60,msg="",bad=false,busy="";
 
-// Which model is on is remembered on this device.
-const PICK="ranker-model";try{mine=localStorage.getItem(PICK)!=="list"}catch(e){}
-const by=()=>setup?.listBy||"The list";
+// Which score is on: "gg" (the G&G score), "list" (the model that follows the rankings list) or "v:<name>" (a saved version).
+// Remembered on this device. w holds the sliders, which may be away from what's saved.
+const PICK="ranker-model";try{which=localStorage.getItem(PICK)||"gg"}catch(e){}
+const boss=()=>role==="owner",by=()=>setup?.listBy||"The list",gg=()=>M.ggWeights(weights),versions=()=>weights?.versions||[];
+const saved=()=>versions().find(v=>"v:"+v.name===which)?.w||gg();
+const trying=()=>which!=="list"&&!M.sameWeights(w,saved());
+// What view() takes for the score on screen.
+const score=()=>which==="list"?false:w;
+function choose(k){if(!boss()||(k!=="list"&&!versions().some(v=>"v:"+v.name===k)))k="gg";which=k;w=[...saved()];try{localStorage.setItem(PICK,k)}catch(e){}}
 function paint(){
-  document.documentElement.dataset.model=mine?"mine":"list";
-  document.querySelector("meta[name=theme-color]").content=mine?"#1f3a5f":"#6a3d0c";
+  const k=which==="list"?"list":which==="gg"&&!trying()?"mine":"own";
+  document.documentElement.dataset.model=k;
+  document.querySelector("meta[name=theme-color]").content={mine:"#1f3a5f",list:"#6a3d0c",own:"#4a2c6e"}[k];
 }
 async function api(method,path="",body){
   let r;try{r=await fetch("/api/ranker"+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
@@ -109,7 +124,7 @@ async function api(method,path="",body){
   if(!r.ok)throw new Error(j.error||"That didn't work. Try again.");
   return j;
 }
-function signin(){$("refresh").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Owner only</h2><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/ranker">Sign in</a></div>`}
+function signin(){$("refresh").hidden=true;$("main").innerHTML=`<div class="empty"><h2>Sign in to see the rankings</h2><p>They open with the owner password, a guest code or a consignor’s code.</p><a class="btn" href="/signin?next=/ranker">Sign in</a></div>`}
 // If drawing itself fails, say so plainly instead of leaving the last "getting stats" line up for good.
 function say(t,isBad){msg=t;bad=!!isBad;busy="";try{draw()}catch(e){$("main").innerHTML=`<div class="empty"><h2>This page needs a reload</h2><p>Something didn't load right. Nothing you saved is lost.</p><button onclick="location.reload()">Reload</button></div>`}}
 
@@ -118,8 +133,13 @@ const pull=(names=[])=>P.pull({setup,prices,owned,names,step:(n,all)=>{busy=`Get
 async function update(){
   if(busy)return;
   busy="Getting stats from MLB…";msg="";
-  try{draw();const s=await pull();await api("PUT","?part=stats",s);stats=s;say(`Stats updated. ${s.players.length.toLocaleString()} hitters priced.`)}catch(e){say(e.message,true)}
+  try{draw();const s=await pull();await api("PUT","?part=stats",s);stats=s;say(`Stats updated. ${s.players.length.toLocaleString()} hitters priced.`);keepDay()}catch(e){say(e.message,true)}
 }
+
+// Today's ranks and prices join the history. Quiet: nothing on the page waits for it.
+const now=()=>({setup,stats,prices,weights});
+async function keepDay(){if(boss()&&setup&&stats?.cuts&&!P.stale(stats))try{if(await P.recordDay(token,now()))last=today()}catch(e){}}
+const today=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago"}).format(new Date());
 
 /* ---------- loading a file ---------- */
 async function sheetRows(buf){                 // the first sheet with Player and Expected columns
@@ -150,27 +170,37 @@ async function load(f){
 }
 
 /* ---------- the page ---------- */
-const row=p=>({p,e:setup.list[p.id],...M.view(p,setup.list[p.id],prices[p.id],mine)});
+const row=p=>({p,e:setup.list[p.id],...M.view(p,setup.list[p.id],prices[p.id],score())});
 const plain=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 // { L: the rows, hidden: players the search found but a filter took out, close: near spellings when nobody matches }
 function rows(){
-  const w=plain(q).split(/\s+/).filter(Boolean),ratio=r=>r.price?r.fair/r.price:0;
+  const words=plain(q).split(/\s+/).filter(Boolean),ratio=r=>r.price?r.fair/r.price:0;
   let L=stats.players.map(row);
   L.sort((a,b)=>b.fair-a.fair||(a.e?.r||999)-(b.e?.r||999));L.forEach((r,i)=>r.rk=i+1);
+  // Away from the G&G score, each player shows how many spots that moved them.
+  if(which!=="list"&&!M.sameWeights(w,gg())){const g=gg(),at=new Map(stats.players.map(p=>[p.id,M.weighted(p,g)]).sort((a,b)=>b[1]-a[1]).map(([id],i)=>[id,i+1]));for(const r of L)r.mv=at.get(r.p.id)-r.rk}
   if(tab==="buys"){L.sort((a,b)=>ratio(b)-ratio(a)||b.fair-a.fair);let i=0;for(const r of L)r.rk=r.price?++i:""}
-  if(w.length)L=L.filter(r=>{const t=plain(r.p.n+" "+r.p.org+" "+r.p.pos);return w.every(x=>t.includes(x))});
+  if(words.length)L=L.filter(r=>{const t=plain(r.p.n+" "+r.p.org+" "+r.p.pos);return words.every(x=>t.includes(x))});
   const found=L;
   // Best buys needs a price, except when a search names someone without one.
-  if(tab==="buys"&&!w.length)L=L.filter(r=>r.price);
+  if(tab==="buys"&&!words.length)L=L.filter(r=>r.price);
   if(lv)L=L.filter(r=>r.p.lv===lv);
   if(worth)L=L.filter(r=>WORTH[worth][1](r.fair));
   if(heat)L=L.filter(r=>M.trend(r.p.tr)?.way===heat);
+  if(star)L=L.filter(r=>watch[r.p.id]);
+  for(const k in N)if(N[k]!=="")L=L.filter(r=>NUM[k][1](r.p,N[k]));
   if(deal)L=L.filter(r=>DEAL[deal][1](r.score));
-  return {L,hidden:w.length?found.length-L.length:0,close:w.length&&!found.length?M.closeNames(stats.players,q).map(row):[]};
+  return {L,hidden:words.length?found.length-L.length:0,close:words.length&&!found.length?M.closeNames(stats.players,q).map(row):[]};
 }
+// Number filters. Rates are typed as percents, averages as .250 or 250.
+const avg=x=>{const n=parseFloat(x);return n>=10?n/1000:n},rt=x=>parseFloat(x)/100;
+const NUM={youngest:["Age from",(p,x)=>p.age>=+x],oldest:["Age under",(p,x)=>p.age<+x],team:["Team",(p,x)=>p.org===x],pos:["Position",(p,x)=>x==="OF"?/^(OF|LF|CF|RF)$/.test(p.pos):p.pos===x],
+  pa:["Plate appearances, at least",(p,x)=>p.s&&p.s[0]>=+x],ops:["OPS, at least",(p,x)=>p.s&&p.s[4]+p.s[5]>=(parseFloat(x)>=10?parseFloat(x)/1000:parseFloat(x))],iso:["ISO, at least",(p,x)=>p.a&&p.a[0]>=avg(x)],
+  k:["Strikeout %, under",(p,x)=>p.s&&p.s[6]<rt(x)],bb:["Walk %, at least",(p,x)=>p.s&&p.s[7]>=rt(x)],sb:["Steals, at least",(p,x)=>p.s&&p.s[2]>=+x],con:["Contact %, at least",(p,x)=>p.a&&p.a[3]>=rt(x)]};
 // Filters: what the auto should sell for, and how the price compares with that.
 const WORTH={a:["Worth $100 or more",f=>f>=100],b:["Worth $50 or more",f=>f>=50],c:["Worth $25 or more",f=>f>=25],d:["Worth under $25",f=>f<25]};
 const DEAL={s:["Strong buys (4.5+)",x=>x>=4.5],b:["Buys (4.0+)",x=>x>=4],l:["Lean buys and up (3.5+)",x=>x>=3.5],f:["Close to fair (2.5 to 3.4)",x=>x!=null&&x>=2.5&&x<3.5],o:["Overpriced (under 2.5)",x=>x!=null&&x<2.5]};
+const spots=r=>r.mv?` · <span class="${r.mv>0?"hot":"cold"}">${r.mv>0?"▲":"▼"}${Math.abs(r.mv)}</span>`:"";
 const hot=p=>{const w=M.trend(p.tr)?.way;return w?` · <span class="${w==="up"?"hot":"cold"}">${w==="up"?"▲ heating up":"▼ cooling off"}</span>`:""};
 const mood=s=>s==null?"":s>=3.5?"up":s<2.5?"dn":"";
 const rate=r=>r.score==null?`<span class="tag"></span>`:`<span class="tag ${mood(r.score)}"><i>${r.score.toFixed(1)}</i><span>${r.action}</span></span>`;
@@ -186,76 +216,200 @@ function strip(p){
   return `<span class="st">${[["OPS","ops",s[4]+s[5],d3],["ISO","iso",p.a?.[0]??s[5]-s[3],d3],["BB","bb",s[7],pc],["K","k",s[6],pc],["SB","sb",s[2]/s[0],()=>s[2]]].map(([t,k,v,f])=>{const at=stand(p,k,v);return `<span style="${tint(at)}"${at==null?"":` title="Better than ${at}% of the league"`}>${f(v)}<small>${t}</small></span>`}).join("")}</span>`;
 }
 function draw(){
-  if(!setup){
+  if(!setup||(!boss()&&!stats)){
     $("refresh").hidden=true;
-    $("main").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="note" role="status">${esc(busy)}</p>`:`<div class="empty"><h2>Load the setup file</h2><p>It holds the stats model and the rankings list. You only do this once; it stays private to the owner sign-in.</p><button id="pick">Choose file</button></div>`);
+    $("main").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="note" role="status">${esc(busy)}</p>`:!boss()?`<div class="empty"><h2>Not ready yet</h2><p>The rankings show up here after the next stats update.</p></div>`:`<div class="empty"><h2>Load the setup file</h2><p>It holds the stats model and the rankings list. You only do this once; it stays private to the owner sign-in.</p><button id="pick">Choose file</button></div>`);
     if($("pick"))$("pick").onclick=()=>$("file").click();
     return;
   }
-  $("refresh").hidden=false;$("refresh").disabled=!!busy;
+  $("refresh").hidden=!boss();$("refresh").disabled=!!busy;
   if(!$("rows")){
-    $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p></div>
-<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search any hitter" autocomplete="off" autocorrect="off"><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="heat" aria-label="30-day trend"><option value="">Any trend</option><option value="up">Heating up</option><option value="down">Cooling off</option></select></div><p class="note" id="what"></p><p class="note key"><i aria-hidden="true"></i><span>Red to green: worst to best in the player's own league.</span></p><div id="rows"></div><p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`;
+    $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p></div><div id="news"></div><div id="wt"></div>
+<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search any hitter" autocomplete="off" autocorrect="off"><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="heat" aria-label="30-day trend"><option value="">Any trend</option><option value="up">Heating up</option><option value="down">Cooling off</option></select></div><details class="more" id="more2"><summary>More filters<span id="nf"></span></summary><div class="nums">${Object.entries(NUM).map(([k,[t]])=>`<label>${t}${k==="team"||k==="pos"?`<select data-n="${k}"><option value="">Any</option>${(k==="team"?[]:["C","1B","2B","3B","SS","OF","DH"]).map(x=>`<option>${x}</option>`).join("")}</select>`:`<input type="text" inputmode="decimal" data-n="${k}">`}</label>`).join("")}</div></details><p class="row" id="tools" style="align-items:center"></p><p class="note" id="what"></p><p class="note key"><i aria-hidden="true"></i><span>Red to green: worst to best in the player's own league.</span></p><div id="rows"></div>${boss()?`<p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`:""}`;
     $("q").oninput=e=>{q=e.target.value;shown=60;draw()};$("lv").onchange=e=>{lv=e.target.value;shown=60;draw()};
     $("worth").onchange=e=>{worth=e.target.value;shown=60;draw()};$("heat").onchange=e=>{heat=e.target.value;shown=60;draw()};$("deal").onchange=e=>{deal=e.target.value;shown=60;draw()};
-    $("pick").onclick=()=>$("file").click();
+    for(const e of document.querySelectorAll("[data-n]"))e.oninput=()=>{const v=e.value.trim().replace("%","");N[e.dataset.n]=e.tagName==="SELECT"||Number.isFinite(parseFloat(v))?v:"";shown=60;draw()};
+    if($("pick"))$("pick").onclick=()=>$("file").click();
   }
-  $("pick").disabled=!!busy;
+  if($("pick"))$("pick").disabled=!!busy;
   $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="ok" role="status" data-busy>${esc(busy)}</p>`:"");
   $("model").hidden=false;paint();
-  $("model").innerHTML=`<div class="in"><div class="seg" role="group" aria-label="Which model"><button data-pick="mine" aria-pressed="${mine}">My model</button><button data-pick="list" aria-pressed="${!mine}">${esc(by())}</button></div><p>${mine?"Your own numbers: stats, age and draft slot. Nobody's price is copied from the list.":`Copies ${esc(setup.listBy?by()+"'s":"the list's")} prices for players on that list, and estimates the rest.`}${mine&&!setup.mine?" Load the new setup file to turn on your newest model.":""}</p></div>`;
-  $("when").textContent=stats?`${stats.season} stats, pulled ${day(stats.at)}. List prices from ${day(setup.listDate+"T12:00")}.`:"";
+  const btn=(k,t)=>`<button data-pick="${esc(k)}" aria-pressed="${which===k}">${esc(t)}</button>`;
+  $("model").innerHTML=`<div class="in">${boss()?`<div class="seg" role="group" aria-label="Which score">${btn("gg","G&G score")}${btn("list",by())}${versions().map(v=>btn("v:"+v.name,v.name)).join("")}</div>`:`<b style="font:700 1.25rem var(--cond)">G&amp;G score</b>`}<p>${which==="list"?`Copies ${esc(setup.listBy?by()+"'s":"the list's")} prices for players on that list, and estimates the rest.`:trying()?"Trying new weights. Nothing is saved yet.":which==="gg"?"Our own numbers: stats, age and draft slot.":"Your saved version. Prices here drift from what the market pays."}${boss()&&!setup.mine?" Load the new setup file to turn on your newest model.":""}</p></div>`;
+  sliders();
+  $("when").textContent=stats?`${stats.season} stats, pulled ${day(stats.at)}. ${boss()?`List prices from ${day(setup.listDate+"T12:00")}.`:""}`:"";
   if(!stats){$("rows").innerHTML=busy?"":`<div class="empty"><h2>No stats yet</h2><p>Tap Update stats to pull them from MLB.</p></div>`;return}
-  const {L,hidden,close}=rows();
+  const {L,hidden,close}=rows(),n=Object.values(N).filter(x=>x!=="").length;
+  const tm=document.querySelector("[data-n=team]");if(tm.length<2&&stats)tm.innerHTML+=[...new Set(stats.players.map(p=>p.org).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join("");
+  $("nf").textContent=n?` (${n} on)`:"";
+  $("tools").innerHTML=boss()?`<button class="ghost" id="st" aria-pressed="${star}" style="flex:0 0 auto">${star?"★ Watched only":"☆ Watched"} (${Object.keys(watch).length})</button><button class="ghost" id="px" style="flex:0 0 auto"${busy?" disabled":""}>Price my top 50</button><button class="ghost" id="tr" style="flex:0 0 auto">Track record</button>`:"";
+  if(boss()){$("st").onclick=()=>{star=!star;shown=60;draw()};$("px").onclick=askPrices;$("tr").onclick=record}
   $("tabs").innerHTML=[["price","Expected price"],["buys","Best buy"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
   $("what").textContent=NOTE[tab]+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
-  const list=L=>`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="st"></span><span class="m">Price</span><span class="m">Expected</span><span>Rating</span></div>${L.slice(0,shown).map(r=>`<button class="r" data-id="${r.p.id}"><span class="n">${r.rk??""}</span><span><b>${esc(r.p.n)}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}${hot(r.p)}</small></span>${strip(r.p)}<span class="m px">${r.price?usd(r.price):""}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>expected</small>"}</span></span>${rate(r)}</button>`).join("")}</div>`;
+  const list=L=>`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="st"></span><span class="m">Price</span><span class="m">Expected</span><span>Rating</span></div>${L.slice(0,shown).map(r=>`<button class="r" data-id="${r.p.id}"><span class="n">${r.rk??""}</span><span><b>${esc(r.p.n)}${watch[r.p.id]?" ★":""}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}${spots(r)}${hot(r.p)}</small></span>${strip(r.p)}<span class="m px">${r.price?usd(r.price):""}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>expected</small>"}</span></span>${rate(r)}</button>`).join("")}</div>`;
   $("rows").innerHTML=(L.length?list(L)+(L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""):close.length?`<p>Nobody by that name. Close spellings:</p>${list(close)}`:hidden?"":`<p>${q.trim()?"Nobody by that name. The ranker covers minor-league hitters, so pitchers and players who have reached the majors aren't here.":"No players match these filters."}</p>`)
     +(hidden?`<p class="row" style="align-items:center"><span>${hidden.toLocaleString()} ${hidden===1?"match is":"matches are"} hidden by your filters.</span><button class="ghost" id="clear" style="flex:0 0 auto">Clear filters</button></p>`:"");
-  if($("clear"))$("clear").onclick=()=>{lv=worth=deal=heat="";for(const k of ["lv","worth","deal","heat"])$(k).value="";draw()};
+  if($("clear"))$("clear").onclick=()=>{lv=worth=deal=heat="";N={};star=false;for(const e of document.querySelectorAll("[data-n]"))e.value="";for(const k of ["lv","worth","deal","heat"])$(k).value="";draw()};
   if($("more"))$("more").onclick=()=>{shown+=120;draw()};
 }
 $("main").onclick=e=>{
   const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]");
   if(t){tab=t.dataset.tab;shown=60;msg="";draw()}else if(r)open(+r.dataset.id);
 };
-$("model").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;mine=b.dataset.pick==="mine";try{localStorage.setItem(PICK,mine?"mine":"list")}catch(e){}shown=60;draw()};
+$("model").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;choose(b.dataset.pick);shown=60;draw()};
+
+/* ---------- the sliders (owner only) ---------- */
+// The G&G score is locked: moving a slider only tries the weights. Saving makes a version, unless the owner unlocks the G&G score.
+let open2=false,unlocked=false;
+function sliders(){
+  const box=$("wt");if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
+  if(box.dataset.k===which&&box.querySelector(".sl")){                 // leave a slider alone while it's being dragged
+    M.DRIVERS.forEach((_,i)=>{$("w"+i).value=w[i];$("o"+i).textContent=w[i]+"×"});
+  }else{
+    box.dataset.k=which;
+    box.innerHTML=`<details class="box"${open2?" open":""}><summary style="cursor:pointer;font:700 1.25rem var(--cond);color:var(--navy)">Weights</summary><div class="sl">${M.DRIVERS.map(([t],i)=>`<div><label for="w${i}"><span>${t}</span><output id="o${i}">${w[i]}×</output></label><input type="range" id="w${i}" min="0" max="${M.MOST}" step="0.1" value="${w[i]}"></div>`).join("")}</div><p class="note">1× is the original weight, 0× ignores a skill. Away from that, prices move from what the market was paying when the model was built.</p><div class="top" id="wb2"></div><p class="err" id="we" role="alert" hidden></p></details>`;
+    box.querySelector("details").ontoggle=e=>{open2=e.target.open};
+    let due=0;
+    M.DRIVERS.forEach((_,i)=>$("w"+i).oninput=e=>{w=w.map((x,j)=>j===i?+e.target.value:x);cancelAnimationFrame(due);due=requestAnimationFrame(draw)});
+  }
+  const t=trying(),isGG=which==="gg",orig=M.sameWeights(gg(),M.EVEN);
+  $("wb2").innerHTML=`${t?`<button class="ghost" data-w="reset">Reset</button><button data-w="new">Save as…</button>`:""}${!isGG?`${t?`<button data-w="save">Save changes</button>`:""}<button class="warn" data-w="drop">Delete version</button>`:""}${isGG?unlocked?`${t?`<button class="warn" data-w="gg">Make this the G&amp;G score</button>`:`<span class="note">Unlocked. Move a slider, then save.</span>`}${orig?"":`<button class="ghost" data-w="orig">Back to the original</button>`}<button class="ghost" data-w="lock">Lock</button>`:`<button class="ghost" data-w="unlock">🔒 G&amp;G score is locked. Unlock</button>`:""}`;
+  $("wb2").onclick=e=>{const b=e.target.closest("[data-w]");if(b)weigh(b.dataset.w)};
+}
+async function weigh(act){
+  const put=async(next,pick)=>{try{await api("PUT","?part=weights",next);weights=next;choose(pick);unlocked=false;$("wt").dataset.k="";draw();keepDay()}catch(e){$("we").textContent=e.message;$("we").hidden=false}};
+  const V=versions(),name=which.slice(2);
+  if(act==="reset"){w=[...saved()];return draw()}
+  if(act==="unlock"||act==="lock"){unlocked=act==="unlock";return draw()}
+  if(act==="gg")return put({gg:w,versions:V},"gg");
+  if(act==="orig")return put({gg:M.EVEN,versions:V},"gg");
+  if(act==="save")return put({gg:gg(),versions:V.map(v=>v.name===name?{name,w}:v)},which);
+  if(act==="drop")return ask(`Delete “${esc(name)}”?`,"The G&amp;G score and your other versions stay.","Delete",()=>put({gg:gg(),versions:V.filter(v=>v.name!==name)},"gg"));
+  ask("Name this version",`<input type="text" id="vn" maxlength="30" placeholder="Power first" aria-label="Name">`,"Save",()=>{
+    const n=$("vn").value.trim();if(!n)return "Type a name.";if(V.some(v=>v.name.toLowerCase()===n.toLowerCase())||/^g&g/i.test(n)||n===by())return "That name is taken.";if(V.length>=12)return "You have 12 versions. Delete one first.";
+    put({gg:gg(),versions:[...V,{name:n,w}]},"v:"+n)});
+}
+// A small question. yes() may return a message to stay open with.
+function ask(title,body,ok,yes){
+  const d=$("dlg");d.className="";d.innerHTML=`<h2 id="dT">${title}</h2><div>${body}</div><p class="err" id="ae" role="alert" hidden></p><form id="af" class="row" style="margin-top:12px"><button>${ok}</button><button type="button" class="ghost" id="x">Cancel</button></form>`;
+  $("x").onclick=()=>d.close();$("af").onsubmit=e=>{e.preventDefault();const no=yes();if(typeof no==="string"){$("ae").textContent=no;$("ae").hidden=false}else d.close()};
+  if(!d.open)d.showModal();const f=d.querySelector("input");if(f){f.focus();f.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("af").requestSubmit()}}}
+}
+
+/* ---------- prices from sold listings ---------- */
+const FRESH=14*864e5;
+// The next ones worth looking up: highest expected price first, skipping prices the owner typed and lookups from the last two weeks.
+const unpriced=n=>stats.players.map(row).sort((a,b)=>b.fair-a.fair).slice(0,n).filter(r=>!(prices[r.p.id]&&(!prices[r.p.id].n||Date.now()-prices[r.p.id].at<FRESH)));
+let stop=false;
+function askPrices(){
+  const L=unpriced(50);
+  if(!L.length)return say("Your top 50 all have a price you typed or one from the last two weeks.");
+  ask("Price my top 50",`<p>Looks up sold base 1st Bowman Chrome autos for ${L.length} of the top 50 in this ranking. It uses about <b>${L.length} CompSniper ${L.length===1?"request":"requests"}</b>.</p><p class="note">Prices you typed are left alone. A player needs two clear sales in the last 120 days.</p>`,"Look them up",()=>{runPrices(L)});
+}
+async function runPrices(L){
+  let got=0;const none=[];stop=false;msg="";
+  for(let i=0;i<L.length&&!stop;i++){
+    const p=L[i].p;busy=`Looking up ${p.n}, ${i+1} of ${L.length}…`;draw();
+    try{const j=await api("POST","",{look:p.n}),b=C.baseAutoPrice(j.sales,p.n);if(!b){none.push(p.n);continue}prices[p.id]=(await api("POST","",{id:p.id,sold:{price:b.price,n:b.n}})).price;got++}
+    catch(e){say(`Priced ${got}, then stopped: ${e.message}`,true);if(got)keepDay();return}
+  }
+  say(`Priced ${got} ${got===1?"player":"players"}.`+(none.length?` Too few clear sales for ${none.slice(0,6).join(", ")}${none.length>6?` and ${none.length-6} more`:""}.`:""));
+  keepDay();
+}
+
+/* ---------- history and track record ---------- */
+// Expected price over time as a line, market prices as dots.
+async function chart(id){
+  let j;try{j=await api("GET","?part=history&id="+id)}catch(e){return}
+  const box=$("hist");if(!box||!$("dlg").open)return;
+  const D=j.days.map(d=>[Date.parse(d[0]+"T12:00"),d[2],d[1]]),e=setup.list[id],X=j.prices.map(x=>[x[0],x[1]]);
+  if(boss()&&e?.p)X.unshift([Date.parse(setup.listDate+"T12:00"),e.p]);
+  if(D.length<2&&X.length<2){box.innerHTML=D.length?`<p class="note">Rank ${D[0][2].toLocaleString()} on ${day(D[0][0])}. The price chart starts once there's a second day.</p>`:"";return}
+  const all=[...D,...X],t0=Math.min(...all.map(x=>x[0])),t1=Math.max(...all.map(x=>x[0]),t0+1),top=Math.max(...all.map(x=>x[1]))*1.1,x=t=>44+(t-t0)/(t1-t0)*500,y=v=>150-v/top*130,F=D[0],Z=D[D.length-1];
+  box.innerHTML=`<h3>Over time</h3><svg class="ch" viewBox="0 0 560 176" role="img" aria-label="Expected price and market prices over time"><line x1="44" x2="544" y1="150" y2="150" stroke="var(--line-2)"/><text x="0" y="${y(top/1.1)+4}">${usd(top/1.1)}</text><text x="0" y="154">$0</text><text x="44" y="170">${day(t0)}</text><text x="544" y="170" text-anchor="end">${day(t1)}</text>${D.length?`<polyline fill="none" stroke="var(--navy)" stroke-width="2.5" points="${D.map(d=>x(d[0]).toFixed(1)+","+y(d[1]).toFixed(1)).join(" ")}"/>${D.length<2?`<circle cx="${x(F[0])}" cy="${y(F[1])}" r="3.5" fill="var(--navy)"/>`:""}`:""}${X.map(d=>`<circle cx="${x(d[0]).toFixed(1)}" cy="${y(d[1]).toFixed(1)}" r="5" fill="var(--mustard)" stroke="var(--ink)"/>`).join("")}</svg><p class="note">Line: G&amp;G expected price.${X.length?" Dots: market prices.":""}${D.length>1?` Rank ${F[2].toLocaleString()} on ${day(F[0])}, ${Z[2].toLocaleString()} on ${day(Z[0])}.`:""}</p>`;
+}
+async function record(){
+  let j;try{j=await api("GET","?part=calls")}catch(e){return say(e.message,true)}
+  const name=new Map(stats.players.map(p=>[p.id,p.n])),T=[["gg","G&amp;G score"],["list",esc(by())]].map(([m,t])=>{
+    const r=M.trackRecord(j.calls,prices,m);
+    return `<h3>${t}</h3><p>${r.calls} Strong Buy ${r.calls===1?"call":"calls"} so far. ${r.done.length?`${r.done.length} ${r.done.length===1?"has":"have"} a newer price: ${r.rose} rose, and the average change is ${r.average>0?"+":""}${(r.average*100).toFixed(0)}%.`:"None has a newer price yet, so there's nothing to score."}</p>${r.done.length?`<table>${r.done.slice(0,40).map(c=>`<tr><th>${esc(name.get(c.id)||"Left the rankings")}<br><small class="note">Called ${day(c.at)} at ${usd(c.price)}, now ${usd(c.now)}</small></th><td class="${c.change>=0?"hot":"cold"}">${c.change>0?"+":""}${(c.change*100).toFixed(0)}%</td></tr>`).join("")}</table>`:""}`}).join("");
+  const d=$("dlg");d.className="";d.innerHTML=`<h2 id="dT">Track record</h2><p class="note">Every time a player first rates 4.5 or better at a price, it's written down here. It's scored once that player gets a newer price.${setup.listDate?` First calls used the list's prices from ${day(setup.listDate+"T12:00")}.`:""}</p>${T}<div class="row"><button class="ghost" id="x">Close</button></div>`;$("x").onclick=()=>d.close();if(!d.open)d.showModal();
+}
+// Watched players who crossed their buy price since the last visit.
+async function news(){
+  const box=$("news");if(!box||!boss()||!stats)return;
+  const seen={},L=[];
+  for(const p of stats.players){const x=watch[p.id];if(!x)continue;const v=M.view(p,setup.list[p.id],prices[p.id],gg()),under=M.buyUnder(v.fair,x.target),buy=!!v.price&&v.price<=under;if(buy!==!!x.buy){seen[p.id]=buy?1:0;x.buy=buy?1:0;L.push([p,v,under,buy])}}
+  if(!L.length)return;
+  box.innerHTML=`<div class="ok" role="status"><b>Since your last visit</b>${L.map(([p,v,u,buy])=>`<div><button class="lk" data-id="${p.id}">${esc(p.n)}</button> ${buy?`is at ${usd(v.price)}, under your buy price of ${usd(u)}.`:`is no longer under your buy price (${usd(v.price)}, buy under ${usd(u)}).`}</div>`).join("")}</div>`;
+  api("POST","",{seen}).catch(()=>{});
+}
+
+/* ---------- parallels, career line, compare ---------- */
+const ladder=f=>`<details class="more"><summary>Expected price by parallel</summary><div class="wide-t"><table class="t3"><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr><tr><th>Base auto</th><td>${usd(f)}</td><td>${usd(f)}</td><td>${usd(f)}</td></tr>${C.ladder(f).map(([n,run,P])=>`<tr><th>${n} <small>${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Raw cards, from what each parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base auto</a>. Use the column for the set the 1st Bowman is in.</p></details>`;
+const years=new Map();
+async function career(id){
+  try{
+    if(!years.has(id)){const r=await fetch(M.careerUrl(id),{signal:AbortSignal.timeout(15000)});if(!r.ok)throw 0;years.set(id,M.readCareer(await r.json()))}
+    const L=years.get(id);if($("career"))$("career").innerHTML=L.length?`<table class="cmp"><tr><th>Season</th><th>PA</th><th>AVG/OBP/SLG</th><th>HR</th><th>SB-CS</th><th>K</th><th>BB</th></tr>${L.map(x=>`<tr><th>${x.season} ${esc(x.lv)}</th><td>${x.pa}</td><td>${[x.avg,x.obp,x.slg].map(esc).join("/")}</td><td>${x.hr}</td><td>${x.sb}-${x.cs}</td><td>${pc(x.k)}</td><td>${pc(x.bb)}</td></tr>`).join("")}</table>`:`<p class="note">No pro stats yet.</p>`;
+  }catch(e){if($("career"))$("career").innerHTML=`<p class="note">MLB didn't answer. Close and open the player to try again.</p>`}
+}
+function drawTray(){
+  let t=$("tray");if(!t){t=document.createElement("div");t.id="tray";t.className="tray";document.body.append(t)}
+  t.hidden=!tray.length;if(!tray.length)return;
+  t.innerHTML=`<span>${tray.map(id=>esc(stats.players.find(p=>p.id===id)?.n)).join(", ")}</span><button id="tg"${tray.length<2?" disabled":""}>${tray.length<2?"Pick one more":"Compare"}</button><button class="ghost" id="tc">Clear</button>`;
+  $("tg").onclick=compare;$("tc").onclick=()=>{tray=[];drawTray()};
+}
+function compare(){
+  const R=tray.map(id=>row(stats.players.find(p=>p.id===id))),d=$("dlg"),c=(k,f,t)=>r=>{const v=r.p.s?f(r.p):null;return v==null?"–":shade(r.p,k,v,t(v,r.p))};
+  const T=[["Expected",r=>usd(r.fair)],["Price",r=>usd(r.price)],["Rating",r=>r.score==null?"–":r.score.toFixed(1)],["Age",r=>r.p.age],["Level",r=>r.p.lv||"–"],["Position",r=>r.p.pos],["Plate appearances",r=>r.p.s?.[0]??"–"],
+    ["AVG",c("avg",p=>p.s[3],d3)],["OBP",c("obp",p=>p.s[4],d3)],["SLG",c("slg",p=>p.s[5],d3)],["OPS",c("ops",p=>p.s[4]+p.s[5],d3)],["ISO",c("iso",p=>p.a?.[0],d3)],["Home runs",c("hr",p=>p.s[1]/p.s[0],(v,p)=>p.s[1])],["Steals",c("sb",p=>p.s[2]/p.s[0],(v,p)=>p.s[2])],["Steal success",c("sbp",p=>p.a?.[10],pc)],
+    ["Strikeouts",c("k",p=>p.s[6],pc)],["Walks",c("bb",p=>p.s[7],pc)],["Contact",c("contact",p=>p.a?.[3],pc)],["Hitting vs league",c("hit",p=>p.s[9],v=>v)],["Line drives",c("ld",p=>p.a?.[7],pc)]];
+  d.className="big-d";d.innerHTML=`<h2 id="dT">Compare</h2><div class="wide-t"><table class="cmp"><tr><th></th>${R.map(r=>`<th><b>${esc(r.p.n)}</b><br><small>${esc(r.p.org)}</small></th>`).join("")}</tr>${T.map(([t,f])=>`<tr><th>${t}</th>${R.map(r=>`<td>${f(r)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Colors compare each player with their own league.</p><div class="row"><button class="ghost" id="x">Close</button></div>`;
+  $("x").onclick=()=>d.close();if(!d.open)d.showModal();
+}
 function open(id){
-  const p=stats.players.find(x=>x.id===id),r=row(p),s=p.s,C=(k,v,t)=>shade(p,k,v,t);
-  const a=M.view(p,r.e,prices[id],true),b=M.view(p,r.e,prices[id],false);
-  const lines=[],slash=(t,x)=>["avg","obp","slg"].map((k,i)=>C(k,x[i],d3(x[i]))).join(" ");
-  if(s)lines.push(["Plate appearances",s[0]],["AVG / OBP / SLG",slash(0,[s[3],s[4],s[5]])],["OPS",C("ops",s[4]+s[5],d3(s[4]+s[5]))],["Home runs",C("hr",s[1]/s[0],s[1])],["Stolen bases",C("sb",s[2]/s[0],s[2])],["Strikeouts",C("k",s[6],pc(s[6]))],["Walks",C("bb",s[7],pc(s[7]))],["Swings and misses per pitch",C("sw",s[8],pc(s[8]))],["Hitting vs league (100 is average)",C("hit",s[9],s[9])],["Age vs league",esc(s[10]>0?s[10]+" years young":s[10]<0?-s[10]+" years old":"Average")]);
+  const p=stats.players.find(x=>x.id===id),r=row(p),s=p.s,S=(k,v,t)=>shade(p,k,v,t);
+  const a=M.view(p,r.e,prices[id],gg()),b=M.view(p,r.e,prices[id],false);
+  const lines=[],slash=(t,x)=>["avg","obp","slg"].map((k,i)=>S(k,x[i],d3(x[i]))).join(" ");
+  if(s)lines.push(["Plate appearances",s[0]],["AVG / OBP / SLG",slash(0,[s[3],s[4],s[5]])],["OPS",S("ops",s[4]+s[5],d3(s[4]+s[5]))],["Home runs",S("hr",s[1]/s[0],s[1])],["Stolen bases",S("sb",s[2]/s[0],s[2])],["Steal success",p.a?.[10]!=null?S("sbp",p.a[10],pc(p.a[10])):"Under 5 tries"],["Strikeouts",S("k",s[6],pc(s[6]))],["Walks",S("bb",s[7],pc(s[7]))],["Swings and misses per pitch",S("sw",s[8],pc(s[8]))],["Hitting vs league (100 is average)",S("hit",s[9],s[9])],["Age vs league",esc(s[10]>0?s[10]+" years young":s[10]<0?-s[10]+" years old":"Average")]);
   if(p.dr)lines.push(["Drafted",esc(p.dr[0]+", pick "+p.dr[1])]);
   const tr=p.tr||[],T=M.trend(p.tr),ln=(k,f)=>`<tr><th>${k}</th>${[0,1].map(i=>`<td>${tr[i]?f(tr[i]):"–"}</td>`).join("")}</tr>`;
-  const trends=tr[0]||tr[1]?`<h3>Last 30 days${stats.trends&&M.seasonPlan().season!==new Date().getFullYear()?` of the ${stats.trends} season`:""}${hot(p)}</h3><table class="t3"><tr><th></th><th>Last 30</th><th>30 before</th></tr>${ln("Plate appearances",x=>x[0])}${ln("AVG / OBP / SLG",x=>slash(0,[x[1],x[2],x[3]]))}${ln("OPS",x=>C("ops",x[2]+x[3],d3(x[2]+x[3])))}${ln("HR / SB",x=>x[4]+" / "+x[5])}${ln("Strikeouts",x=>C("k",x[6],pc(x[6])))}${ln("Walks",x=>C("bb",x[7],pc(x[7])))}</table>${T?"":`<p class="note">Too few plate appearances to call a trend.</p>`}`:"";
+  const trends=tr[0]||tr[1]?`<h3>Last 30 days${stats.trends&&M.seasonPlan().season!==new Date().getFullYear()?` of the ${stats.trends} season`:""}${hot(p)}</h3><table class="t3"><tr><th></th><th>Last 30</th><th>30 before</th></tr>${ln("Plate appearances",x=>x[0])}${ln("AVG / OBP / SLG",x=>slash(0,[x[1],x[2],x[3]]))}${ln("OPS",x=>S("ops",x[2]+x[3],d3(x[2]+x[3])))}${ln("HR / SB",x=>x[4]+" / "+x[5])}${ln("Strikeouts",x=>S("k",x[6],pc(x[6])))}${ln("Walks",x=>S("bb",x[7],pc(x[7])))}</table>${T?"":`<p class="note">Too few plate appearances to call a trend.</p>`}`:"";
   const A=p.a,AD=[["Isolated power",d3,"iso"],["BABIP",d3,"babip"],["Walks per strikeout",x=>x.toFixed(2),"bbk"],["Contact on swings",pc,"contact"],["Swings at pitches seen",pc],["Pitches per plate appearance",x=>x.toFixed(2)],["Ground balls",pc,"gb"],["Line drives",pc,"ld"],["Fly balls",pc],["Pop-ups",pc,"pop"]];
-  const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f,c],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${c?C(c,A[i],f(A[i])):f(A[i])}</td></tr>`).join("")}</table>`:"";
+  const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f,c],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${c?S(c,A[i],f(A[i])):f(A[i])}</td></tr>`).join("")}</table>`:"";
   // What each skill adds to or takes off the owner's model's price.
-  const moves=mine&&p.d&&s?`<h3>What moves this price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${p.d[i]>0?"+":""}${p.d[i]}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill.</p>`:"";
+  const moves=which!=="list"&&p.d&&s?`<h3>What moves this price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill.</p>`:"";
   const lgs=(p.lg||[]).map(([k])=>M.LEAGUES[k]).filter(Boolean),season=s?`<h3>${p.yr} season</h3><p class="note">Colors compare with hitters in the ${esc(lgs.join(", "))} (${M.LEAGUE_PA}+ plate appearances).</p>`:"";
   const rt=v=>v.score==null?"":` · ${v.score.toFixed(1)} ${v.action}`;
   $("dlg").innerHTML=`<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}</p>
 <div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Expected</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r)}
-<table><tr><th>My model</th><td>${usd(a.fair)}${rt(a)}</td></tr><tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr></table>
-<form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
-<p class="note">${prices[id]?`Your price from ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>
-${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${trends}${adv}<div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><button class="ghost" id="x">Close</button></div>`;
-  $("x").onclick=()=>$("dlg").close();
+<table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.fair)}${rt(r)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
+<form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]&&!prices[id].n?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
+<p class="note">${prices[id]?`${prices[id].n?`Middle of the last ${prices[id].n} sales found`:"Your price from"} ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>`:`<div class="row"><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>`}<div id="hist"></div>${ladder(r.fair)}
+${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${trends}${adv}<h3>Year by year</h3><div id="career" class="wide-t"><p class="note">Loading…</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><button class="ghost" id="x">Close</button></div>`;
+  $("dlg").className="";$("x").onclick=()=>$("dlg").close();
+  $("cb").onclick=()=>{tray=tray.includes(id)?tray.filter(x=>x!==id):[...tray,id].slice(-4);drawTray();open(id)};
+  career(id);chart(id);
+  if(!$("dlg").open)$("dlg").showModal();
+  if(!boss())return;
+  const putWatch=async b=>{try{const at=M.view(p,r.e,prices[id],gg()),t=b.target||null,j=await api("POST","",{id,...b,buy:!!at.price&&at.price<=M.buyUnder(at.fair,t)});if(j.watch)watch[id]=j.watch;else delete watch[id];draw();open(id)}catch(err){$("pe").textContent=err.message;$("pe").hidden=false}};
+  $("wb").onclick=()=>putWatch({watch:!watch[id]});
+  if($("wf"))$("wf").onsubmit=e=>{e.preventDefault();putWatch({watch:true,target:Number($("wi").value.replace(/[$,\s]/g,""))||null})};
   $("pf").onsubmit=async e=>{
     e.preventDefault();const t=$("pi").value.replace(/[$,\s]/g,""),btn=e.target.querySelector("button");btn.disabled=true;
     try{const j=await api("POST","",{id,price:t===""?null:Number(t)||0});if(j.price)prices[id]=j.price;else delete prices[id];msg="";draw();open(id)}
     catch(err){btn.disabled=false;$("pe").textContent=err.message;$("pe").hidden=false}
   };
-  if(!$("dlg").open)$("dlg").showModal();
 }
 $("refresh").onclick=update;
 $("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)load(f)};
 
 (async()=>{
   if(!token)return signin();
-  try{const j=await api("GET");setup=j.setup;stats=j.stats;prices=j.prices;owned=j.owned||[];draw()}catch(e){if(!$("main").querySelector(".empty"))say(e.message,true);return}
+  try{const j=await api("GET");({setup,stats,prices,weights,role,last}=j);watch=j.watch||{};owned=j.owned||[];choose(which);draw();news()}catch(e){if(!$("main").querySelector(".empty"))say(e.message,true);return}
   // In season, a visit with numbers older than a day pulls new ones by itself.
-  if(setup&&P.stale(stats))update();
+  if(boss()&&setup&&P.stale(stats))update();else if(last!==today())keepDay();
 })();
 </script>
 </body>

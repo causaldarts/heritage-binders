@@ -1,5 +1,6 @@
 // Pulls hitting stats from MLB's free API in this browser and scores every hitter. Used by /ranker and /collection.
-import * as M from "./ranker-math.js?v=5712797c";
+import * as M from "./ranker-math.js?v=b034a13e";
+const REV = 3;                                // goes up when a player's saved numbers change shape
 const WAIT = 25_000;                          // a request MLB hasn't answered by then is tried again, not waited on forever
 async function mlb(url, quiet) {
   for (let i = 0; ; i++) {
@@ -23,7 +24,13 @@ export async function pull({ setup, prices, owned = [], names = [], step = () =>
   if (players.length < 300) throw new Error("MLB sent back too few players, so nothing was changed. Try again later.");
   // The site saves up to 1.9 MB; if a season ever outgrows that, the lowest prices go first (never anyone in `keep`).
   for (let over = JSON.stringify(players).length - 1_650_000, i = players.length - 1; over > 0 && i > 0; i--) if (!keep.has(players[i].id)) over -= JSON.stringify(players.splice(i, 1)[0]).length;
-  return { at: Date.now(), season: S, trends: TS, owned: mine, cuts: M.leagueCuts(seasons[S].size > 1500 ? seasons[S] : seasons[S - 1]), players };
+  return { at: Date.now(), rev: REV, season: S, trends: TS, owned: mine, cuts: M.leagueCuts(seasons[S].size > 1500 ? seasons[S] : seasons[S - 1]), players };
 }
-// Due for new numbers: saved before every hitter was kept, or older than a day in season.
-export const stale = (stats) => !stats?.cuts || (Date.now() - stats.at > 864e5 && M.seasonPlan().season === new Date().getUTCFullYear());
+// Keeps today's ranks and prices, one record a day (a second save the same day replaces it). j: the answer from GET /api/ranker.
+export async function recordDay(token, j) {
+  if (!j?.setup || !j.stats?.players) return false;
+  const r = await fetch("/api/ranker?part=history", { method: "PUT", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" }, body: JSON.stringify(M.dayRecord(j)) });
+  return r.ok;
+}
+// Due for new numbers: saved by an older version of this file, or older than a day in season.
+export const stale = (stats) => !stats?.cuts || stats.rev !== REV || (Date.now() - stats.at > 864e5 && M.seasonPlan().season === new Date().getUTCFullYear());

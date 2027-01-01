@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { d1 } from "./_d1.js";
 import { onRequest } from "../functions/api/ranker.js";
-import { makeToken } from "../functions/_lib/auth.js";
+import { guestDb, makeGuestToken, makeToken } from "../functions/_lib/auth.js";
 import * as M from "../site/ranker-math.js";
 
 const model = { names: ["wrc", "dpick"], base: 1, a: 1, b: 1, trees: [[[0, 0.5, 1, 2], -0.5, 1], [[1, 2, 1, 2], 0, 2]] };
@@ -64,7 +64,7 @@ test("a loaded list sets fair value, and stats move it afterwards", () => {
 test("the site keeps the setup, the stats and the owner's prices, for the owner only", async () => {
   const e = { ADMIN_PASSWORD: "pw", DB: d1() };
   for (const m of ["GET", "PUT", "POST"]) assert.equal((await call(e, m, "", m === "GET" ? undefined : {}, "nope")).status, 401);
-  assert.deepEqual(await call(e, "GET", ""), { status: 200, setup: null, stats: null, prices: {}, owned: [] });
+  assert.deepEqual(await call(e, "GET", ""), { status: 200, role: "owner", setup: null, stats: null, prices: {}, owned: [], weights: null, watch: {}, last: null });
   assert.equal((await call(e, "PUT", "?part=setup", { model })).status, 400);
   assert.equal((await call(e, "PUT", "?part=other", {})).status, 400);
   assert.equal((await call(e, "PUT", "?part=setup", { model, list: { 1: { f: 150 } } })).ok, true);
@@ -123,4 +123,46 @@ test("a misspelled name finds the closest players", () => {
   const P = ["Anibal Salas", "Ana Solo", "Dean Curley", "José Ramírez"].map((n, id) => ({ id, n }));
   assert.deepEqual(M.closeNames(P, "anibal solis").map((p) => p.n), ["Anibal Salas"]);
   assert.deepEqual(M.closeNames(P, "Curly").map((p) => p.n), ["Dean Curley"]); assert.deepEqual(M.closeNames(P, "zz"), []);
+});
+
+test("friends and guests see the G&G score only, and can change nothing", async () => {
+  const e = { ADMIN_PASSWORD: "pw", DB: d1() }, g = { id: "guest123", login: "ABCD2345" };
+  await (await guestDb(e)).prepare("INSERT INTO aw_guests (id, name, login, created) VALUES (?, 'G', ?, 1)").bind(g.id, g.login).run();
+  const t = await makeGuestToken(e, g), as = (m, path, body) => call(e, m, path, body, t);
+  await call(e, "PUT", "?part=setup", { model, list: { 1: { f: 150, p: 99 } }, listBy: "Someone" });
+  await call(e, "PUT", "?part=stats", { at: 5, season: 2026, players: [{ id: 1, v: 9, m: 1 }, { id: 2, v: 3, m: 4 }] });
+  await call(e, "PUT", "?part=weights", { gg: [1, 2, 1, 1, 1, 1], versions: [{ name: "Secret", w: [1, 1, 1, 1, 1, 0] }] });
+  await call(e, "PUT", "?part=history", { rows: { 1: [1, 20, 77, 99] }, calls: [[1, "list", 5, 99, 300]] });
+  await call(e, "POST", "", { id: 2, price: 30 }); await call(e, "POST", "", { id: 1, watch: true, target: 12 });
+  const got = await as("GET", "");
+  assert.deepEqual(got.stats.players, [{ id: 2, m: 4 }, { id: 1, m: 1 }]); assert.equal(got.prices[2].p, 30); assert.deepEqual(got.weights, { gg: [1, 2, 1, 1, 1, 1], versions: [] });
+  for (const word of ["Someone", "Secret", "150", "99", "target"]) assert.ok(!JSON.stringify(got).includes(word), word);
+  assert.deepEqual((await as("GET", "?part=history&id=1")).days.map((d) => d.slice(1)), [[1, 20]]);
+  for (const p of ["?part=calls", "?part=moves"]) assert.equal((await as("GET", p)).status, 403);
+  for (const b of [{ id: 1, price: 5 }, { look: "Some Body" }, { id: 1, watch: true }]) assert.equal((await as("POST", "", b)).status, 403);
+  assert.equal((await as("PUT", "?part=weights", { gg: [1, 1, 1, 1, 1, 1], versions: [] })).status, 403);
+});
+
+test("weights, watched players, sold prices and the track record are kept", async () => {
+  const e = { ADMIN_PASSWORD: "pw", DB: d1() };
+  for (const gg of [[1, 1, 1], [1, 1, 1, 1, 1, 9], "x"]) assert.equal((await call(e, "PUT", "?part=weights", { gg, versions: [] })).status, 400);
+  await call(e, "POST", "", { id: 1, sold: { price: 20, n: 4 } }); await call(e, "POST", "", { id: 1, price: 25 });
+  assert.equal((await call(e, "GET", "")).prices[1].p, 25, "typed wins"); assert.equal((await call(e, "POST", "", { id: 1, price: null })).price.p, 20);
+  await call(e, "POST", "", { id: 1, watch: true, target: 15 }); await call(e, "POST", "", { seen: { 1: 1 } });
+  assert.deepEqual((await call(e, "GET", "")).watch, { 1: { target: 15, buy: 1 } });
+  await call(e, "PUT", "?part=history", { rows: { 1: [1, 50, 50, 20] }, calls: [[1, "gg", 5, 20, 50]] });
+  const { calls } = await call(e, "GET", "?part=calls"); assert.equal(calls.length, 1); assert.equal(calls[0].fair, 50);
+  const r = M.trackRecord(calls, { 1: { p: 30, at: Date.now() + 1e6 } }, "gg"); assert.equal(r.rose, 1); assert.equal(+r.average.toFixed(2), 0.5);
+});
+
+test("weights scale what a skill adds, and even weights change nothing", () => {
+  const p = { id: 1, m: 3, d: [50, 20, 0, 0, 10, 100, 200] };
+  assert.equal(M.weighted(p, M.EVEN), 3); assert.ok(M.weighted(p, [1, 2, 1, 1, 1, 1]) > 3); assert.ok(M.weighted(p, [1, 1, 1, 1, 1, 0]) < 3);
+  assert.equal(M.driven(p, 1, [1, 2, 1, 1, 1, 1]), 44); assert.equal(M.driven(p, 1, [1, 0, 1, 1, 1, 1]), 0);
+});
+
+test("a career line has one row per season and level", () => {
+  const x = (season, id, pa, lg) => ({ season, sport: { id }, league: { id: lg }, stat: { plateAppearances: pa, homeRuns: 1, stolenBases: 2, caughtStealing: 1, strikeOuts: pa / 4, baseOnBalls: pa / 10, avg: ".250" } });
+  const L = M.readCareer({ stats: [{ splits: [x("2025", 14, 100), x("2026", 13, 40), x("2026", 13, 60), x("2026", 13, 100), x("2026", 12, 50), x("2026", 21, 150)] }] });
+  assert.deepEqual(L.map((r) => [r.season, r.lv, r.pa]), [[2026, "AA", 50], [2026, "A+", 100], [2025, "A", 100]]);
 });
