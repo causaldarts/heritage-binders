@@ -9,6 +9,7 @@
 // The refresh token eBay hands back is kept in the private D1 database, never in this repo.
 import { getDoc, putDoc, same, sign } from "./auth.js";
 import { browse, SPORTS_CARD_SINGLES } from "./ebay.js";
+import { unsell } from "./owned.js";
 
 const b64url = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 export const newId = (n = 9) => b64url(crypto.getRandomValues(new Uint8Array(n)));
@@ -461,13 +462,16 @@ export async function sync(env) {
     }
 
     // 2. Sales: fill in sale price and eBay's fee. A cancelled or refunded order puts the card back "with Nolan".
-    const soldIds = new Set();
+    const soldIds = new Set(), undone = [];
     for (const s of sold) {
       if (!s.item_id) continue;
       const it = byEbay.get(s.item_id);
       if (s.dead) {
         if (it && it.id && it.order_id === s.order_id && !it.payout_id) stmts.push(DB.prepare(
           "UPDATE cs_items SET status = 'holding', sale = NULL, fees = NULL, sold_at = NULL, order_id = NULL, note = 'Sale was cancelled', updated = ? WHERE id = ?").bind(now, it.id));
+        // The owner's own card comes back to /collection, and the order no longer counts as a sale.
+        stmts.push(DB.prepare("UPDATE cs_ebay SET state = CASE state WHEN 'sold' THEN 'ended' ELSE state END, sale = NULL, fees = NULL, order_id = NULL WHERE item_id = ? AND order_id = ?").bind(s.item_id, s.order_id));
+        undone.push("ebay:" + s.item_id + ":" + s.order_id);
         continue;
       }
       soldIds.add(s.item_id);
@@ -502,6 +506,7 @@ export async function sync(env) {
       stmts.push(DB.prepare("UPDATE cs_ebay SET state = 'ended' WHERE item_id = ? AND state = 'active'").bind(id));
 
     for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
+    if (undone.length) await unsell(env, undone);
     await putDoc(env, SYNC_KEY, { at: now, error: "", ordersFrom: now, listings: live.length, orders: sold.length });
     return { ok: true, listings: live.length, orders: sold.length };
   } catch (e) {

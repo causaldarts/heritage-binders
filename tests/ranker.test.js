@@ -64,7 +64,7 @@ test("a loaded list sets fair value, and stats move it afterwards", () => {
 test("the site keeps the setup, the stats and the owner's prices, for the owner only", async () => {
   const e = { ADMIN_PASSWORD: "pw", DB: d1() };
   for (const m of ["GET", "PUT", "POST"]) assert.equal((await call(e, m, "", m === "GET" ? undefined : {}, "nope")).status, 401);
-  assert.deepEqual(await call(e, "GET", ""), { status: 200, setup: null, stats: null, prices: {} });
+  assert.deepEqual(await call(e, "GET", ""), { status: 200, setup: null, stats: null, prices: {}, owned: [] });
   assert.equal((await call(e, "PUT", "?part=setup", { model })).status, 400);
   assert.equal((await call(e, "PUT", "?part=other", {})).status, 400);
   assert.equal((await call(e, "PUT", "?part=setup", { model, list: { 1: { f: 150 } } })).ok, true);

@@ -44,3 +44,7 @@
 /ranker*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
+
+/collection*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer

@@ -76,12 +76,14 @@ table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px 4px;bo
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
 import * as M from "/ranker-math.js";
+import * as P from "/ranker-pull.js";
+import {xlsxSheets} from "/sheet.js";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();
 const usd=n=>n==null?"–":"$"+(n>=100?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,""));
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-let setup=null,stats=null,prices={},tab="buys",q="",lv="",worth="",deal="",heat="",only=false,shown=60,msg="",bad=false,busy="";
+let setup=null,stats=null,prices={},owned=[],tab="buys",q="",lv="",worth="",deal="",heat="",only=false,shown=60,msg="",bad=false,busy="";
 
 async function api(method,path="",body){
   let r;try{r=await fetch("/api/ranker"+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
@@ -94,24 +96,7 @@ function signin(){$("refresh").hidden=true;$("main").innerHTML=`<div class="empt
 function say(t,isBad){msg=t;bad=!!isBad;busy="";draw()}
 
 /* ---------- stats from MLB ---------- */
-async function mlb(url,quiet){
-  for(let i=0;;i++){
-    try{const r=await fetch(url);if(r.ok)return await r.json();if(quiet&&r.status===404)return {};throw new Error()}
-    catch(e){if(i===2)throw new Error("MLB's stats site didn't answer. The last numbers are still here; try again in a few minutes.");await new Promise(f=>setTimeout(f,800*(i+1)))}
-  }
-}
-async function pull(names=[]){            // names: players to keep whatever their stats say
-  const plan=M.seasonPlan(),S=plan.season,years=plan.weight<1?[S,S-1,S-2]:[S,S-1],seasons={},drafts={},TS=M.trendSeason(plan);let wins=[];
-  await Promise.all([
-    ...years.map(async y=>{const got={};await Promise.all(M.SPORT_IDS.map(async s=>{got[s]=await mlb(M.statsUrl(s,y))}));seasons[y]=M.readSeason(got)}),
-    ...[0,1,2,3,4,5].map(async i=>{drafts[S-i]=await mlb(M.draftUrl(S-i),true)}),
-    (async()=>{const L=M.windowUrls(TS,await mlb(M.leaguesUrl(TS)));wins=await Promise.all(L.map(async w=>{const [last,prev]=await Promise.all([mlb(w.last),mlb(w.prev)]);return {rookie:w.rookie,last,prev}}))})(),
-  ]);
-  const keep=new Set([...[...Object.keys(setup.list),...Object.keys(prices)].map(Number),...names.map(M.nameKey)]);
-  const all=M.rank(setup.model,seasons,M.readDrafts(drafts),plan,keep,M.readTrends(wins));
-  if(all.length<300)throw new Error("MLB sent back too few players, so nothing was changed. Try again later.");
-  return {at:Date.now(),season:S,trends:TS,players:M.trim(all),all};
-}
+const pull=(names=[])=>P.pull({setup,prices,owned,names});
 async function update(){
   if(busy)return;
   busy="Getting this season's stats from MLB…";msg="";draw();
@@ -119,27 +104,8 @@ async function update(){
 }
 
 /* ---------- loading a file ---------- */
-async function unzip(buf){
-  const d=new DataView(buf),out={},bytes=new Uint8Array(buf);let e=buf.byteLength-22;
-  while(e>=0&&d.getUint32(e,true)!==0x06054b50)e--;
-  if(e<0)throw new Error("That isn't an Excel file.");
-  let at=d.getUint32(e+16,true);
-  for(let n=d.getUint16(e+10,true);n>0;n--){
-    const how=d.getUint16(at+10,true),size=d.getUint32(at+20,true),nl=d.getUint16(at+28,true),off=d.getUint32(at+42,true),name=new TextDecoder().decode(bytes.subarray(at+46,at+46+nl));
-    const from=off+30+d.getUint16(off+26,true)+d.getUint16(off+28,true),raw=bytes.subarray(from,from+size);
-    out[name]=async()=>how===0?new TextDecoder().decode(raw):new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
-    at+=46+nl+d.getUint16(at+30,true)+d.getUint16(at+32,true);
-  }
-  return out;
-}
 async function sheetRows(buf){                 // the first sheet with Player and Expected columns
-  const z=await unzip(buf),xml=async n=>new DOMParser().parseFromString(await z[n](),"application/xml"),text=x=>[...x.getElementsByTagName("t")].map(t=>t.textContent).join("");
-  const S=z["xl/sharedStrings.xml"]?[...(await xml("xl/sharedStrings.xml")).getElementsByTagName("si")].map(text):[];
-  const names=Object.keys(z).filter(n=>/^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a,b)=>parseInt(a.match(/\d+/)[0])-parseInt(b.match(/\d+/)[0]));
-  for(const n of names){
-    const rows=[...(await xml(n)).getElementsByTagName("row")].map(r=>{const o=[];for(const c of r.getElementsByTagName("c")){let i=0;for(const ch of (c.getAttribute("r")||"").replace(/\d/g,""))i=i*26+ch.charCodeAt(0)-64;const v=c.getElementsByTagName("v")[0]?.textContent,t=c.getAttribute("t");o[i-1]=t==="s"?S[+v]:t==="inlineStr"?text(c):v}return Array.from(o)});
-    const L=M.listRows(rows);if(L.length)return L;
-  }
+  for(const rows of await xlsxSheets(buf)){const L=M.listRows(rows);if(L.length)return L}
   throw new Error("No sheet in that file has Player and Expected columns.");
 }
 // "... - 11_9_26.xlsx" was priced on 2026-11-09; without a date in the name, today.
@@ -247,9 +213,9 @@ $("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)load(f)}
 
 (async()=>{
   if(!token)return signin();
-  try{const j=await api("GET");setup=j.setup;stats=j.stats;prices=j.prices;draw()}catch(e){if(!$("main").querySelector(".empty"))say(e.message,true);return}
+  try{const j=await api("GET");setup=j.setup;stats=j.stats;prices=j.prices;owned=j.owned||[];draw()}catch(e){if(!$("main").querySelector(".empty"))say(e.message,true);return}
   // In season, a visit with numbers older than a day pulls new ones by itself.
-  if(setup&&(!stats||(Date.now()-stats.at>864e5&&M.seasonPlan().season===new Date().getUTCFullYear())))update();
+  if(setup&&P.stale(stats))update();
 })();
 </script>
 </body>
