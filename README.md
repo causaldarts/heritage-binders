@@ -47,10 +47,17 @@ binder page only downloads the cards on it.
 ## Prospect ranker (`/ranker`, owner only)
 - **Stats** come from MLB's free Stats API (`statsapi.mlb.com`, no key), straight into the browser: two seasons of minor-league
   hitting plus six drafts. *Update stats* pulls them; in season a visit does it by itself once a day. The scored result is kept in D1.
-- **Fair value** is a stats model (age for level, hitting vs the league, power, strikeouts, whiffs, speed, draft slot), trained to
-  line up with a rankings list the owner follows. *Matched to list* adds back each listed player's gap to the list on the day it was loaded,
-  so ratings equal the list's and move as the stats do. *Stats only* leaves that out.
-- **Team:** the model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
+- **Who is in it:** every minor-league hitter who batted this season or was just drafted (about 3,400). Pitchers and players who
+  have reached the majors are left out unless they're on the list or have a price. A misspelled name offers the closest ones.
+- **Two models**, switched at the top; the whole screen turns blue or gold to say which is on. *My model* (`mine` in the setup
+  file) prices everyone from stats alone, with a minimum weight on power, walks, strikeouts, whiffs and steals. The other (`model`, labelled
+  with the file's `listBy`) is trained to line up with a rankings list the owner follows, and adds back each listed player's gap to it,
+  so those ratings equal the list's. In both, more power, walks or steals, or fewer strikeouts or
+  whiffs, can never lower a price.
+- **Colors** put a stat on a red-to-green scale against hitters with 60+ plate appearances in the player's own league
+  (`leagueCuts`, `standing`); two leagues are weighed by playing time.
+- **Two lists:** by expected price, and by best buy (needs a price, except when a search names someone without one).
+- **Team:** a model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
 - **30-day trend and advanced stats** are shown on each player and can be filtered, but don't move the expected price: tested
   against the list, they made the match worse. A trend needs 40 plate appearances in both windows and a 150-point OPS move.
 - **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
