@@ -70,7 +70,7 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 import * as C from "/collection-math.js?v=a49d6d57";
 import * as P from "/ranker-pull.js?v=a87a7ef1";
 import * as M from "/ranker-math.js?v=2c0442e4";
-import {api,against,cardWorth,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=ca9e939b";
+import {api,against,cardWorth,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=cb81088f";
 const $=id=>document.getElementById(id),DAY=864e5,many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>usd(c/100);
 const none=t=>`<p class="note">${t}</p>`;
 function signin(){$("main").innerHTML=`<div class="empty"><h3>Owner only</h3><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/today">Sign in</a></div>`}

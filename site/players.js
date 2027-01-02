@@ -51,12 +51,12 @@ export function against(it, w) {
 // The line Auction Watch and the player page show on a listing.
 export function worthTag(it, w, link = true) {
   const a = against(it, w); if (!a) return "";
-  const pct = Math.round(Math.abs(a.off) * 100), good = a.off >= 0.15;
+  const pct = Math.round(Math.abs(a.off) * 100), good = a.off >= 0.15 && !w.p.out;
   const said = pct < 3 ? "about the same" : a.off > 0 ? `${pct}% under${it.auction ? " so far" : ""}` : `${pct}% over`;
-  const why = [it.shipping == null ? "before shipping" : "", w.label === "base" ? "" : `${w.label} at ${w.times}x base`, w.first ? "" : "if it's a 1st Bowman", w.graded ? "for a raw copy" : ""].filter(Boolean).join(", ");
+  const why = [w.p.out ? "not with a team" : "", it.shipping == null ? "before shipping" : "", w.label === "base" ? "" : `${w.label} at ${w.times}x base`, w.first ? "" : "if it's a 1st Bowman", w.graded ? "for a raw copy" : ""].filter(Boolean).join(", ");
   return `<span class="gg-worth${good ? " good" : ""}">G&amp;G <b>${usd(w.value)}</b> · ${said}${why ? ` <small>${esc(why)}</small>` : ""}${link ? ` <a href="/player?id=${w.p.id}">${esc(w.p.n)}</a>` : ""}</span>`;
 }
-export const WORTH_CSS = `.gg-worth{display:table;margin-top:6px;padding:3px 8px;font-size:14px;border:1px solid #bfad86;background:#fffdf6;color:#1f2a44}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.gg-worth small{opacity:.8}.gg-worth a{color:inherit}`;
+export const WORTH_CSS = `.gg-worth{display:block;width:fit-content;margin-top:6px;padding:3px 8px;font-size:14px;border:1px solid #bfad86;background:#fffdf6;color:#1f2a44}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.gg-worth small{opacity:.8}.gg-worth a{color:inherit}`;
 export function left(endsAt) {
   const m = Math.floor((new Date(endsAt) - Date.now()) / 6e4);
   return m < 0 ? "ended" : m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 60)}h left` : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m}m left`;

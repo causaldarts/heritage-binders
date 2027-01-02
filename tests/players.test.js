@@ -26,6 +26,7 @@ test("compares a listing with that price, shipping included, and escapes what it
   const tag = worthTag({ bid: 70, shipping: 5, auction: true }, w);
   assert.match(tag, /25% under so far/); assert.match(tag, /good/); assert.doesNotMatch(tag, /<b>x/);
   assert.match(worthTag({ bid: 120 }, w), /20% over/); assert.match(worthTag({ bid: 50, shipping: null }, w), /before shipping/); assert.doesNotMatch(tag, /before shipping/);
+  const gone = worthTag({ bid: 1, shipping: 0 }, { ...w, p: { ...w.p, out: 1 } }); assert.match(gone, /not with a team/); assert.doesNotMatch(gone, /gg-worth good/);
   assert.equal(costOf({ bid: 1, shipping: 9.99 }), 10.99); assert.equal(shipNote({ bid: 1, shipping: 5.5, shipType: "CALCULATED" }), "$1 + about $5.50 ship"); assert.equal(shipNote({ bid: 1, shipping: null }), "plus shipping");
 });
 
