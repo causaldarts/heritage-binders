@@ -60,7 +60,7 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 <div class="cols">
 <section><h2>To do <small id="nTodo"></small></h2><div class="in" id="todo"><p class="note">Loading…</p></div></section>
 <section><h2>Owed to friends <small id="nOwed"></small></h2><div class="in" id="owed"><p class="note">Loading…</p></div></section>
-<section class="wide"><h2>Bowman autos ending soon <small>under your G&amp;G score</small></h2><div class="in" id="buys"><p class="note">Searching eBay…</p></div></section>
+<section class="wide"><h2>Bowman autos ending soon <small>2024 and newer, under your G&amp;G score</small></h2><div class="in" id="buys"><p class="note">Searching eBay…</p></div></section>
 <section><h2>Players on the move</h2><div class="in" id="moves"><p class="note">Loading…</p></div></section>
 <section><h2>Sold this week <small id="nSold"></small></h2><div class="in" id="sold"><p class="note">Loading…</p></div></section>
 </div></main>
@@ -70,7 +70,7 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 import * as C from "/collection-math.js?v=13113e43";
 import * as P from "/ranker-pull.js?v=94b44a6f";
 import * as M from "/ranker-math.js?v=173402d7";
-import {api,against,cardWorth,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=b874a747";
+import {api,against,cardWorth,cardYear,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=61dd704a";
 const $=id=>document.getElementById(id),DAY=864e5,many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>usd(c/100);
 const none=t=>`<p class="note">${t}</p>`;
 function signin(){$("main").innerHTML=`<div class="empty"><h3>Owner only</h3><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/today">Sign in</a></div>`}
@@ -125,15 +125,18 @@ function heat(rk,cards){
   const old=rk.stats.trends&&rk.stats.trends!==new Date().getFullYear();
   return (old?none(`Last 30 days of the ${rk.stats.trends} season. New numbers start in spring.`):"")+L.slice(0,8).map(({p,t,mine,s})=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${mine?"You own a 1st auto · ":""}${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${t.way==="up"?"hot":"cold"}">${t.way==="up"?"▲":"▼"} OPS ${t.change>0?"up":"down"} ${Math.abs(t.change).toFixed(3).replace(/^0/,"")}</span></small></span><span class="v">${usd(s.fair)}<small>G&amp;G</small></span></a>`).join("")||none("Nobody is running hot or cold right now.");
 }
-// Autos ending in the next day: the ones ending soonest, and the ones with bids a bit further out.
+// Autos from FROM on that end in the next day. One search a year for the ones ending soonest, so older cards don't use up the
+// results, and one for those with bids a bit further out.
+const FROM=2024;
 async function buys(rk){
   if(!rk.ready)return none("Your ranker isn't set up yet, so there's nothing to compare prices with.");
-  const ask=s=>api("/api/auctions?"+new URLSearchParams({find:1,sport:"Baseball",set:"Bowman",first:"yes",auto:"yes",type:"auction",sort:s,exclude:"lot reprint",net:"broad"}));
-  const got=await Promise.allSettled([ask("ending"),ask("bids")]),ok=got.filter(r=>r.status==="fulfilled");
+  const years=[];for(let y=FROM;y<=new Date().getFullYear();y++)years.push(y);
+  const ask=(s,year="")=>api("/api/auctions?"+new URLSearchParams({find:1,year,sport:"Baseball",set:"Bowman",first:"yes",auto:"yes",type:"auction",sort:s,exclude:"lot reprint",net:"broad"}));
+  const got=await Promise.allSettled([...years.map(y=>ask("ending",y)),ask("bids")]),ok=got.filter(r=>r.status==="fulfilled");
   if(!ok.length)throw got[0].reason;
-  const seen=new Map(ok.flatMap(r=>r.value.items).map(i=>[i.id,i])),now=Date.now();
-  const L=[...seen.values()].filter(i=>{const t=new Date(i.endsAt)-now;return t>0&&t<DAY}).map(i=>{const w=cardWorth(i.title,rk);return {i,w,a:w&&!w.graded?against(i,w):null}}).filter(x=>x.a&&!x.w.p.out&&x.a.off>=.15).sort((a,b)=>new Date(a.i.endsAt)-new Date(b.i.endsAt));
-  return (L.slice(0,10).map(({i,w})=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${worthTag(i,w)}</span><span class="v">${usd(costOf(i))}<small>${shipNote(i)}<br>${many(i.bids||0,"bid")}<br>${left(i.endsAt)}</small></span></div>`).join("")||none(`None of the ${seen.size} auctions checked is 15% or more under your score right now.`))+`<p class="note">Bids usually climb at the end. <a href="/auctions">Open Auction Watch</a></p>`;
+  const seen=new Map(ok.flatMap(r=>r.value.items).map(i=>[i.id,i])),now=Date.now(),all=[...seen.values()].filter(i=>cardYear(i.title,cardWorth(i.title,rk)?.p)>=FROM);
+  const L=all.filter(i=>{const t=new Date(i.endsAt)-now;return t>0&&t<DAY}).map(i=>{const w=cardWorth(i.title,rk);return {i,w,a:w&&!w.graded?against(i,w):null}}).filter(x=>x.a&&!x.w.p.out&&x.a.off>=.15).sort((a,b)=>new Date(a.i.endsAt)-new Date(b.i.endsAt));
+  return (L.slice(0,10).map(({i,w})=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${worthTag(i,w)}</span><span class="v">${usd(costOf(i))}<small>${shipNote(i)}<br>${many(i.bids||0,"bid")}<br>${left(i.endsAt)}</small></span></div>`).join("")||none(`None of the ${all.length} auctions checked from ${FROM} on is 15% or more under your score right now.`))+`<p class="note">Bids usually climb at the end. <a href="/auctions">Open Auction Watch</a></p>`;
 }
 (async()=>{
   if(!owner)return signin();

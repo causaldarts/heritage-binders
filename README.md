@@ -9,7 +9,7 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
-- `/today`: owner only, and where the owner lands after signing in. What needs doing, who is owed, Bowman autos ending soon under the G&G score, players on the move, and the week's sales. It only reads.
+- `/today`: owner only, and where the owner lands after signing in. What needs doing, who is owed, Bowman autos from 2024 on ending soon under the G&G score, players on the move, and the week's sales. It only reads.
 - `/player?id=<MLB id>`: one page per hitter: G&G score and price, what every parallel is worth, live eBay listings and season stats. The owner also sees their own copies, the price rating and a price box.
 - `/movers`: owner, friends and guests. Hitters who climbed or dropped most in the G&G rankings over a week or a month: ranks only, no
   dollar values. The owner can save it as a picture to post. Empty until the saved history is that long.
