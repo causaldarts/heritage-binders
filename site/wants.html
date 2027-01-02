@@ -76,11 +76,11 @@ details.set:not([open])>summary h2{margin-bottom:0}
 .top{position:fixed;right:14px;bottom:14px;z-index:5}
 @media print{.have,.top{display:none}}
 </style>
-<script src="/gg-bar.js" defer></script>
 <script src="/ebay-find.js?v=d37ceb61"></script>
-<script src="/short-list.js?v=31270b4c"></script>
+<script src="/short-list.js?v=eacdb05a"></script>
 </head>
 <body>
+<script src="/gg-bar.js"></script>
 <header>
   <a class="home" href="/" aria-label="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="42" height="42" alt=""><b>Gavel <i>&amp;</i> Glove</b></a>
   <span class="sp"></span>
@@ -133,8 +133,9 @@ const setHash=h=>{try{history.replaceState(null,"",location.pathname+location.se
 function openShort(y){
   if(!SETS.length)return;
   y=SETS.some(s=>s.y===y)?y:SETS[0].y;
+  setHash("");                                    // the page underneath keeps a plain address, so Back lands on it
+  ggShortList.open(forShort(),y,{onYear:n=>setHash("#list-"+n)});
   setHash("#list-"+y);
-  ggShortList.open(forShort(),y,{onYear:n=>setHash("#list-"+n),onClose:()=>setHash("")});
 }
 function fromHash(){const m=/^#list(?:-(\d{4}))?$/.exec(location.hash);if(m)openShort(+m[1])}
 function years(){

@@ -11,7 +11,7 @@ function net(calls, { guide, graded = false }) {
     if (url.includes("oauth2/token")) return ok({ access_token: "t", expires_in: 7200 });
     if (u.hostname === "api.ebay.com") return ok({ title: "2024 Bowman Chrome Prospects Gold Refractor Jane Doe #BCP-1 /50 Auto",
       localizedAspects: [{ name: "Season", value: "2024" }, { name: "Set", value: "Bowman Chrome Prospects" }, { name: "Player/Athlete", value: "Jane Doe" },
-        { name: "Card Number", value: "BCP-1" }, { name: "Parallel/Variety", value: "Gold Refractor" }, { name: "Autographed", value: "Yes" },
+        { name: "Card Number", value: /%7C[2-9]23456789012/.test(url) ? "BCP-" + u.pathname.match(/%7C(\d)/)[1] : "BCP-1" }, { name: "Parallel/Variety", value: "Gold Refractor" }, { name: "Autographed", value: "Yes" },
         ...(graded ? [{ name: "Professional Grader", value: "Professional Sports Authenticator (PSA)" }, { name: "Grade", value: "10" }] : [])] });
     if (u.pathname === "/v1/items/details") return ok({ title: "x", priceGuide: guide ? { psa: { specId: "77" }, card: {} } : null });
     if (u.pathname === "/v1/psa/card") return ok({ timeRangeMonths: 12, card: { subject: "JANE DOE", cardNumber: "#BCP-1", setName: "BOWMAN CHROME PROSPECTS", year: "2024" },
@@ -72,6 +72,8 @@ test("daily limit: lookups per person, owner unlimited, saved answers free", asy
   const d = await soldFor(e, "v1|123456789012|0", nick, { deep: true });       // deep: 2 requests, still 1 lookup
   assert.deepEqual(d.usage, { used: 2, limit: 2, left: 0 });
   await assert.rejects(() => soldFor(e, "v1|223456789012|0", nick), (err) => err.status === 429 && /used today's 2/.test(err.message));
+  const same = await soldFor(e, "v1|123456789099|0", nick);                    // another listing of the same card: free too
+  assert.equal(same.saved, true);
   const ryan = await soldFor(e, "v1|223456789012|0", { role: "guest", id: "ryan1" });   // someone else's day is separate
   assert.equal(ryan.usage.used, 1);
   const owner = await soldFor(e, "v1|323456789012|0", { role: "owner" });

@@ -1,5 +1,6 @@
 // The short list: missing cards packed tight on a plain full screen, to screenshot or check against CollX.
 // Used by /wants and /heritage.
+// Opening it adds a step to the browser's history, so Back closes the list and stays on the page.
 //   ggShortList.open([{ y, miss: [{ n, name, sp }] }], year, { onYear, onClose })   ggShortList.update(sets)
 (function () {
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,7 +29,7 @@
   document.head.appendChild(css);
 
   const KEY = "gg-short-list";
-  let sets = [], year = 0, opts = {}, dlg = null, how = "names", kind = "all";
+  let pushed = false, sets = [], year = 0, opts = {}, dlg = null, how = "names", kind = "all";
   try { if (localStorage.getItem(KEY) === "nums") how = "nums"; } catch (e) {}
   const group = (label, attr, list, on) => `<div role="group" aria-label="${label}">${list.map(([k, t]) => `<button type="button" data-${attr}="${k}" aria-pressed="${String(k) === String(on)}">${t}</button>`).join("")}</div>`;
 
@@ -66,13 +67,19 @@ ${rows.length ? list : "<p>None missing.</p>"}<p class="ft">${rows.some((c) => c
       draw();
       const again = dlg.querySelector(`[data-${a}="${v}"]`); if (again) again.focus({ preventScroll: true });   // drawing again replaced the pressed button
     });
-    dlg.addEventListener("close", () => { document.documentElement.style.overflow = ""; if (opts.onClose) opts.onClose(); });
+    dlg.addEventListener("close", () => {
+      document.documentElement.style.overflow = "";
+      if (pushed) { pushed = false; history.back(); }              // closed with the button: take our step out of the history
+      if (opts.onClose) opts.onClose();
+    });
+    addEventListener("popstate", () => { if (pushed) { pushed = false; dlg.close(); } });   // the phone's Back button closes the list
   }
   window.ggShortList = {
     open(list, y, o) {
       if (!dlg) make();
       sets = list; year = y; opts = o || {}; kind = "all";
       draw(); document.documentElement.style.overflow = "hidden"; dlg.showModal(); dlg.scrollTop = 0;
+      if (!pushed) try { history.pushState({ ggsl: 1 }, ""); pushed = true; } catch (e) {}
     },
     update(list) { if (dlg && dlg.open) { sets = list; draw(); } },
   };

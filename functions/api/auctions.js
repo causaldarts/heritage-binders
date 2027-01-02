@@ -1,5 +1,5 @@
 // Auction Watch: live eBay listings from the filter boxes. Open to the owner and to signed-in friends.
-// GET /api/auctions?find=1&player=&team=&sport=&graded=&rookie=&auto=&set=&year=&parallel=&first=&grader=&kw=&exclude=&type=&sort=&max=&net=broad|narrow&offset= -> one search
+// GET /api/auctions?find=1&player=&team=&sport=&graded=&rookie=&auto=&set=&year=&parallel=&first=&grader=&kw=&exclude=&type=&sort=&max=&net=broad|narrow&offset=[&open=1] -> one search
 // GET /api/auctions?sleepers=1&(same boxes) -> misspelled and mislabeled listings for the player(s), each tagged with why
 // GET /api/auctions?aspects=1&q=..&filters={json} -> eBay item specifics and common values (team list)
 // GET /api/auctions?comps=<itemId> -> same card across all parallels: live asks + sold links
@@ -39,10 +39,19 @@ export async function onRequestGet({ request, env }) {
       return json(await sleeperSearch(env, boxes(url)));
     }
     if (url.searchParams.get("find")) {
+      // Opening the page (open=1) can use anyone's answer to the same search from the last 90 seconds.
+      // Pressing Search always reads eBay, so bids in the last minutes are never old.
+      const q = Object.fromEntries(url.searchParams), open = q.open === "1"; delete q.open;
+      const key = "https://gavelandglove.com/_search?" + new URLSearchParams(Object.entries(q).sort());
+      const shelf = globalThis.caches?.default;
+      const hit = open && shelf ? await shelf.match(key).catch(() => null) : null;
+      if (hit) return json(await hit.json());
       await useEbay(env, who, SEARCH * players);
-      return json(await searchBoxes(env, Object.fromEntries(url.searchParams)));
+      const found = { ...(await searchBoxes(env, q)), at: Date.now() };
+      if (shelf) await shelf.put(key, new Response(JSON.stringify(found), { headers: { "content-type": "application/json", "cache-control": "max-age=90" } })).catch(() => {});
+      return json(found);
     }
-  } catch (e) { return json({ error: e.message, usage: e.usage }, e.status || 502); }
+  } catch (e) { return json({ error: e.message, usage: e.usage }, e.status || 500); }
   return json({ error: "unknown request" }, 400);
 }
 

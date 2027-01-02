@@ -5,8 +5,11 @@
 // no = left out, kept = refunded but still here. The page decides which is which (matchBuys in site/collection-math.js).
 import { getDoc, putDoc } from "./auth.js";
 import { cdb, userToken, cents, unxml } from "./consign.js";
-import { ownedDb } from "./owned.js";
+import { ownedDb, saveThumb } from "./owned.js";
 import { PHOTO_TYPES, putPhoto, deletePhoto } from "./photos.js";
+import { signInMode } from "./consign.js";
+import { compareBought, either, newBought, pairUp } from "./ebaynew.js";
+import { browseListing, warmUp } from "./listing.js";
 
 const KEY = "owned/buys", DAY = 864e5, MAX_PICS = 4;
 export const MAIL = "owned/mail";
@@ -69,38 +72,62 @@ export async function syncBuys(env, minutes) {
   try {
     const token = await userToken(env);
     if (!token) return;
-    const from = now - (s.at && now - s.at < 40 * DAY ? 45 : 89) * DAY, all = [];
-    for (let page = 1, more = true; more && page <= 8; page++) {
-      const xml = await trading(token, "GetOrders", `<CreateTimeFrom>${new Date(from).toISOString()}</CreateTimeFrom><CreateTimeTo>${new Date(now - 2 * 60e3).toISOString()}</CreateTimeTo>
-<OrderRole>Buyer</OrderRole><OrderStatus>All</OrderStatus><Pagination><EntriesPerPage>100</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination><DetailLevel>ReturnAll</DetailLevel>`);
-      all.push(...readOrders(xml)); more = text(xml, "HasMoreOrders") === "true";
-    }
-    await saveBuys(env, all);
+    const from = now - (s.at && now - s.at < 40 * DAY ? 45 : 89) * DAY;
+    const all = await either(env, "buys", { allowed: (await signInMode(env)) === "all", old: () => tradingBuys(token, from, now),
+      fresh: () => newBought(token, from, now - 2 * 60e3, share), compare: (a, b) => compareBought(a, b, from) });
+    await saveBuys(env, all.some((b) => !b.title) ? await named(env, token, all) : all);
     await putDoc(env, KEY, { at: now, error: "" });
   } catch (e) { await putDoc(env, KEY, { ...s, tried: now, error: e.message }); }
+}
+async function tradingBuys(token, from, now) {
+  const all = [];
+  for (let page = 1, more = true; more && page <= 8; page++) {
+    const xml = await trading(token, "GetOrders", `<CreateTimeFrom>${new Date(from).toISOString()}</CreateTimeFrom><CreateTimeTo>${new Date(now - 2 * 60e3).toISOString()}</CreateTimeTo>
+<OrderRole>Buyer</OrderRole><OrderStatus>All</OrderStatus><Pagination><EntriesPerPage>100</EntriesPerPage><PageNumber>${page}</PageNumber></Pagination><DetailLevel>ReturnAll</DetailLevel>`);
+    all.push(...readOrders(xml)); more = text(xml, "HasMoreOrders") === "true";
+  }
+  return all;
+}
+// Purchases from the new API come without a title. Ones already on file keep their key and title; for the rest the listing
+// says it, when eBay still shows it. Otherwise the card goes in under its item number, for the owner to name.
+async function named(env, token, rows) {
+  const known = (await (await ownedDb(env)).prepare("SELECT key, item, title, at FROM owned_buys WHERE platform = 'ebay'").all()).results;
+  const pairs = pairUp(rows, known);
+  await warmUp(env);
+  let left = 15;
+  const titles = await Promise.all(pairs.map(([r, k]) => k || left-- <= 0 ? null : browseListing(env, r.item)));
+  return pairs.map(([r, k], i) => ({ ...r, key: k ? k.key : r.key, title: k?.title || titles[i]?.title || "eBay item " + r.item }));
 }
 export const buysStatus = async (env) => {
   const s = (await getDoc(env, KEY)) || {}, m = (await getDoc(env, MAIL)) || {};
   return { at: s.at || null, error: s.error || "", mail: { on: !!m.at, at: m.at || null, last: m.last || null } };
 };
 
+const tidyPics = (urls) => [...new Set(urls.filter(copyable).map((u) => u.replace(/\/s-l\d+\./i, "/s-l960.")))].slice(0, MAX_PICS);
 // What a listing says: its category (a card, a box, something else), the player, and its photos.
 export function readItem(xml) {
   const item = el(xml, "Item"), spec = els(el(item, "ItemSpecifics"), "NameValueList").find((n) => /^player/i.test(text(n, "Name")));
-  const pics = els(el(item, "PictureDetails"), "PictureURL").map(unxml).filter(copyable);
+  const pics = els(el(item, "PictureDetails"), "PictureURL").map(unxml);
   const sport = els(el(item, "ItemSpecifics"), "NameValueList").find((n) => /^sport$/i.test(text(n, "Name")));
   return { cat: text(el(item, "PrimaryCategory"), "CategoryName") || "?", sport: sport ? text(sport, "Value").slice(0, 40) : "",
     qty: Math.max(1, (+text(item, "Quantity") || 1) - (+text(el(item, "SellingStatus"), "QuantitySold") || 0)), player: spec && els(spec, "Value").length === 1 ? text(spec, "Value").slice(0, 80) : "",
-    pics: [...new Set(pics.map((u) => u.replace(/\/s-l\d+\./i, "/s-l960.")))].slice(0, MAX_PICS) };
+    pics: tidyPics(pics) };
 }
-const getItem = (token, id) => trading(token, "GetItem", `<ItemID>${id.replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics><DetailLevel>ReturnAll</DetailLevel>`).then(readItem).catch(() => null);
+// Browse first, then GetItem while eBay still has it (see listing.js).
+async function getItem(env, token, id) {
+  const b = await browseListing(env, id);
+  if (b && b.qty != null) return { ...b, pics: tidyPics(b.pics) };
+  const old = await trading(token, "GetItem", `<ItemID>${id.replace(/\D/g, "")}</ItemID><IncludeItemSpecifics>true</IncludeItemSpecifics><DetailLevel>ReturnAll</DetailLevel>`).then(readItem).catch(() => null);
+  return old || (b && { ...b, qty: 10, pics: tidyPics(b.pics) });
+}
 // A few listings per call, so a long backlog stays inside Cloudflare's limits. The page calls until none are left.
 export async function lookUp(env) {
   const DB = await ownedDb(env), L = (await DB.prepare("SELECT key, item FROM owned_buys WHERE platform = 'ebay' AND done = '' AND dead = 0 AND cat IS NULL AND looked < 3 ORDER BY looked, at DESC LIMIT 10").all()).results;
   if (!L.length) return;
   const token = await userToken(env);
   if (!token) return;
-  const got = await Promise.all(L.map((b) => getItem(token, b.item)));
+  await warmUp(env);
+  const got = await Promise.all(L.map((b) => getItem(env, token, b.item)));
   await DB.batch(L.map((b, i) => got[i] ? DB.prepare("UPDATE owned_buys SET cat = ?, player = ?, pics = ?, looked = looked + 1 WHERE key = ?").bind(got[i].cat, got[i].player, JSON.stringify(got[i].pics), b.key)
     : DB.prepare("UPDATE owned_buys SET looked = looked + 1 WHERE key = ?").bind(b.key)));
 }
@@ -112,7 +139,8 @@ export async function lookUpLists(env) {
     WHERE i.id IS NULL AND e.state = 'active' AND e.hidden IN (1, 2) AND l.cat IS NULL AND COALESCE(l.looked, 0) < 3 ORDER BY l.looked, e.item_id LIMIT 12`).all()).results;
   const token = L.length && (await userToken(env));
   if (!token) return;
-  const got = await Promise.all(L.map((b) => getItem(token, b.item)));
+  await warmUp(env);
+  const got = await Promise.all(L.map((b) => getItem(env, token, b.item)));
   await DB.batch(L.map((b, i) => DB.prepare(`INSERT INTO owned_lists (item, cat, sport, player, pics, qty, looked) VALUES (?, ?, ?, ?, ?, ?, 1) ON CONFLICT(item) DO UPDATE SET
     cat = excluded.cat, sport = excluded.sport, player = excluded.player, pics = excluded.pics, qty = excluded.qty, looked = looked + 1`)
     .bind(b.item, got[i]?.cat ?? null, got[i]?.sport ?? null, got[i]?.player ?? null, got[i] ? JSON.stringify(got[i].pics) : null, got[i]?.qty ?? 1)));
@@ -122,12 +150,18 @@ export async function lookUpLists(env) {
 // Listing photos disappear from eBay some weeks after a sale, so each card gets its own copies. A card the owner has
 // listed shows the listing's own photos until the listing ends, which saves storage.
 function copyable(u) { try { const x = new URL(u); return x.protocol === "https:" && /(^|\.)(ebayimg\.com|collx\.app)$/i.test(x.hostname); } catch { return false; } }
-async function copy(env, u) {
+async function copy(env, u, first) {
   const r = await fetch(u, { headers: { accept: "image/jpeg,image/png,image/webp" } }), type = (r.headers.get("content-type") || "").split(";")[0];
   if (!r.ok || !PHOTO_TYPES.includes(type)) throw new Error("no photo");
   const buf = await r.arrayBuffer();
   if (!buf.byteLength || buf.byteLength > 4 * 1024 * 1024) throw new Error("no photo");
-  return "/_blob/" + (await putPhoto(env, buf, type));
+  const id = await putPhoto(env, buf, type);
+  if (first && /ebayimg\.com\//.test(u)) await small(env, u, id).catch(() => {});
+  return "/_blob/" + id;
+}
+async function small(env, u, id) {
+  const r = await fetch(u.replace(/\/s-l\d+\./i, "/s-l300."), { headers: { accept: "image/jpeg" } }), b = new Uint8Array(await r.arrayBuffer());
+  if (r.ok && /image\/jpeg/.test(r.headers.get("content-type") || "") && b.length < 45000) await saveThumb(env, id, btoa(Array.from(b, (x) => String.fromCharCode(x)).join("")));
 }
 export async function copyPhotos(env) {
   if (!env.PHOTOS && !env.CARD_PHOTOS) return;
@@ -135,7 +169,7 @@ export async function copyPhotos(env) {
   const DB = await ownedDb(env), L = (await DB.prepare(`SELECT id, photos FROM owned WHERE photos LIKE '%"https:%' AND photo_try < 3
     AND NOT (sold_at IS NULL AND buy_key IS NULL AND EXISTS (SELECT 1 FROM cs_ebay e WHERE e.item_id = owned.ebay_id AND e.state = 'active')) ORDER BY photo_try, added DESC LIMIT 5`).all()).results;
   for (const c of L) {
-    const was = JSON.parse(c.photos), now = await Promise.all(was.map((u) => copyable(u) ? copy(env, u).catch(() => u) : u));
+    const was = JSON.parse(c.photos), now = await Promise.all(was.map((u, i) => copyable(u) ? copy(env, u, !i).catch(() => u) : u));
     // Two copies of one card share photos, and a card can change while this runs: only swap what it still shows.
     const r = await DB.prepare("UPDATE owned SET photos = ?, photo_try = photo_try + 1 WHERE id = ? AND photos = ? RETURNING id").bind(JSON.stringify(now), c.id, c.photos).first();
     if (!r) await dropPhotos(env, now.filter((u) => !was.includes(u)));
@@ -146,7 +180,7 @@ export async function dropPhotos(env, urls) {
   const DB = await ownedDb(env);
   for (const u of urls) {
     const id = (/^\/_blob\/([0-9a-f]{32})$/.exec(u) || [])[1];
-    if (id && !(await DB.prepare("SELECT 1 FROM owned WHERE instr(photos, ?) > 0").bind(id).first())) await deletePhoto(env, id).catch(() => {});
+    if (id && !(await DB.prepare("SELECT 1 FROM owned WHERE instr(photos, ?) > 0").bind(id).first())) { await deletePhoto(env, id).catch(() => {}); await DB.prepare("DELETE FROM owned_thumbs WHERE photo = ?").bind(id).run(); }
   }
 }
 

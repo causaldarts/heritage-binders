@@ -776,7 +776,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
 
 <script src="site-config.js"></script>
 <script src="/login.js"></script>
-<script src="/short-list.js?v=31270b4c"></script>
+<script src="/short-list.js?v=eacdb05a"></script>
 <script>
 /* ===== binders: one per Topps Heritage set. Each set that is set up lives in its own file under sets/ ===== */
 const YEARS=Array.from({length:26},(_,i)=>2026-i);
@@ -916,7 +916,7 @@ function addExtra(n,v,d){
   return ex[n]||null;
 }
 
-let cur=0, busy=false, wantQ="", wantF="all", wantScroll=0;
+let cur=0, busy=false, toward=0, aim=null, wantQ="", wantF="all", wantScroll=0;
 const mq=window.matchMedia("(orientation:portrait) and (max-width:760px), (max-aspect-ratio:1/1), (orientation:landscape) and (max-height:560px)");
 let single=mq.matches, stacked=false;   // single: one front page at a time (phones); otherwise two-page spreads
 let SEQ=[];                             // the pages single view steps through: cover, each sheet's fronts, then the back pages
@@ -1077,8 +1077,11 @@ function go(t){
     return;
   }
   t-=t%2;
-  if(busy||t===cur){updateChrome();return}
-  busy=true;
+  if(busy){aim=t;return}                    // turning already: remember the page and go there next
+  aim=null;
+  if(t===cur){updateChrome();return}
+  busy=true; toward=t;
+  const book=SET;
   const fwd=t>cur, leaf=document.createElement("div");
   leaf.className="leaf "+(stacked?(fwd?"up":"down"):(fwd?"fwd":"back"));
   const face=(cls,el)=>{const f=document.createElement("div");f.className="face "+cls;f.append(el);return f};
@@ -1088,11 +1091,12 @@ function go(t){
   else{L.replaceWith(pageEl(t,top));leaf.append(face("f",pageEl(cur,top)),face("b",pageEl(t+1,bot)))}
   sp.append(leaf);
   let done=false;
-  const end=()=>{if(done)return;done=true;cur=t;busy=false;render();if(stacked&&$("stage").scrollTop>0)$("stage").scrollTo({top:0,behavior:"smooth"})};
+  const end=()=>{if(done)return;done=true;if(SET!==book||!busy)return;cur=t;busy=false;render();if(aim!=null&&aim!==cur){go(aim);return}aim=null;if(stacked&&$("stage").scrollTop>0)$("stage").scrollTo({top:0,behavior:"smooth"})};
   leaf.addEventListener("animationend",end);
   setTimeout(end,900);
 }
-const step=d=>{if(single){const k=SEQ.indexOf(cur);go(SEQ[Math.max(0,Math.min(SEQ.length-1,k+d))])}else go(cur+d*2)};
+const step=d=>{const at=busy?(aim??toward):cur;   // fast clicks add up
+  if(single){const k=SEQ.indexOf(cur);go(SEQ[Math.max(0,Math.min(SEQ.length-1,k+d))])}else go(at+d*2)};
 
 /* ===== add / remove ===== */
 function setOwned(n,on,quiet){
@@ -1283,14 +1287,15 @@ function localOwned(y){
   try{const c=JSON.parse(localStorage.getItem(lsKey(y))||"null");if(c&&Array.isArray(c.owned))return c.owned.length}catch(e){}
   return null;
 }
+let countsOld=false;                     // the last check for every binder's count failed
 async function refreshAll(){
   if(allBusy||(ALL&&Date.now()-allAt<60000))return; allBusy=true;
-  let remote={};
-  try{if(CLOUD){const r=await api("summary");if(r.ok)remote=(await r.json()).counts||{}}}catch(e){}
+  let remote={}; countsOld=false;
+  try{if(CLOUD){countsOld=true;const r=await api("summary");if(r.ok){remote=(await r.json()).counts||{};countsOld=false}}}catch(e){}
   ALL={}; for(const y of YEARS){if(!SIZES[y])continue;
     const n=SET&&SET.year===y?owned.size:remote[y]!=null?remote[y]:CLOUD?SIZES[y][1]:(localOwned(y)??SIZES[y][1]);
     ALL[y]=Math.min(n,SIZES[y][0])}
-  allAt=Date.now(); allBusy=false;
+  allAt=Date.now()-(countsOld?45000:0); allBusy=false;
   if(view==="stats")renderPanel(); if($("shelf").open)drawShelf(); if(atHome)drawHome();
 }
 let atHome=false;
@@ -1323,7 +1328,7 @@ function drawHome(){
   const toGoVal=Math.max(0,startedFull-share);
   const dash=v=>known?v:"…";
   const st=[["lead",dash(have.toLocaleString()),"cards owned"],["",dash(tot?(100*have/tot).toFixed(1)+"%":"0%"),"of started sets"],["",dash((tot-have).toLocaleString()),"cards to go in started sets"],["",dash(String(ys.length)),`sets started of ${YEARS.length}`],["",dash(String(done.length)),"sets complete"],["lead",dash(usd(share)),"value of your cards, about"],["",dash(usd(toGoVal)),"to finish started sets, about"],["",usd(runFull),"all 26 sets, complete"]];
-  $("homeStats").innerHTML=st.map(([k,b,t])=>`<div class="hstat ${k}"><b>${b}</b><span>${t}</span></div>`).join("");
+  $("homeStats").innerHTML=st.map(([k,b,t])=>`<div class="hstat ${k}"><b>${b}</b><span>${t}</span></div>`).join("")+(countsOld?`<p class="d-note" style="grid-column:1/-1">The latest counts didn't load, so these are older numbers. Reload the page to check again.</p>`:"");
   let last=0; try{last=+localStorage.getItem("heritage-last-binder")}catch(e){}
   const go=READY[last]?last:(ys[0]||YEARS.find(y=>READY[y]));
   $("homeCta").innerHTML=go?`<button type="button" class="btn gold" data-hy="${go}">Open the ${go} binder</button><button type="button" class="btn" id="homeAll">See all binders ↓</button>`:"";
@@ -1358,7 +1363,7 @@ function route(){
   const m=/^#y(\d{4})$/.exec(location.hash);
   // Opening a binder from the Heritage home always shows the binder itself, whatever view was used last
   // (the saved view used to leave the Binder tab lit over an empty panel).
-  if(m&&READY[+m[1]]){const fromHome=atHome; hideHome(); if(!SET||SET.year!==+m[1])openSet(+m[1]).then(ok=>{if(ok!==false&&fromHome)setView("binder")}); else{if(fromHome&&view!=="binder"){setView("binder")}document.title=`${SET.year} Heritage Binder · Gavel & Glove`; render()} return}
+  if(m&&READY[+m[1]]){const fromHome=atHome; hideHome(); if(!SET||SET.year!==+m[1])openSet(+m[1]).then(ok=>{if(ok&&fromHome)setView("binder")}); else{openN++;if(fromHome&&view!=="binder"){setView("binder")}document.title=`${SET.year} Heritage Binder · Gavel & Glove`; render()} return}
   showHome();
 }
 function allCounts(){const o=Object.assign({},ALL||{}); if(SET&&SIZES[SET.year])o[SET.year]=owned.size; return o}
@@ -1773,9 +1778,10 @@ async function subscribe(){
   const timer=setTimeout(()=>{if(R===r)setSync("Saved binder not reached yet. Showing the last copy.",true)},10000);
   unsub=r.ref.onSnapshot(snap=>{
     if(R!==r)return;
-    if(!snap.metadata.fromCache){clearTimeout(timer);r.exists=snap.exists;if(!pending&&!readOnly)setSync(CLOUD&&!canEdit?"Shared binder, up to date":"Saved")}
+    if(!snap.metadata.fromCache){clearTimeout(timer);$("sync").title="";r.exists=snap.exists;if(!pending&&!readOnly)setSync(CLOUD&&!canEdit?"Shared binder, up to date":"Saved")}
     if(snap.exists&&!snap.metadata.hasPendingWrites)applyRemote(snap.data());
-  },()=>{clearTimeout(timer);if(R===r){setSync("Saving is unavailable right now",true);R=null}});
+  },()=>{clearTimeout(timer);if(R===r){setSync("Saving is unavailable right now",true);R=null}},
+  ()=>{clearTimeout(timer);if(R===r&&r.exists===null){const m="Your saved binder didn't load, so this is an older copy and the count may be wrong. Trying again…";setSync("Older copy. Trying again…",true);$("sync").title=m;toast(m)}});
 }
 
 /* ===== switching binders ===== */
@@ -1785,21 +1791,23 @@ function buildJumps(){
   for(let i=99;i<cards.length-1;i+=100)h+=`<button class="btn" type="button" data-jump="${1+2*Math.floor(i/9)}">#${cards[i].n}</button>`;
   $("jumps").innerHTML=h+`<button class="btn" type="button" data-jump="${TEAM_PAGE}">Teams</button><button class="btn" type="button" data-jump="${WANT_PAGE}">Back page</button>`;
 }
-let opening=false, early=null;           // early: the binder record asked for before the page was ready to use it
+let openN=0, early=null;           // early: the binder record asked for before the page was ready to use it
 const docKey=y=>y===2026?"binder/collection":"binder/collection-"+y;
 async function readBinder(key){
   if(early&&early.key===key){const got=early.got;early=null;const x=await got;if(x)return x}
   const r=await api("collection?key="+encodeURIComponent(key));if(!r.ok)throw new Error("read");return r.json();
 }
 async function openSet(year){
-  if(opening)return false; opening=true;
+  const mine=++openN;                      // a newer pick takes over from one still loading
+  if(early&&early.key!==docKey(year))early=null;
   try{
     if(CLOUD&&!db)early={key:docKey(year),got:readBinder(docKey(year)).catch(()=>null)};   // don't wait for the checklist or the sign-in check
     if(!window.HERITAGE_SETS[year])await loadScript(READY[year]);
+    if(mine!==openN)return null;
     const def=window.HERITAGE_SETS[year]; if(!def)throw new Error("missing");
     if($("dlg").open)$("dlg").close();
     applySet(def); loadState();
-    cur=single?1:0; busy=false; wantQ=""; wantF="all"; wantScroll=0; dlgN=null;
+    cur=single?1:0; busy=false; aim=null; wantQ=""; wantF="all"; wantScroll=0; dlgN=null;
     $("setTitle").textContent=`${def.year} Topps Heritage`;
     $("setSub").textContent=`${cards.length} cards · ${def.year-49} design`;
     document.title=`${def.year} Heritage Binder · Gavel & Glove`;
@@ -1808,9 +1816,10 @@ async function openSet(year){
     try{if(location.hash!=="#y"+year)location.hash="y"+year}catch(e){}
     return true;
   }catch(e){
+    if(mine!==openN)return null;
     if(!SET)$("setSub").textContent="This binder could not be loaded. Reload the page to try again.";
     return false;
-  }finally{opening=false}
+  }
 }
 function drawShelf(){
   $("shelfGrid").innerHTML=YEARS.map(y=>{
@@ -1830,7 +1839,7 @@ $("shelf").addEventListener("click",async e=>{
   if(!READY[y]){$("shelfMsg").textContent=`The ${y} binder is not set up yet. Give Claude the ${y} Topps Heritage checklist (and card photos, if you have them) and it will be added here.`;return}
   if(SET&&SET.year===y){$("shelf").close();return}
   $("shelfMsg").textContent=`Opening ${y}…`;
-  if(await openSet(y))$("shelf").close(); else $("shelfMsg").textContent=`The ${y} binder could not be loaded. Check your connection and try again.`;
+  const ok=await openSet(y);if(ok)$("shelf").close(); else if(ok===false)$("shelfMsg").textContent=`The ${y} binder could not be loaded. Check your connection and try again.`;
 });
 $("backupBox").hidden=HOSTED||!!CLOUD;
 $("ownerBox").hidden=!CLOUD;
@@ -1886,15 +1895,15 @@ async function siteDb(){
     get:async()=>wrap(await readBinder(key)),
     set:d=>write(key,d,false),
     update:d=>write(key,d,true),
-    onSnapshot:(next,err)=>{
-      let stop=false, fails=0;
+    onSnapshot:(next,err,late)=>{
+      let stop=false, fails=0, got=false;
       const tick=async()=>{
         if(stop)return;
         if(document.visibilityState==="visible"){
-          try{const x=await readBinder(key);fails=0;if(!stop)next(wrap(x,pending>0))}
-          catch(e){if(++fails===3&&!stop)err(e)}
+          try{const x=await readBinder(key);fails=0;got=true;if(!stop)next(wrap(x,pending>0))}
+          catch(e){fails++;if(!stop){if(!got){if(fails===1&&late)late()}else if(fails===3)err(e)}}
         }
-        if(!stop)setTimeout(tick,canEdit?60000:20000);
+        if(!stop)setTimeout(tick,fails&&!got?Math.min(5000*fails,60000):canEdit?60000:20000);
       };
       tick();
       const vis=()=>{if(document.visibilityState==="visible"&&!stop)readBinder(key).then(x=>{if(!stop)next(wrap(x,pending>0))}).catch(()=>{})};

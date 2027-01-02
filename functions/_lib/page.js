@@ -61,8 +61,8 @@ ${o.index === false ? '<meta name="robots" content="noindex">' : `<link rel="can
 <link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/fonts/fonts.css">
 <style>${CSS}${o.css || ""}</style>
-<script src="/gg-bar.js" defer></script>
 </head><body${o.attrs || ""}>
+<script src="/gg-bar.js"></script>
 <header><a class="home" href="/" aria-label="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="42" height="42" alt=""><b>Gavel <i>&amp;</i> Glove</b></a>
 <a class="btn ghost" href="/checklists">Checklists</a><a class="btn red" href="/shop">For sale</a></header>
 <main>${o.body}</main>
