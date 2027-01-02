@@ -1,7 +1,7 @@
 // What /player, /today and Auction Watch share: the owner's G&G score for a player, and what it makes a card for sale worth.
 // The score itself comes from the ranker (ranker-math.js); parallels are priced with the collection's rates (collection-math.js).
-import * as M from "./ranker-math.js?v=13b4bfb3";
-import * as C from "./collection-math.js?v=b0ab0b8e";
+import * as M from "./ranker-math.js?v=2c0442e4";
+import * as C from "./collection-math.js?v=8449d011";
 
 // The owner, or a friend or guest with a code. Friends and guests get the G&G score and nothing that is the owner's own:
 // the server leaves the list, the owner's prices and the owner's cards out of its answers, and the pages don't ask for them.

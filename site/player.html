@@ -67,9 +67,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1p
 // Friends and guests see the G&G score, parallels, eBay, sold prices and the season; never the owner's cards, prices or list.
 // Everything about one player in one place: the G&G score and price, every parallel, the owner's copies, what's live on
 // eBay, sold prices and the season. /player?id=<MLB id>, or ?name=<name> for someone the ranker doesn't cover.
-import * as C from "/collection-math.js?v=b0ab0b8e";
-import * as M from "/ranker-math.js?v=13b4bfb3";
-import {api,cardWorth,esc,ladder,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=6ac41b1f";
+import * as C from "/collection-math.js?v=8449d011";
+import * as M from "/ranker-math.js?v=2c0442e4";
+import {api,cardWorth,esc,ladder,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=9ff9c567";
 const $=id=>document.getElementById(id),many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>c==null?"–":usd(c/100),note=t=>`<p class="note">${t}</p>`,day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 let rk=ranker(null),own=null,turn=0;

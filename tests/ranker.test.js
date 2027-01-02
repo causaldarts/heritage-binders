@@ -4,6 +4,7 @@ import { d1 } from "./_d1.js";
 import { onRequest } from "../functions/api/ranker.js";
 import { guestDb, makeGuestToken, makeToken } from "../functions/_lib/auth.js";
 import * as M from "../site/ranker-math.js";
+import { firstAuto } from "../site/bowman-firsts.js";
 
 const model = { names: ["wrc", "dpick"], base: 1, a: 1, b: 1, trees: [[[0, 0.5, 1, 2], -0.5, 1], [[1, 2, 1, 2], 0, 2]] };
 async function call(e, method, path, body, token) {
@@ -179,4 +180,19 @@ test("exit velocity is read from Baseball Savant's file and placed inside its le
   const P = [{ id: 21 }, { id: 99 }], cuts = {}; M.addSavant(P, cuts, [got, new Map()]);
   assert.equal(P[0].x.length, 1); assert.equal(P[1].x, undefined); assert.equal(M.standing(cuts, [["xA", 1]], "ev", 100), 100); assert.equal(M.standing(cuts, [["xA", 1]], "ev", 90), 50);
   assert.equal(M.readSavant("A", "<html>").size, 0);
+});
+
+test("someone released or only on a team outside MLB is out, and worth a dollar at most", () => {
+  const e = (code, team, isActive, statusDate) => ({ status: { code }, team, isActive, statusDate }), club = { id: 426, parentOrgId: 120 };
+  assert.equal(M.gone({ rosterEntries: [e("RL", club, false, "2026-03-20"), e("ASG", club, false, "2025-04-30")] }), true);
+  assert.equal(M.gone({ rosterEntries: [e("RL", club, false, "2026-03-20"), e("A", club, true, "2026-05-01")] }), false, "signed again");
+  assert.equal(M.gone({ rosterEntries: [e("FA", club, false, "2025-11-06"), e("A", { id: 668, parentOrgId: 11 }, true, "2026-04-01")] }), true, "Mexican League");
+  assert.equal(M.gone({ rosterEntries: [] }), false); assert.equal(M.gone({}), false); assert.equal(M.gone({ mlbDebutDate: "2020-01-01", rosterEntries: [e("FA", { id: 145 }, false, "2026-10-29")] }), false);
+  const p = { id: 1, out: 1, v: 2.4, m: 2.3, d: [50, 20, 0, 0, 10, 100, 200] };
+  for (const w of [true, false, [2, 2, 2, 2, 2, 2]]) assert.ok(M.view(p, { adj: 1 }, null, w).fair <= 1);
+});
+
+test("the year of a 1st Bowman auto comes from the checklists", () => {
+  assert.equal(firstAuto({ id: 686982, n: "Jared McKenzie", org: "WSN" }), 2022);
+  assert.equal(firstAuto({ id: 1, n: "Nobody Here", org: "WSN" }), null);
 });
