@@ -162,7 +162,7 @@ const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60
 const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
 const PLAT={ebay:"eBay",collx:"CollX",other:"Other"};
 let token=null;try{token=localStorage.getItem(TOKEN_KEY)}catch(e){}
-let D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false,cardTab="active",lotPick=new Set();
+let importYr=null,D=null,view="friends",fid=null,flash="",picked=new Set(),taxYear=new Date().getFullYear(),openSold=false,cardTab="active",lotPick=new Set();
 
 async function api(path,opt={}){
   const h={"Content-Type":"application/json"};if(token)h.Authorization="Bearer "+token;
@@ -285,7 +285,7 @@ function taxData(y){
   return {rows,t,sent};
 }
 function taxHtml(){
-  const years=[...new Set([new Date().getFullYear(),...D.items.map(i=>yearOf(i.soldAt)).filter(Boolean),...D.payouts.map(p=>yearOf(p.paidAt))])].sort((a,b)=>b-a);
+  const years=[...new Set([new Date().getFullYear(),...Object.keys(D.ownSales||{}).map(Number),...D.items.map(i=>yearOf(i.soldAt)).filter(Boolean),...D.payouts.map(p=>yearOf(p.paidAt))])].sort((a,b)=>b-a);
   const {rows,t,sent}=taxData(taxYear);
   const line=(l,v,b)=>`<tr><td>${b?"<b>"+l+"</b>":l}</td><td class="n">${b?"<b>"+$$(v)+"</b>":$$(v)}</td></tr>`;
   return `<div class="bar"><label class="fl" style="margin:0">Year <select id="taxYear">${years.map(y=>`<option${y===taxYear?" selected":""}>${y}</option>`).join("")}</select></label><span class="sp"></span><button id="taxCsv"${rows.length||sent.length?"":" disabled"}>Download CSV</button></div>
@@ -298,6 +298,7 @@ function taxHtml(){
     ${line("Payments you sent friends in "+taxYear,t.sent)}
     ${t.unpaid?line("Friends' share not paid yet",t.unpaid):""}
   </table>
+  ${(o=>o?`<h2>Your own cards on eBay in ${taxYear}</h2><table class="pay">${line(o.n+" sales",o.sale)}${line("eBay fees",-o.fees)}${line("After fees",o.sale-o.fees,1)}${o.ship?line("Shipping buyers paid (labels not counted)",o.ship):""}</table><p class="muted" style="margin:6px 0 0">Not consigned, so it's all yours. What you paid for the cards isn't counted here.</p>`:"")((D.ownSales||{})[taxYear])}
   <p class="muted" style="margin:10px 0 0">eBay's 1099-K counts the full sale price. Sales minus fees minus your friends' share is what you actually earned. Only consigned cards are here, not cards of your own. "Payments you sent" uses the payment date, so a December sale paid in January counts in January. Ask your tax preparer which figure they want.</p></div>
   ${rows.length?`<h2>Sales in ${taxYear}</h2><div style="overflow-x:auto"><table class="pay"><tr><th>Date</th><th>Card</th><th>Friend</th><th>Where</th><th class="n">Sale</th><th class="n">Fees</th><th class="n">Your cut</th><th class="n">Friend's share</th><th>Paid</th></tr>
   ${rows.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(r.card)}</td><td>${esc(r.friend)}</td><td>${esc(r.platform)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td><td>${r.paidAt?day(r.paidAt):r.part&&r.left<=0?"paid (part payments)":r.part?`part paid (${$$(r.part)})`:"not yet"}</td></tr>`).join("")}</table></div>`:`<p class="empty">No consigned sales in ${taxYear}.</p>`}
@@ -310,18 +311,21 @@ function salesHtml(){return collxBox()+importBox()}
 // Pull every eBay sale of the year and give each to a friend by the sport rules (a slice per call, so it loops).
 function importBox(){
   if(!D.ebay.connected)return "";
-  const s=D.imported,y=new Date().getFullYear();
+  const now=new Date().getFullYear(),Y=D.importedYears||{[now]:D.imported};
+  // Early in a year, last year is the one still to pull.
+  const y=importYr||(!(Y[now-1]&&Y[now-1].doneAt)&&new Date().getMonth()<3?now-1:now),s=Y[y];
   const last=s&&s.ordersAt?`Last pulled ${day(s.ordersAt)}: ${s.orders} eBay sale${s.orders===1?"":"s"}${s.doneAt?"":" (not finished)"}.`:"Not pulled yet.";
-  return `<div class="box"><h3 style="margin:0 0 4px;font:700 1.2rem var(--cond);text-transform:uppercase;color:var(--navy)">All ${y} eBay sales</h3>
-  <p class="muted" style="margin:0 0 8px">Brings in every eBay sale this year and gives each to a friend the same way as new listings: a friend code in the Custom label, else the sport rules${ruleText()}. Everything else stays yours. Cards you already moved by hand stay put. CollX sales: add them on each friend's page with <b>+ Add a sale</b>. ${last}</p>
-  <div class="bar" style="margin:0"><button class="gold" id="importGo">${s&&s.ordersAt?"Pull again":"Pull "+y+" sales"}</button><span class="muted" id="importMsg"></span></div></div>`;
+  return `<div class="box"><h3 style="margin:0 0 4px;font:700 1.2rem var(--cond);text-transform:uppercase;color:var(--navy)">All ${y} eBay sales <select id="importYr" aria-label="Year" style="font:inherit;font-size:.9rem;margin-left:6px">${[now,now-1].map(v=>`<option${v===y?" selected":""}>${v}</option>`).join("")}</select></h3>
+  <p class="muted" style="margin:0 0 8px">Brings in every eBay sale of that year and gives each to a friend the same way as new listings: a friend code in the Custom label, else the sport rules${ruleText()}. Everything else stays yours. Cards you already moved by hand stay put. CollX sales: add them on each friend's page with <b>+ Add a sale</b>. ${last}</p>
+  <div class="bar" style="margin:0"><button class="gold" id="importGo">${s&&s.ordersAt?"Pull "+y+" again":"Pull "+y+" sales"}</button><span class="muted" id="importMsg"></span></div></div>`;
 }
 async function runImport(btn){
+  const year=+$("importYr").value;importYr=year;
   btn.disabled=true;const msg=$("importMsg");let r,first=true,guard=0;
   try{
     do{
-      msg.textContent=first?"Getting this year's orders from eBay…":`Checking sports… ${r.remaining} left`;
-      r=await api("/api/consign",{method:"POST",body:JSON.stringify({action:"importYear",year:new Date().getFullYear(),restart:first})});
+      msg.textContent=first?"Getting "+year+"'s orders from eBay…":`Checking sports… ${r.remaining} left`;
+      r=await api("/api/consign",{method:"POST",body:JSON.stringify({action:"importYear",year,restart:first})});
       first=false;
     }while(!r.done&&++guard<200);
     const who=Object.entries(r.friends||{}).map(([n,c])=>`${n} ${c}`).join(", ");
@@ -596,6 +600,7 @@ function wire(){
       ()=>act({action:"paidBefore",friendId:f.id},`Recorded ${c.length} older sales as paid to ${f.name}.`));$("dok").textContent="Yes, already paid"});
   q("details.soldmine",d=>d.ontoggle=()=>{openSold=d.open});
   if($("importGo"))$("importGo").onclick=e=>runImport(e.target);
+  if($("importYr"))$("importYr").onchange=e=>{importYr=+e.target.value;render()};
   if($("cxFile"))$("cxFile").onchange=async e=>{const file=e.target.files[0];if(!file)return;
     try{const r=readCollx(await file.text());cx=r.rows;saveCx();flash=`Loaded ${r.rows.length} CollX order${r.rows.length===1?"":"s"} to sort${r.skipped?`, left out ${r.skipped} refunded or cancelled`:""}${r.already?`, ${r.already} already sorted`:""}.`;render()}
     catch(err){alertBox(err.message)}};
