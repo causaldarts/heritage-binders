@@ -136,7 +136,8 @@ test("friends and guests see the G&G score only, and can change nothing", async 
   await call(e, "POST", "", { id: 2, price: 30 }); await call(e, "POST", "", { id: 1, watch: true, target: 12 });
   const got = await as("GET", "");
   assert.deepEqual(got.stats.players, [{ id: 2, m: 4 }, { id: 1, m: 1 }]); assert.equal(got.prices[2].p, 30); assert.deepEqual(got.weights, { gg: [1, 2, 1, 1, 1, 1], versions: [] });
-  for (const word of ["Someone", "Secret", "150", "99", "target"]) assert.ok(!JSON.stringify(got).includes(word), word);
+  const seen = JSON.stringify(got, (k, v) => k === "at" ? 0 : v);                 // a time can hold any digits
+  for (const word of ["Someone", "Secret", "150", "99", "target"]) assert.ok(!seen.includes(word), word);
   assert.deepEqual((await as("GET", "?part=history&id=1")).days.map((d) => d.slice(1)), [[1, 20]]);
   assert.equal((await as("GET", "?part=calls")).status, 403);
   // /movers: ranks only, never what the model says a player is worth.

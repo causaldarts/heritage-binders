@@ -49,7 +49,11 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .tabs .end{margin-left:auto}
 .err,.ok{padding:9px 11px;margin:10px 0;border:1px solid #d79b8f;background:#f6d9d2;color:#7a2219}.ok{border-color:#9dbba9;background:#e2eee5;color:#234a37}
 .empty{border:1px solid var(--line-2);background:var(--surface);padding:18px;margin-top:12px}.empty ol{padding-left:20px;margin:8px 0}.empty li{margin:6px 0}
-dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);padding:16px;max-width:620px;width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto}dialog::backdrop{background:rgba(22,43,71,.5)}
+dialog{border:2px solid var(--navy);background:var(--surface);color:var(--ink);padding:16px;max-width:620px;width:calc(100% - 20px);max-height:calc(100dvh - 20px);overflow:auto}
+/* Room above and below to tap outside it on a phone. */
+@media (max-width:640px){dialog{max-height:calc(100dvh - 130px)}}
+.cl{position:sticky;top:0;float:right;z-index:2;width:44px;min-height:44px;padding:0;margin:-6px -6px 0 8px;font-size:1.3rem;line-height:1}
+dialog::backdrop{background:rgba(22,43,71,.5)}
 .hd{display:flex;gap:10px 16px;flex-wrap:wrap;align-items:center;margin:4px 0 10px}.hd p{margin:0;flex:1 1 260px}
 .find{display:flex;gap:8px;flex-wrap:wrap}.find input{flex:2 1 220px;width:auto}
 select{font:1.05rem var(--body);color:var(--ink);background:var(--field);border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;flex:1 1 130px}
@@ -259,9 +263,18 @@ $("main").onclick=e=>{
 };
 $("model").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;choose(b.dataset.pick);shown=60;draw()};
 
+/* ---------- closing a pop-up: its ✕, or a click anywhere outside it ---------- */
+const X=`<button type="button" class="cl ghost" data-close aria-label="Close" style="background:var(--surface)">✕</button>`;
+{
+  const d=$("dlg"),out=e=>{const r=d.getBoundingClientRect();return e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)};
+  let from=false;                              // selecting text and letting go outside isn't a click outside
+  d.addEventListener("pointerdown",e=>{from=out(e)});
+  d.addEventListener("click",e=>{if(e.target.closest("[data-close]")||(from&&out(e)))d.close()});
+}
+
 /* ---------- the sliders (owner only) ---------- */
 // The G&G score is locked: moving a slider only tries the weights. Saving makes a version, unless the owner unlocks the G&G score.
-let open2=false,unlocked=false;
+let open2=true,unlocked=false;
 function sliders(){
   const box=$("wt");if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
   if(box.dataset.k===which&&box.querySelector(".sl")){                 // leave a slider alone while it's being dragged
@@ -292,7 +305,7 @@ async function weigh(act){
 }
 // A small question. yes() may return a message to stay open with.
 function ask(title,body,ok,yes){
-  const d=$("dlg");d.className="";d.innerHTML=`<h2 id="dT">${title}</h2><div>${body}</div><p class="err" id="ae" role="alert" hidden></p><form id="af" class="row" style="margin-top:12px"><button>${ok}</button><button type="button" class="ghost" id="x">Cancel</button></form>`;
+  const d=$("dlg");d.className="";d.innerHTML=`${X}<h2 id="dT">${title}</h2><div>${body}</div><p class="err" id="ae" role="alert" hidden></p><form id="af" class="row" style="margin-top:12px"><button>${ok}</button><button type="button" class="ghost" id="x">Cancel</button></form>`;
   $("x").onclick=()=>d.close();$("af").onsubmit=e=>{e.preventDefault();const no=yes();if(typeof no==="string"){$("ae").textContent=no;$("ae").hidden=false}else d.close()};
   if(!d.open)d.showModal();const f=d.querySelector("input");if(f){f.focus();f.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();$("af").requestSubmit()}}}
 }
@@ -334,7 +347,7 @@ async function record(){
   const name=new Map(stats.players.map(p=>[p.id,p.n])),T=[["gg","G&amp;G score"],["list",esc(by())]].map(([m,t])=>{
     const r=M.trackRecord(j.calls,prices,m);
     return `<h3>${t}</h3><p>${r.calls} Strong Buy ${r.calls===1?"call":"calls"} so far. ${r.done.length?`${r.done.length} ${r.done.length===1?"has":"have"} a newer price: ${r.rose} rose, and the average change is ${r.average>0?"+":""}${(r.average*100).toFixed(0)}%.`:"None has a newer price yet, so there's nothing to score."}</p>${r.done.length?`<table>${r.done.slice(0,40).map(c=>`<tr><th>${esc(name.get(c.id)||"Left the rankings")}<br><small class="note">Called ${day(c.at)} at ${usd(c.price)}, now ${usd(c.now)}</small></th><td class="${c.change>=0?"hot":"cold"}">${c.change>0?"+":""}${(c.change*100).toFixed(0)}%</td></tr>`).join("")}</table>`:""}`}).join("");
-  const d=$("dlg");d.className="";d.innerHTML=`<h2 id="dT">Track record</h2><p class="note">Every time a player first rates 4.5 or better at a price, it's written down here. It's scored once that player gets a newer price.${setup.listDate?` First calls used the list's prices from ${day(setup.listDate+"T12:00")}.`:""}</p>${T}<div class="row"><button class="ghost" id="x">Close</button></div>`;$("x").onclick=()=>d.close();if(!d.open)d.showModal();
+  const d=$("dlg");d.className="";d.innerHTML=`${X}<h2 id="dT">Track record</h2><p class="note">Every time a player first rates 4.5 or better at a price, it's written down here. It's scored once that player gets a newer price.${setup.listDate?` First calls used the list's prices from ${day(setup.listDate+"T12:00")}.`:""}</p>${T}<div class="row"><button class="ghost" id="x">Close</button></div>`;$("x").onclick=()=>d.close();if(!d.open)d.showModal();
 }
 // Watched players who crossed their buy price since the last visit.
 async function news(){
@@ -366,7 +379,7 @@ function compare(){
   const T=[["Expected",r=>usd(r.fair)],["Price",r=>usd(r.price)],["Rating",r=>r.score==null?"–":r.score.toFixed(1)],["Age",r=>r.p.age],["Level",r=>r.p.lv||"–"],["Position",r=>r.p.pos],["Plate appearances",r=>r.p.s?.[0]??"–"],
     ["AVG",c("avg",p=>p.s[3],d3)],["OBP",c("obp",p=>p.s[4],d3)],["SLG",c("slg",p=>p.s[5],d3)],["OPS",c("ops",p=>p.s[4]+p.s[5],d3)],["ISO",c("iso",p=>p.a?.[0],d3)],["Home runs",c("hr",p=>p.s[1]/p.s[0],(v,p)=>p.s[1])],["Steals",c("sb",p=>p.s[2]/p.s[0],(v,p)=>p.s[2])],["Steal success",c("sbp",p=>p.a?.[10],pc)],
     ["Strikeouts",c("k",p=>p.s[6],pc)],["Walks",c("bb",p=>p.s[7],pc)],["Contact",c("contact",p=>p.a?.[3],pc)],["Hitting vs league",c("hit",p=>p.s[9],v=>v)],["Line drives",c("ld",p=>p.a?.[7],pc)],["Exit velocity",r=>r.p.x?r.p.x[0][2].toFixed(1):"–"],["Hard-hit",r=>r.p.x?pc(r.p.x[0][3]):"–"]];
-  d.className="big-d";d.innerHTML=`<h2 id="dT">Compare</h2><div class="wide-t"><table class="cmp"><tr><th></th>${R.map(r=>`<th><b>${esc(r.p.n)}</b><br><small>${esc(r.p.org)}</small></th>`).join("")}</tr>${T.map(([t,f])=>`<tr><th>${t}</th>${R.map(r=>`<td>${f(r)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Colors compare each player with their own league.</p><div class="row"><button class="ghost" id="x">Close</button></div>`;
+  d.className="big-d";d.innerHTML=`${X}<h2 id="dT">Compare</h2><div class="wide-t"><table class="cmp"><tr><th></th>${R.map(r=>`<th><b>${esc(r.p.n)}</b><br><small>${esc(r.p.org)}</small></th>`).join("")}</tr>${T.map(([t,f])=>`<tr><th>${t}</th>${R.map(r=>`<td>${f(r)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Colors compare each player with their own league.</p><div class="row"><button class="ghost" id="x">Close</button></div>`;
   $("x").onclick=()=>d.close();if(!d.open)d.showModal();
 }
 function open(id){
@@ -385,7 +398,7 @@ function open(id){
   const moves=which!=="list"&&p.d&&s?`<h3>What moves this price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill.</p>`:"";
   const lgs=(p.lg||[]).map(([k])=>M.LEAGUES[k]).filter(Boolean),season=s?`<h3>${p.yr} season</h3><p class="note">Colors compare with hitters in the ${esc(lgs.join(", "))} (${M.LEAGUE_PA}+ plate appearances).</p>`:"";
   const rt=v=>v.score==null?"":` · ${v.score.toFixed(1)} ${v.action}`;
-  $("dlg").innerHTML=`<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}</p>
+  $("dlg").innerHTML=`${X}<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}</p>
 <div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Expected</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r)}
 <table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.fair)}${rt(r)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]&&!prices[id].n?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
