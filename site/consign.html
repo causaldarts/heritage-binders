@@ -479,8 +479,8 @@ function lotForm(cards){
   <div class="calc" id="calc"></div>`,fd=>act({action:"sellLot",ids:cards.map(c=>c.id),...fd},`Marked ${cards.length} cards sold as one lot.`).then(ok=>{if(ok)lotPick.clear();return ok}));
   const upd=()=>{const F=$("form"),sale=Math.round((+F.sale.value||0)*100),net=F.received.value!==""?Math.round(+F.received.value*100):sale;
     if(!sale){$("calc").textContent="";return}
-    const c=cutOf(sale,net,rate),cut=tiered(rate)?Math.max(0,Math.min(net,Math.max(c.cut,cards.length*100))):Math.min(c.cut,Math.max(0,net-cards.length*100));
-    $("calc").innerHTML=`Your ${c.pct}% of the lot: ${$$(cut)} · ${esc(f?.name)} gets <b>${$$(net-cut)}</b>, shared across the ${cards.length} cards by asking price`};
+    const c=cutOf(sale,net,rate),cut=tiered(rate)?Math.max(0,Math.min(net,Math.max(Math.round(net*.2),cards.length*100))):Math.min(c.cut,Math.max(0,net-cards.length*100));
+    $("calc").innerHTML=`Your ${tiered(rate)?20:c.pct}% of the lot: ${$$(cut)} · ${esc(f?.name)} gets <b>${$$(net-cut)}</b>, shared across the ${cards.length} cards by asking price`};
   $("form").sale.oninput=upd;$("form").received.oninput=upd;upd();
 }
 function friendName(id){return (D.friends.find(f=>f.id===id)||{}).name||""}

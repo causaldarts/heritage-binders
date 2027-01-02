@@ -152,7 +152,9 @@ export function cutOf(sale, net, rate, soldAt) {
 export function lotSplit(cards, sale, fees, rate, soldAt) {
   const n = cards.length, net = sale - fees;
   const c = cutOf(sale, net, rate, soldAt);
-  const cut = isTiered(rate) && newTerms(soldAt) ? Math.max(0, Math.min(net, Math.max(c.cut, n * 100)))
+  // New terms (owner, Jan 2 2027): a lot is always 20% of its total after fees, at least $1 for each card, whatever the lot's price.
+  const lotNew = isTiered(rate) && newTerms(soldAt);
+  const cut = lotNew ? Math.max(0, Math.min(net, Math.max(Math.round(net * 0.2), n * 100)))
     : Math.min(c.cut, Math.max(0, net - n * FRIEND_MIN));
   const w = cards.map((it) => Math.max(0, it.list_price || 0));
   const sumW = w.reduce((a, x) => a + x, 0);
@@ -164,7 +166,7 @@ export function lotSplit(cards, sale, fees, rate, soldAt) {
     return out;
   };
   const sales = share(sale), feeParts = share(fees), cuts = share(cut);
-  return { net, cut, pct: c.pct, payout: net - cut, parts: cards.map((it, i) => ({ id: it.id, sale: sales[i], fees: feeParts[i], cut: cuts[i] })) };
+  return { net, cut, pct: lotNew ? 20 : c.pct, payout: net - cut, parts: cards.map((it, i) => ({ id: it.id, sale: sales[i], fees: feeParts[i], cut: cuts[i] })) };
 }
 export function split(item) {
   if (item.sale == null) return null;
@@ -696,7 +698,7 @@ export function totals(items, payouts) {
 }
 // ---------- consignment agreement ----------
 // Change AGREEMENT_VERSION whenever the wording changes: friends are then asked to accept again.
-export const AGREEMENT_VERSION = "2027-01-02";
+export const AGREEMENT_VERSION = "2027-01-02b";
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 function cutWords(rate) {
   if (!isTiered(rate)) return `${+rate}% of what's left`;
@@ -714,7 +716,7 @@ export function agreementTerms(friendName, rate) {
     "Your cards stay yours until they sell. I'm holding them and selling them for you.",
     "I list your cards on eBay and CollX, and sometimes sell them in person. I set prices at current market value, and I'll check with you first on any card you ask me to.",
     isTiered(rate)
-      ? `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest. If a card brings in less than $1 after fees, I keep what's left. Cards sold together as one lot count $1 for each card.`
+      ? `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest. If a card brings in less than $1 after fees, I keep what's left. Cards sold together as one lot: I keep 20% of the lot's total after fees, and at least $1 for each card in it.`
       : `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest, and always at least $1 a card (or everything after fees, if a card brings in less than that).`,
     "Shipping the buyer pays and the shipping label I buy are mine and don't change your share.",
     "I send your share by Venmo, usually within 7 days after the buyer's payment clears. Every sale and payment shows on your page.",
