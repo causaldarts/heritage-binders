@@ -183,7 +183,7 @@ const ACTIONS = {
     if (got == null || !sale) throw new Error("Enter what the lot sold for and what you received");
     const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(cards[0].friend_id).first();
     const rate = cards.every((c) => c.rate === cards[0].rate) ? cards[0].rate : f.rate;
-    const fees = Math.max(0, sale - got), s = lotSplit(cards, sale, fees, rate), lot = newId(), when = dateOf(b.soldAt), now = Date.now();
+    const fees = Math.max(0, sale - got), when = dateOf(b.soldAt), s = lotSplit(cards, sale, fees, rate, when), lot = newId(), now = Date.now();
     const platform = ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx";
     await DB.batch(s.parts.map((p) => DB.prepare(`UPDATE cs_items SET status = 'sold', platform = ?, sale = ?, fees = ?, rate = ?, sold_at = ?,
       lot_id = ?, lot_size = ?, lot_sale = ?, lot_cut = ?, lot_pct = ?, cut_fixed = NULL, note = NULL, updated = ? WHERE id = ?`)

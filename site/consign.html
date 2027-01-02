@@ -140,7 +140,7 @@ const $$=c=>c==null?"–":(c<0?"−":"")+"$"+(Math.abs(c)/100).toLocaleString("e
 // The owner's cut: rate -1 means the standard tiers (from the server, picked by sale price), otherwise a flat %.
 const tiered=r=>r==null||+r<0;
 const usd=c=>"$"+(c/100).toLocaleString("en-US",{maximumFractionDigits:2});
-function tierText(){let lo=0;return (D.tiers||[]).map(t=>{const s=(t.under==null?usd(lo)+" and up":lo?usd(lo)+"–"+usd(t.under-1):"under "+usd(t.under))+": "+t.pct+"%"+(t.min?" (at least "+$$(t.min)+")":"");lo=t.under;return s}).join(" · ")}
+function tierText(){let lo=0;return (D.tiers||[]).map(t=>{const s=(t.under==null?usd(lo)+" and up":lo?usd(lo)+"–"+usd(t.under-1):"under "+usd(t.under))+": "+t.pct+"%"+(t.min?" or "+$$(t.min)+", whichever is more":"");lo=t.under;return s}).join(" · ")}
 function cutOf(sale,net,rate){
   if(!tiered(rate))return {cut:Math.round(net*rate/100),pct:+rate,min:false};
   const t=(D.tiers||[]).find(x=>x.under==null||sale<x.under)||{pct:20},by=Math.round(net*t.pct/100),cut=Math.max(0,Math.min(Math.max(by,t.min||0),net));
@@ -472,7 +472,7 @@ function lotForm(cards){
   <div class="calc" id="calc"></div>`,fd=>act({action:"sellLot",ids:cards.map(c=>c.id),...fd},`Marked ${cards.length} cards sold as one lot.`).then(ok=>{if(ok)lotPick.clear();return ok}));
   const upd=()=>{const F=$("form"),sale=Math.round((+F.sale.value||0)*100),net=F.received.value!==""?Math.round(+F.received.value*100):sale;
     if(!sale){$("calc").textContent="";return}
-    const c=cutOf(sale,net,rate),cut=Math.min(c.cut,Math.max(0,net-cards.length*100));
+    const c=cutOf(sale,net,rate),cut=tiered(rate)?Math.max(0,Math.min(net,Math.max(c.cut,cards.length*100))):Math.min(c.cut,Math.max(0,net-cards.length*100));
     $("calc").innerHTML=`Your ${c.pct}% of the lot: ${$$(cut)} · ${esc(f?.name)} gets <b>${$$(net-cut)}</b>, shared across the ${cards.length} cards by asking price`};
   $("form").sale.oninput=upd;$("form").received.oninput=upd;upd();
 }
