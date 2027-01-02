@@ -162,8 +162,8 @@ test("weights, watched players, sold prices and the track record are kept", asyn
 });
 
 test("weights scale what a skill adds, and even weights change nothing", () => {
-  const p = { id: 1, m: 3, d: [50, 20, 0, 0, 10, 100, 200] };
-  assert.equal(M.weighted(p, M.EVEN), 3); assert.ok(M.weighted(p, [1, 2, 1, 1, 1, 1]) > 3); assert.ok(M.weighted(p, [1, 1, 1, 1, 1, 0]) < 3);
+  const p = { id: 1, m: 5, d: [50, 20, 0, 0, 10, 100, 200] };
+  assert.equal(M.weighted(p, M.EVEN), 5); assert.ok(M.weighted(p, [1, 2, 1, 1, 1, 1]) > 5); assert.ok(M.weighted(p, [1, 1, 1, 1, 1, 0]) < 5);
   assert.equal(M.driven(p, 1, [1, 2, 1, 1, 1, 1]), 44); assert.equal(M.driven(p, 1, [1, 0, 1, 1, 1, 1]), 0);
 });
 
@@ -195,4 +195,11 @@ test("someone released or only on a team outside MLB is out, and worth a dollar 
 test("the year of a 1st Bowman auto comes from the checklists", () => {
   assert.equal(firstAuto({ id: 686982, n: "Jared McKenzie", org: "WSN" }), 2022);
   assert.equal(firstAuto({ id: 1, n: "Nobody Here", org: "WSN" }), null);
+});
+
+test("the G&G price bends down under $20, to $1, without changing anyone's place", () => {
+  const at = (usd, w = true) => M.view({ id: 1, v: Math.log(usd), m: Math.log(usd) }, null, null, w).fair;
+  assert.equal(Math.round(at(169)), 169); assert.equal(Math.round(at(20)), 20); assert.equal(Math.round(at(15)), 9); assert.equal(Math.round(at(10)), 3); assert.equal(at(4), 1);
+  assert.equal(Math.round(at(10, false)), 10, "the list's model is left alone");
+  const L = [7.5, 9, 12, 16, 19, 21, 50].map((x) => at(x)); assert.deepEqual(L, [...L].sort((a, b) => a - b));
 });

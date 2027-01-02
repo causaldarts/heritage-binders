@@ -217,8 +217,12 @@ export const sameWeights = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 0.01
 // The G&G score's weights from the site's answer; the original ones until the owner changes them.
 export const ggWeights = (weights) => cleanWeights(weights?.gg) || EVEN;
 const part = (p, i) => Math.log(Math.max(0.01, 1 + p.d[i] / 100));
-export function weighted(p, w) {
-  if (p.out) return Math.min(p.m ?? p.v, 0);                          // not with a team: a dollar at most, whatever the weights
+// The model learned from players good enough to be priced, so left alone it never goes under about $7. Below $20 the G&G price falls
+// faster, down to $1: $15 becomes $9, $10 becomes $3. Nobody changes places, and $20 and up stays as it was.
+const KNEE = Math.log(20), STEEP = 2.8;
+const bend = (y) => y >= KNEE ? y : Math.max(0, KNEE - (KNEE - y) * STEEP);
+export const weighted = (p, w) => p.out ? Math.min(p.m ?? p.v, 0) : bend(raw(p, w));          // not with a team: a dollar at most, whatever the weights
+function raw(p, w) {
   const v = p.m ?? p.v;
   if (!p.d || !w || sameWeights(w, EVEN)) return v;
   const hit = part(p, 0), age = part(p, 5), both = p.d[6] == null ? 0 : hit + age - part(p, 6);
@@ -227,7 +231,7 @@ export function weighted(p, w) {
   return y;
 }
 // What a driver does to the price under these weights, in percent.
-export const driven = (p, i, w = EVEN) => Math.round((Math.exp(part(p, i) * w[i]) - 1) * 100);
+export const driven = (p, i, w = EVEN) => { const y = raw(p, w); return Math.round((Math.exp(bend(y) - bend(y - part(p, i) * w[i])) - 1) * 100); };
 
 // ---------- who still has a team ----------
 export const peopleUrl = (ids) => `${API}/people?personIds=${ids.join(",")}&hydrate=rosterEntries&fields=people,id,mlbDebutDate,rosterEntries,status,code,statusDate,startDate,isActive,team,parentOrgId`;

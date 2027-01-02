@@ -84,6 +84,8 @@ binder page only downloads the cards on it.
   least two in 120 days). Typed prices always win.
 - **Colors** put a stat on a red-to-green scale against hitters with 60+ plate appearances in the player's own league
   (`leagueCuts`, `standing`); two leagues are weighed by playing time.
+- **Cheap end:** the G&G price falls faster below $20 (`bend`), so weak prospects land at $1 to $3. The model learned only from players good
+  enough to be priced and never went under about $7. The order and everything from $20 up stay the same.
 - **Not with a team:** each pull checks every hitter's roster history (`gone`). Anyone released, a free agent, retired or only on a team
   outside MLB's organizations leaves the lists and is worth $1 at most. A search still finds them.
 - **1st auto year:** the lists start on hitters whose 1st Bowman auto is from 2024 or later; the filter can show older ones, those with none yet, or all.
