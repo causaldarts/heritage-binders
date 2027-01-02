@@ -58,6 +58,11 @@ export async function cdb(env) {
   // Added later: cards sold together as one lot. The cut is worked out once on the whole lot and each card keeps its share.
   for (const col of ["lot_id TEXT", "lot_size INTEGER", "lot_sale INTEGER", "lot_cut INTEGER", "lot_pct REAL", "cut_fixed INTEGER"])
     try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN " + col).run(); } catch {}
+  // Added later (Jan 2027): shipping the buyer paid and the label the owner bought. Both stay out of the friend's split:
+  // the owner keeps what shipping nets (or covers what it loses).
+  for (const col of ["ship_paid INTEGER", "ship_label INTEGER"])
+    try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN " + col).run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE cs_ebay ADD COLUMN ship_paid INTEGER").run(); } catch {}
   if (!(await getDoc(env, OLD_SPLIT_KEY))) {
     const pays = (await env.DB.prepare("SELECT id, amount FROM cs_payouts").all()).results;
     const flag = [];
@@ -67,7 +72,7 @@ export async function cdb(env) {
       for (const it of its) {
         const net = it.sale - (it.fees || 0);
         oldSum += net - cutOfBeforeFloor(it.sale, net, it.rate).cut;
-        newSum += net - cutOf(it.sale, net, it.rate).cut;
+        newSum += net - cutOf(it.sale, net, it.rate, it.sold_at).cut;
       }
       if (oldSum !== newSum && Math.abs(p.amount - oldSum) <= Math.abs(p.amount - newSum))
         for (const it of its) flag.push(env.DB.prepare("UPDATE cs_items SET old_split = 1 WHERE id = ?").bind(it.id));
@@ -93,12 +98,22 @@ export async function cdb(env) {
 const TIERS_KEY = "consign/tiers-v1";
 export const TIERED = -1;
 // Standard tiers, picked by the sale price (cents). min: the least the owner takes on a sale in that tier.
+// Since Jan 2 2027: $1 or 20%, whichever is more, under $250. The owner always gets the $1 (or all of it, if a card
+// brings in less than $1 after fees), so there's no friend floor on these.
 export const TIERS = [
+  { under: 25000, pct: 20, min: 100 },  // under $250: 20%, at least $1
+  { under: 100000, pct: 15 },           // $250 to $999.99
+  { under: null, pct: 10 },             // $1,000 and up
+];
+export const TIERS_V2_FROM = Date.UTC(2027, 0, 2, 6, 0);   // midnight Central, Jan 2 2027
+// The tiers before that (Dec 11 2026 to Jan 1 2027), with the friend's $1 floor. Sales from then keep them.
+const TIERS_OLD = [
   { under: 5000, pct: 25, min: 150 },   // under $50: 25%, at least $1.50
   { under: 25000, pct: 20 },            // $50 to $249.99
   { under: 100000, pct: 15 },           // $250 to $999.99
   { under: null, pct: 10 },             // $1,000 and up
 ];
+const newTerms = (soldAt) => soldAt == null || soldAt >= TIERS_V2_FROM;
 export const isTiered = (rate) => rate == null || +rate < 0;
 // A stored or submitted rate: "tiers" (or -1) means the standard tiers, a number is a flat %, blank keeps the fallback.
 export function parseRate(v, fallback) {
@@ -110,11 +125,17 @@ export function parseRate(v, fallback) {
 // The friend always gets at least this much per card (or everything after fees, if that's less): the owner's cut gives way first.
 // Since Dec 12 2026. Cards already paid out keep the numbers they were paid on.
 export const FRIEND_MIN = 100;
-export function cutOf(sale, net, rate) {
+export function cutOf(sale, net, rate, soldAt) {
   let cut, pct, min = false;
+  if (isTiered(rate) && newTerms(soldAt)) {           // new tiers: the owner's $1 comes first, no friend floor
+    const t = TIERS.find((x) => x.under == null || sale < x.under);
+    const byPct = Math.round(net * t.pct / 100);
+    cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
+    return { cut, pct: t.pct, min: cut > byPct, floor: false };
+  }
   if (!isTiered(rate)) { cut = Math.round(net * rate / 100); pct = +rate; }
   else {
-    const t = TIERS.find((x) => x.under == null || sale < x.under);
+    const t = TIERS_OLD.find((x) => x.under == null || sale < x.under);
     const byPct = Math.round(net * t.pct / 100);
     cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
     pct = t.pct; min = cut > byPct;
@@ -124,13 +145,15 @@ export function cutOf(sale, net, rate) {
   if (floor) { cut = most; min = false; }
   return { cut, pct, min, floor };
 }
-// A lot: several cards sold together for one price. The owner's cut is figured on the lot total (tier by the lot's price),
-// the friend still gets at least $1 a card, and the sale, fees and cut are shared across the cards by asking price
+// A lot: several cards sold together for one price. The owner's cut is figured on the lot total (tier by the lot's price).
+// On the new tiers the owner gets at least $1 for each card in the lot; before them (and on a flat %) the friend kept
+// at least $1 a card. The sale, fees and cut are shared across the cards by asking price
 // (evenly if none has one), so each card shows its part and the totals add up exactly.
-export function lotSplit(cards, sale, fees, rate) {
+export function lotSplit(cards, sale, fees, rate, soldAt) {
   const n = cards.length, net = sale - fees;
-  const c = cutOf(sale, net, rate);
-  const cut = Math.min(c.cut, Math.max(0, net - n * FRIEND_MIN));
+  const c = cutOf(sale, net, rate, soldAt);
+  const cut = isTiered(rate) && newTerms(soldAt) ? Math.max(0, Math.min(net, Math.max(c.cut, n * 100)))
+    : Math.min(c.cut, Math.max(0, net - n * FRIEND_MIN));
   const w = cards.map((it) => Math.max(0, it.list_price || 0));
   const sumW = w.reduce((a, x) => a + x, 0);
   const weights = sumW ? w : cards.map(() => 1), total = sumW || n;
@@ -156,7 +179,7 @@ export function split(item) {
     const cut = Math.max(0, Math.min(item.cut_fixed, net));
     return { net, cut, payout: net - cut, pct: net > 0 ? Math.round(cut / net * 1000) / 10 : 0, min: false, floor: false, fixed: true };
   }
-  const { cut, pct, min, floor } = cutOf(item.sale, net, item.rate);
+  const { cut, pct, min, floor } = cutOf(item.sale, net, item.rate, item.sold_at ?? null);
   return { net, cut, payout: net - cut, pct, min, floor };
 }
 // When the $1 floor arrived. A card sold before then and already paid out keeps its old split.
@@ -164,7 +187,7 @@ const FLOOR_FROM = Date.UTC(2026, 11, 12, 6, 0);
 const OLD_SPLIT_KEY = "consign/old-split-v1";
 function cutOfBeforeFloor(sale, net, rate) {
   if (!isTiered(rate)) return { cut: Math.round(net * rate / 100), pct: +rate, min: false };
-  const t = TIERS.find((x) => x.under == null || sale < x.under);
+  const t = TIERS_OLD.find((x) => x.under == null || sale < x.under);
   const byPct = Math.round(net * t.pct / 100);
   const cut = Math.max(0, Math.min(Math.max(byPct, t.min || 0), net));
   return { cut, pct: t.pct, min: cut > byPct };
@@ -315,7 +338,8 @@ async function activePage(token, page) {
   return { list: out, pages };
 }
 
-// Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price.
+// Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price,
+// and so is the shipping the buyer paid (after any shipping discount).
 async function orders(env, token, since, until, maxPages = 10) {
   const out = [];
   let url = "https://api.ebay.com/sell/fulfillment/v1/order?limit=200&filter=" +
@@ -328,11 +352,13 @@ async function orders(env, token, since, until, maxPages = 10) {
       const dead = o.cancelStatus?.cancelState === "CANCELED" || o.orderPaymentStatus === "FULLY_REFUNDED";
       const lines = o.lineItems || [];
       const fee = cents(o.totalMarketplaceFee?.value) || 0;
+      const ps = o.pricingSummary || {};
+      const ship = Math.max(0, (cents(ps.deliveryCost?.value) || 0) - Math.abs(cents(ps.deliveryDiscount?.value) || 0));
       const sum = lines.reduce((a, l) => a + (cents(l.lineItemCost?.value) || 0), 0) || 1;
       for (const l of lines) {
         const sale = cents(l.lineItemCost?.value) || 0;
         out.push({ item_id: l.legacyItemId, sku: l.sku || "", title: l.title || "", sale,
-          fees: Math.round(fee * sale / sum), sold_at: Date.parse(o.creationDate) || Date.now(), order_id: o.orderId, dead });
+          fees: Math.round(fee * sale / sum), ship_paid: Math.round(ship * sale / sum), sold_at: Date.parse(o.creationDate) || Date.now(), order_id: o.orderId, dead });
       }
     }
     url = j.next || null;
@@ -492,21 +518,23 @@ export async function sync(env) {
         continue;
       }
       soldIds.add(s.item_id);
-      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, state, sale, fees, sold_at, order_id, first_seen, last_seen)
-        VALUES (?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
-        sold_at = excluded.sold_at, order_id = excluded.order_id, last_seen = excluded.last_seen`)
-        .bind(s.item_id, s.title, s.sku, s.sale, s.fees, s.sold_at, s.order_id, now, now));
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, state, sale, fees, ship_paid, sold_at, order_id, first_seen, last_seen)
+        VALUES (?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
+        ship_paid = excluded.ship_paid, sold_at = excluded.sold_at, order_id = excluded.order_id, last_seen = excluded.last_seen`)
+        .bind(s.item_id, s.title, s.sku, s.sale, s.fees, s.ship_paid, s.sold_at, s.order_id, now, now));
       if (it && it.id) {
         // Don't overwrite numbers the owner has corrected by hand on an order we've already recorded.
         if (it.order_id !== s.order_id) stmts.push(DB.prepare(
-          "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
-          .bind(s.sale, s.fees, s.sold_at, s.order_id, now, it.id));
+          "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, ship_paid = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
+          .bind(s.sale, s.fees, s.ship_paid, s.sold_at, s.order_id, now, it.id));
+        // Sales recorded before shipping was tracked pick it up once.
+        else if (it.ship_paid == null) stmts.push(DB.prepare("UPDATE cs_items SET ship_paid = ? WHERE id = ? AND ship_paid IS NULL").bind(s.ship_paid, it.id));
       } else if (!it) {
         const prev = seen.get(s.item_id);
         const f = prev?.hidden === 1 ? null : byCode.get(codeOf(s.sku)) || friendById.get(rules[prev?.sport ?? titleSport(s.title)]);
         if (f) {
-          stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, url, added, updated)
-            VALUES (?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, s.title, s.item_id, s.sale, s.fees, f.rate, s.sold_at,
+          stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, ebay_id, status, sale, fees, ship_paid, rate, sold_at, order_id, url, added, updated)
+            VALUES (?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, s.title, s.item_id, s.sale, s.fees, s.ship_paid, f.rate, s.sold_at,
             s.order_id, "https://www.ebay.com/itm/" + s.item_id, now, now));
           byEbay.set(s.item_id, { ebay_id: s.item_id });
         }
@@ -584,10 +612,10 @@ export async function importYear(env, year, { restart } = {}) {
     const stmts = [];
     for (const s of o.list) {
       if (!s.item_id || s.dead) continue;
-      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, url, state, sale, fees, sold_at, order_id, first_seen, last_seen)
-        VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, url, state, sale, fees, ship_paid, sold_at, order_id, first_seen, last_seen)
+        VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees, ship_paid = excluded.ship_paid,
         sold_at = excluded.sold_at, order_id = excluded.order_id, title = COALESCE(cs_ebay.title, excluded.title), sku = COALESCE(NULLIF(cs_ebay.sku, ''), excluded.sku)`)
-        .bind(s.item_id, s.title, s.sku, "https://www.ebay.com/itm/" + s.item_id, s.sale, s.fees, s.sold_at, s.order_id, now, now));
+        .bind(s.item_id, s.title, s.sku, "https://www.ebay.com/itm/" + s.item_id, s.sale, s.fees, s.ship_paid, s.sold_at, s.order_id, now, now));
     }
     for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
     Object.assign(st, { ordersAt: now, orders: o.list.filter((s) => !s.dead).length, more: o.more });
@@ -624,9 +652,9 @@ export async function importYear(env, year, { restart } = {}) {
       continue;
     }
     const rate = e.sold_at < TIERS_FROM && isTiered(f.rate) ? 20 : f.rate;
-    stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, imported, added, updated)
-      VALUES (?, ?, ?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, 1, ?, ?)`).bind(newId(), f.id, e.title || "eBay item " + e.item_id, e.image || null,
-      e.url || "https://www.ebay.com/itm/" + e.item_id, e.item_id, e.sale, e.fees || 0, rate, e.sold_at, e.order_id, now, now));
+    stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, sale, fees, ship_paid, rate, sold_at, order_id, imported, added, updated)
+      VALUES (?, ?, ?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, 1, ?, ?)`).bind(newId(), f.id, e.title || "eBay item " + e.item_id, e.image || null,
+      e.url || "https://www.ebay.com/itm/" + e.item_id, e.item_id, e.sale, e.fees || 0, e.ship_paid ?? null, rate, e.sold_at, e.order_id, now, now));
   }
   for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
   const remaining = need.length - batch.length;
@@ -650,7 +678,7 @@ export function itemOut(it, forFriend) {
     payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, fixed: !!sp.fixed, cutFixed: it.cut_fixed ?? null, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null, imported: !!it.imported,
     lot: it.lot_id ? { size: it.lot_size, sale: it.lot_sale, pct: it.lot_pct } : null,
   };
-  if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
+  if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; o.shipPaid = it.ship_paid ?? null; o.shipLabel = it.ship_label ?? null; }
   return o;
 }
 export function totals(items, payouts) {
@@ -668,7 +696,7 @@ export function totals(items, payouts) {
 }
 // ---------- consignment agreement ----------
 // Change AGREEMENT_VERSION whenever the wording changes: friends are then asked to accept again.
-export const AGREEMENT_VERSION = "2026-12-29";
+export const AGREEMENT_VERSION = "2027-01-02";
 const usd = (c) => "$" + (c / 100).toLocaleString("en-US", { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 });
 function cutWords(rate) {
   if (!isTiered(rate)) return `${+rate}% of what's left`;
@@ -676,7 +704,7 @@ function cutWords(rate) {
   const parts = TIERS.map((t) => {
     const range = t.under == null ? usd(lo) + " and up" : lo ? usd(lo) + " to " + usd(t.under - 1) : "under " + usd(t.under);
     lo = t.under;
-    return `${range}: ${t.pct}%${t.min ? " (at least " + usd(t.min) + ")" : ""}`;
+    return `${range}: ${t.pct}%${t.min ? " or " + usd(t.min) + ", whichever is more" : ""}`;
   });
   return "a share of what's left, set by the sale price: " + parts.join("; ");
 }
@@ -685,7 +713,10 @@ export function agreementTerms(friendName, rate) {
     `This is between ${friendName} ("you") and Gavel & Glove ("me") for the cards you leave with me to sell.`,
     "Your cards stay yours until they sell. I'm holding them and selling them for you.",
     "I list your cards on eBay and CollX, and sometimes sell them in person. I set prices at current market value, and I'll check with you first on any card you ask me to.",
-    `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest, and always at least $1 a card (or everything after fees, if a card brings in less than that).`,
+    isTiered(rate)
+      ? `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest. If a card brings in less than $1 after fees, I keep what's left. Cards sold together as one lot count $1 for each card.`
+      : `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest, and always at least $1 a card (or everything after fees, if a card brings in less than that).`,
+    "Shipping the buyer pays and the shipping label I buy are mine and don't change your share.",
     "I send your share by Venmo, usually within 7 days after the buyer's payment clears. Every sale and payment shows on your page.",
     "If a sale is cancelled or the buyer returns the card, the card comes back to your list, and any share already paid for it comes off your next payment.",
     "I store and ship your cards carefully and handle buyers, shipping and returns.",
