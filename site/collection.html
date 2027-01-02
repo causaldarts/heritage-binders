@@ -117,7 +117,7 @@ progress{width:100%;height:12px;accent-color:var(--navy)}
 // eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was. Purchases come from
 // eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos, and so do the owner's own baseball
 // listings. Price and Grade use the same sold-price lookup as /grade.
-import * as C from "/collection-math.js?v=c646e822";
+import * as C from "/collection-math.js?v=151114dd";
 import {xlsxSheets,csvRows} from "/sheet.js?v=71b315bd";
 import {nameKey} from "/ranker-math.js?v=173402d7";
 import * as F from "/card-photos.js?v=7536e400";
@@ -334,9 +334,9 @@ function drawBar(){
     readyFor=key;ready=null;savedN=0;
     if(photos&&!many_)F.filesFor(L).then(f=>{if(readyFor===key){ready=f;drawBar()}},()=>{if(readyFor===key){readyFor="";say("Some photos didn't load. Check your connection, then tap Select and try again.",true)}});
   }
-  el.innerHTML=`<div class="bar"><div><p>${!L.length?"Tap the cards you want. Photos save in the order you tap.":savedN?`Photos saved. Pick the newest ${savedN} in eBay or Card Dealer Pro.`:`${many(L.length,"card")}, ${many(photos,"photo")}${many_?`. Photos save for up to ${F.MAXPICK} cards at a time.`:""}`}</p><div class="row"><button id="bSave"${ready?"":" disabled"}>${photos&&!many_&&!ready?"Getting photos…":"Save to phone"}</button>${stage==="sold"?"":`<select id="bMove" aria-label="Move them to"${L.length?"":" disabled"}><option value="">Move to…</option>${["list","listed","keep"].map(k=>`<option value="${k}">${STAGES[k]}</option>`).join("")}</select>`}</div></div></div>`;
+  el.innerHTML=`<div class="bar"><div><p>${!L.length?"Tap the cards you want. Photos save in the order you tap.":savedN?`Photos saved. Pick the newest ${savedN} in eBay or Card Dealer Pro.`:`${many(L.length,"card")}, ${many(photos,"photo")}${many_?`. Photos save for up to ${F.MAXPICK} cards at a time.`:""}`}</p><div class="row"><button id="bSave"${ready?"":" disabled"}>${photos&&!many_&&!ready?"Getting photos…":"Save to phone"}</button>${stage==="sold"?"":`<select id="bMove" aria-label="Move them to"${L.length?"":" disabled"}><option value="">Move to…</option>${["list","listed","keep"].map(k=>`<option value="${k}">${STAGES[k]}</option>`).join("")}${Object.entries(TABS).map(([k,t])=>`<option value="${k}">${t} tab</option>`).join("")}</select>`}</div></div></div>`;
   $("bSave").onclick=async()=>{try{const f=ready;if(await F.toPhone(f)){savedN=f.length;drawBar()}}catch(e){say(e.message,true)}};
-  if($("bMove"))$("bMove").onchange=async e=>{const to=e.target.value,ids=picked.slice();if(!to)return;e.target.disabled=true;try{picking=false;picked=[];await act({action:"stage",ids,stage:to},`${many(ids.length,"card")} moved to ${STAGES[to]}.`)}catch(x){say(x.message,true)}};
+  if($("bMove"))$("bMove").onchange=async e=>{const to=e.target.value,ids=picked.slice();if(!to)return;e.target.disabled=true;try{picking=false;picked=[];await act(TABS[to]?{action:"tab",ids,tab:to}:{action:"stage",ids,stage:to},`${many(ids.length,"card")} moved to ${TABS[to]?`the ${TABS[to]} tab`:STAGES[to]}.`)}catch(x){say(x.message,true)}};
 }
 
 /* ---------- new cards from photos ---------- */
@@ -427,11 +427,11 @@ ${bow?`<p class="note">${w.cents!=null?`Model: ${esc(w.p.n)}'s base 1st Bowman C
 ${P?priceTable(P)+`<p class="note">Looked up ${day(P.at)}.</p>`:""}
 ${callOf(c)&&c.grade?`<p class="note">Grading: <span class="${CALL[callOf(c)][0]}">${CALL[callOf(c)][1]}</span>${c.grade.at>=(c.prices?.at||0)?`, ${d2(c.grade.edge)} against selling it raw (${day(c.grade.at)})`:""}.</p>`:""}
 <table>${tr("Kept in",esc(c.box))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("On eBay",r.on?`<a href="${esc(r.on.url)}" target="_blank" rel="noopener">${usd(r.on.price)}</a>`:"")}${tr("Note",esc(c.note))}</table>${err}
-<div class="row"><button id="pr">Price</button>${graded(c)?"":`<button id="gr">Grade</button>`}<button id="sell">Sold it</button></div><div class="row" style="margin-top:8px"><button class="ghost" id="ed">Edit</button><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(c.title.replace(/#\S+/g,""))}">eBay sold</a><button class="ghost" id="x">Close</button></div>`);
+<div class="row"><button id="pr">Price</button>${graded(c)?"":`<button id="gr">Grade</button>`}<button id="sell">Sold it</button></div><div class="row" style="margin-top:8px"><button class="ghost" id="tabTo">Move to ${TABS[bow?"main":"bowman"]} tab</button><button class="ghost" id="ed">Edit</button><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(c.title.replace(/#\S+/g,""))}">eBay sold</a><button class="ghost" id="x">Close</button></div>`);
   $("pr").onclick=()=>{$("dlg").close();look(c.id,"price")};if($("gr"))$("gr").onclick=()=>{$("dlg").close();look(c.id,"grade")};wireShots(c);
   for(const b of $("dlg").querySelectorAll("[data-mv]"))b.onclick=()=>{b.disabled=true;change(c.id,()=>post({action:"stage",ids:[c.id],stage:b.dataset.mv}))};
   for(const b of $("dlg").querySelectorAll("[data-who]"))b.onclick=async()=>{await run({action:"who",id:c.id,who:+b.dataset.who},"");if(!$("dlg").open)open(c.id)};
-  $("sell").onclick=()=>sell(c);$("ed").onclick=()=>edit(c);
+  $("tabTo").onclick=()=>{const to=bow?"main":"bowman";run({action:"tab",ids:[c.id],tab:to},`Moved to the ${TABS[to]} tab.`)};$("sell").onclick=()=>sell(c);$("ed").onclick=()=>edit(c);
 }
 
 /* ---------- photos ---------- */

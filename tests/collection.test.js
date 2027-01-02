@@ -187,3 +187,10 @@ test("works out color rates per year and release from sold listings, and prices 
   assert.equal(C.timesFor("packfractor", 2024, 1, four), null);
   assert.equal(C.ladder(10, 2024, four).find(([n]) => n === "Gold")[2][1], 59); assert.equal(C.ladder(10).find(([n]) => n === "Gold")[2][1], 118);
 });
+
+test("a CPA number on a Topps card isn't a Bowman auto", () => {
+  const lind = "2012 Topps Tier One - Crowd Pleaser Autographs #CPA-AL Adam Lind #/399";
+  assert.equal(C.tabOf({ title: lind, player: "Adam Lind" }), "main"); assert.equal(C.firstAuto(C.read("2012 Tier One #CPA-AL Adam Lind", "Adam Lind")), false);
+  for (const t of ["2025 #CPA-JS Jose Star", "2025 Draft #CDA-JS Jose Star", "2025 Topps Bowman Chrome #CPA-JS Jose Star"]) assert.equal(C.tabOf({ title: t, player: "Jose Star" }), "bowman", t);
+  assert.equal(C.tabOf({ title: lind, player: "Adam Lind", tab: "bowman" }), "bowman");   // put there by hand
+});

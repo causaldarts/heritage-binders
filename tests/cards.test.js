@@ -45,6 +45,9 @@ test("a photographed card is an ordinary card: add, name, move, delete", async (
   assert.deepEqual([got.cards[0].title, got.cards[0].stage, got.cards[0].box, got.cards[0].checked], ["2024 Bowman", "listed", "Box 3", 1]);
   assert.equal(got.reader, false);
   assert.equal((await act(e, { action: "stage", ids: [c.id], stage: "sold" })).status, 400);
+  await act(e, { action: "tab", ids: [c.id], tab: "main" });
+  assert.equal(e.DB.raw.prepare("SELECT tab FROM owned WHERE id = ?").get(c.id).tab, "main");
+  assert.equal((await act(e, { action: "tab", ids: [c.id], tab: "x" })).status, 400);
   await act(e, { action: "remove", id: c.id });
   assert.equal(e.PHOTOS.m.size, 0); assert.equal((await act(e)).cards.length, 0);
   assert.equal(e.DB.raw.prepare("SELECT COUNT(*) AS n FROM owned_thumbs").get().n, 0);
