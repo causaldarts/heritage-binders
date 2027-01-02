@@ -68,6 +68,9 @@ const COLLX_MINE = "consign/collx-mine";
 const dateOf = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v || "")); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], 18) : Date.now(); };
 const CODE = /^[A-Z0-9]{2,12}$/;
 
+// An id made by the page for one form, so a repeat of the same save is recognised.
+const onceId = (v) => (/^[0-9a-f-]{32,36}$/.test(String(v || "")) ? String(v) : "");
+
 const ACTIONS = {
   async addFriend(DB, b) {
     const name = str(b.name, 60), code = str(b.code || name.split(/\s+/)[0], 12).toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -200,8 +203,8 @@ const ACTIONS = {
     if (!title) throw new Error("Name the card");
     if (got == null) throw new Error("Enter what you received after fees");
     const when = dateOf(b.soldAt), now = Date.now();
-    await DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, status, sale, fees, rate, sold_at, added, updated)
-      VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, title, ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx",
+    await DB.prepare(`INSERT OR IGNORE INTO cs_items (id, friend_id, title, platform, status, sale, fees, rate, sold_at, added, updated)
+      VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?)`).bind(onceId(b.once) || newId(), f.id, title, ["collx", "other", "ebay"].includes(b.platform) ? b.platform : "collx",
       sale, Math.max(0, sale - got), when < TIERS_FROM && f.rate < 0 ? 20 : f.rate, when, now, now).run();
   },
   // Sorted rows from CollX's sales export: each goes to a friend as a sold card, or is marked as the owner's own.
@@ -254,7 +257,15 @@ const ACTIONS = {
     if (!amount || amount <= 0) throw new Error("Enter the amount you sent");
     const f = await DB.prepare("SELECT * FROM cs_friends WHERE id = ?").bind(b.friendId).first();
     if (!f) throw new Error("Friend not found");
-    const id = newId(), paid_at = b.paidAt ? Date.parse(b.paidAt) || Date.now() : Date.now();
+    // The page gives each payment one id, so sending it again (a reply lost on a bad connection) records it once.
+    const id = onceId(b.once) || newId();
+    const same = async () => {
+      const was = await DB.prepare("SELECT friend_id, amount FROM cs_payouts WHERE id = ?").bind(id).first();
+      if (was && (was.friend_id !== f.id || was.amount !== amount)) throw new Error("A payment of $" + (was.amount / 100).toFixed(2) + " was already recorded from this form. Close it and check Payments.");
+      return !!was;
+    };
+    if (await same()) return;
+    const paid_at = b.paidAt ? Date.parse(b.paidAt) || Date.now() : Date.now();
     const stmts = [DB.prepare("INSERT INTO cs_payouts (id, friend_id, amount, paid_at, method, note) VALUES (?, ?, ?, ?, ?, ?)")
       .bind(id, f.id, amount, paid_at, str(b.method || "Venmo", 30), str(b.note, 200))];
     const items = (await DB.prepare("SELECT * FROM cs_items WHERE friend_id = ? AND status = 'sold' AND payout_id IS NULL ORDER BY sold_at").bind(f.id).all()).results;
@@ -268,7 +279,7 @@ const ACTIONS = {
       left -= pay;
       stmts.push(DB.prepare("UPDATE cs_items SET payout_id = ?, updated = ? WHERE id = ?").bind(id, Date.now(), it.id));
     }
-    await DB.batch(stmts);
+    try { await DB.batch(stmts); } catch (e) { if (!(await same())) throw e; }   // both copies arrived at once: the other one got in
   },
   async undoPayout(DB, b) {
     await DB.batch([DB.prepare("UPDATE cs_items SET payout_id = NULL, old_split = NULL WHERE payout_id = ?").bind(b.id), DB.prepare("DELETE FROM cs_payouts WHERE id = ?").bind(b.id)]);

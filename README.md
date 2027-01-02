@@ -10,8 +10,8 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/ranker`: owner; friends and guests view only. Hitter prospect ranker for 1st Bowman autos.
-- `/collection`: owner only. Every card owned: what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
-- `/cards`: owner only. Photo library of every card, for listing from the phone.
+- `/collection`: owner only. The inventory: every card from its first photo to its sale (to list, listed, keeping, sold), what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
+- `/cards`: forwards to `/collection#tolist`, where the photo library's cards now are.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
@@ -27,6 +27,8 @@ binder page only downloads the cards on it.
 - `site/_routes.json` lets photos, fonts, brand art and checklists skip `functions/`. Their headers go in `site/_headers`.
 - Browsers keep photos for 30 days and fonts for a year. When you replace one, give the new file a new name.
 - `/api/shop` answers from its saved list and reads eBay again in the background once the list is 10 minutes old.
+- API errors never use status 502 or 504: Cloudflare swaps those answers for its own page and the message is lost.
+- *Mark paid* and *Add a sale* send a one-time id (`once`), so a save sent twice is recorded once.
 - `/wants` makes one request, `/api/missing` (every missing card in the started binders), and first shows the list saved from the
   last visit. The **Short list** (`site/short-list.js`, also in `/heritage`) opens by address too: `/wants#list-2025`.
 - `/consign` shows what's recorded first (`/api/consign?saved=1`), then checks eBay.
@@ -100,7 +102,7 @@ binder page only downloads the cards on it.
   CollX's order confirmations; it posts them to `/api/buys` with a key that can only add purchases. Up to 4 photos a card are
   copied to this site, since eBay drops them after a sale. A card that is on the list too isn't added twice.
 
-## Card photo library (`/cards`, owner only)
+## Card photos (part of `/collection`)
 - **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts
   camera files in number order, pairs them, trims each to the card when the background is plain, and saves them at 1,600 px.
   *Where it is* is free text, like `Box 3`, for the whole batch.
@@ -114,7 +116,12 @@ binder page only downloads the cards on it.
 - **Should I grade it?** Looks the card up through `/api/grade` (the exact PSA card, 2 or 3 CompSniper requests) and makes the call
   with the same maths as `/grade` (`site/grade-math.js`). No raw or PSA 10 sales: no call. Pop reports under 20 cards aren't used
   for the odds. When the priced card looks like a different parallel it asks first, and makes no call until that's settled. *Worth grading* lists the cards that came out as Grade.
-- **Storage.** `card_photos` in D1 holds the records and small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
+- **One record a card.** Everything is in table `owned`; `stageOf` in `collection-math.js` says where a card is in its life. Views:
+  `#tolist`, `#listed`, `#keeping`, `#sold`, `#check` (to name), `#bowman`. The old library's table `card_photos` is copied over once,
+  by itself, the first time the owner opens a page that needs it (`bringPhotos`). Its rows stay, marked `moved`.
+- **Same card twice.** A photographed card that matches one already on the list is asked about; joining moves its photos there.
+- **Grade answers** are saved on the card, from here or from `/grade`. `/grade` entries for other cards are in doc `grade/saved`.
+- **Storage.** `owned_thumbs` in D1 holds the small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
   1 GB and 1,000 uploads a day, so about 500 cards a day). Bind an R2 bucket as `CARD_PHOTOS` (10 GB free) and new photos go
   there instead; older ones keep working. A photo's address is a long random id, like the binder photos.
 
@@ -167,6 +174,10 @@ then tap cards in the list to add or remove them (up to 12) and use the arrows t
 once in a Featured row at the top of `/shop` and above *Just listed* on the homepage. Cards that sell or end drop
 out by themselves. Stored in D1 (`shop/featured`).
 
+**Sport, player and shipping** come from each full listing (Browse `getItems`, 20 at a time), kept in the saved record
+`shop/details` and read again every two days, so a refresh only asks about new cards. A card eBay doesn't answer for falls
+back to its title. The player is what makes *N more <player>* under a card.
+
 Whose listings: set `EBAY_SELLER` (the eBay user name, not the store name) in Cloudflare, or leave it out
 and the site looks up the account connected on `/consign` once and remembers it.
 
@@ -188,6 +199,12 @@ about 6 to 8 Browse API searches side by side, and keeps only listings that real
 - **Player name not in title:** Player/Athlete item specific is the player, the title doesn't say so.
 - **Auto not in title:** marked Autographed = Yes, but no auto/signed word in the title.
 - **Card words misspelled:** hobby words in *Title words* (Bowman, Chrome, Refractor...) as `bowmen`, `refactor`...
+
+A near-miss name that belongs to another real player (Jaison Chourio for Jackson Chourio) is not a misspelling:
+`functions/_lib/players.js` asks MLB's public player search. It covers baseball only.
+
+A first visit opens on 1st Bowman autos with bids. Opening the page can reuse the same search from the last 90 seconds;
+pressing *Search* always reads eBay. Sold prices are kept three days, shared by listings of the same card and grade.
 
 **Net** (Narrow / Broad, both tabs). Broad ORs each player name and card word with its likeliest misspellings in the
 same search, and Sleepers tries ~30 misspellings, eBay names two letters off and misspelled card words. Narrow
@@ -252,5 +269,21 @@ which need your eBay sign-in, not just the app keys.
    (and a privacy policy URL, e.g. the homepage). Save, and copy the **RuName** it shows.
 3. Cloudflare Pages → *Settings → Variables and Secrets*: add `EBAY_RUNAME` = that RuName. Redeploy.
 4. Open `/consign` → *Connect eBay* → sign in and agree. The sign-in renews itself for about 18 months.
+
+### eBay's June 2027 switch-off
+
+eBay ends every Trading API call on or before June 30, 2027. What used it, and what replaces it:
+
+| Was | Now | Needs |
+|---|---|---|
+| `GetItem` (category, player, photos of a listing) | Browse API (`functions/_lib/listing.js`); `GetItem` only for listings Browse doesn't know | nothing |
+| `GetUser` (the account's user name) | asked for once and kept (doc `shop/seller`) | nothing |
+| `GetMyeBaySelling` (live listings) | GraphQL `sellerListingSearch` (`functions/_lib/ebaynew.js`) | `sell.listing.read` |
+| `GetOrders` as the buyer (purchases) | GraphQL `buyerOrders` (same file) | `buy.order.read` |
+
+The last two need *Update sign-in* on `/consign` once. Until June 30 the old calls stay in charge and the new ones are only compared
+with them (once a day when they agree, hourly when not); `/consign` shows the result. If an old call fails, its replacement steps in, but only
+if it has matched before. From June 30 the replacements are asked first. If eBay refuses a permission, `/consign` offers a smaller set.
+The new purchases call gives no card title: a new purchase is named from its listing, or as *eBay item <number>* when eBay no longer shows it.
 
 The token is kept in the D1 database, never in this repo.

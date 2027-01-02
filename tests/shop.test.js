@@ -1,7 +1,7 @@
 // node --test tests/*.test.js  (eBay is faked)
 import test from "node:test";
 import assert from "node:assert/strict";
-import { sellerListings } from "../functions/_lib/ebay.js";
+import { sellerListings, sportFromTitle } from "../functions/_lib/ebay.js";
 
 const env = { EBAY_CLIENT_ID: "id", EBAY_CLIENT_SECRET: "secret" };
 const ok = (b) => new Response(JSON.stringify(b), { status: 200 });
@@ -31,4 +31,11 @@ test("drops other sellers and reports it when eBay ignores the seller filter", a
   assert.equal(r.ignored, true);
   assert.deepEqual(r.items.map((x) => x.title), ["Card 2"]);
   assert.equal(r.total, 1);
+});
+
+test("sport from a title: a named sport beats a brand that is mostly baseball", () => {
+  assert.equal(sportFromTitle("2024 Topps Heritage Football Jared Goff"), "football");
+  assert.equal(sportFromTitle("2024 Topps Heritage Paul Skenes"), "baseball");
+  assert.equal(sportFromTitle("2024 Bowman Chrome Baseball"), "baseball");
+  assert.equal(sportFromTitle("Saquon Barkley base"), "");
 });
