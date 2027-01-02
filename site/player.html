@@ -68,14 +68,14 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1p
 // Friends and guests see the G&G score, parallels, eBay, sold prices and the season; never the owner's cards, prices or list.
 // Everything about one player in one place: the G&G score and price, every parallel, the owner's copies, what's live on
 // eBay, sold prices and the season. /player?id=<MLB id>, or ?name=<name> for someone the ranker doesn't cover.
-import * as C from "/collection-math.js?v=b0ab0b8e";
-import * as M from "/ranker-math.js?v=13b4bfb3";
-import {api,cardWorth,costOf,esc,ladder,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=17105636";
+import * as C from "/collection-math.js?v=a49d6d57";
+import * as M from "/ranker-math.js?v=2c0442e4";
+import {api,cardWorth,costOf,esc,ladder,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=ca9e939b";
 const $=id=>document.getElementById(id),many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>c==null?"–":usd(c/100),note=t=>`<p class="note">${t}</p>`,day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 let rk=ranker(null),own=null,turn=0;
 function signin(){$("main").innerHTML=`<div class="empty"><h3>Sign in to see this player</h3><p>Use your sign-in code.</p><a class="btn" href="/signin?next=${encodeURIComponent(location.pathname+location.search)}">Sign in</a></div>`}
-const meta=p=>[p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · ");
+const meta=p=>[p.org,p.pos,p.lv,"age "+p.age,p.out&&"not with a team"].filter(Boolean).join(" · ");
 const sec=(t,small,id,html,wide)=>`<section${wide?` class="wide"`:""}><h2>${t}${small?` <small>${small}</small>`:""}</h2><div class="in" id="${id}">${html}</div></section>`;
 
 /* ---------- finding someone ---------- */
@@ -99,7 +99,7 @@ function copies(name,p){
   const row=c=>{const w=c.soldAt||!p?null:cardWorth(c.title,rk,p),l=on.get(c.id);
     return `<a class="ln" href="/collection${c.soldAt?"#sold":C.tabOf(c)==="bowman"?"#bowman":""}"><span><b>${esc(c.title)}${c.qty>1?` ×${c.qty}`:""}</b><small>${c.soldAt?`Sold ${day(c.soldAt)}`:`Paid ${cash(c.paid)}${l?` · listed at ${cash(l.price)}`:""}${w?` · G&amp;G ${usd(w.value)}`:""}`}</small></span><span class="v">${cash(c.soldAt?c.net??c.sale:c.value)}<small>${c.soldAt?(c.net==null?"sold for":"after fees"):"market"}</small></span></a>`};
   const have=L.filter(c=>!c.soldAt),gone=L.filter(c=>c.soldAt);
-  return have.map(row).join("")+(gone.length?`<h3>Sold</h3>${gone.map(row).join("")}`:"")||note("You don't have any cards of this player.");
+  return (p&&have.length&&!C.playersOwned(have.map(c=>({...c,who:p.id})),rk).has(p.id)?note("You don't have a 1st Bowman auto yet."):"")+have.map(row).join("")+(gone.length?`<h3>Sold</h3>${gone.map(row).join("")}`:"")||note("You don't have any cards of this player.");
 }
 async function market(name,p,me){
   const el=$("live"),f={player:name,sport:p?"Baseball":"",set:p?"Bowman":"",auto:p?"yes":"",type:"all",sort:"ending",exclude:"lot reprint"};
@@ -171,9 +171,9 @@ function show(p,name){
   else if(name)show(null,name);
   else if(id)$("page").innerHTML=trouble||`<div class="empty"><h3>That player isn't in the ranker any more</h3><p>They may have reached the majors. Search their name above for their cards.</p></div>`;
   else{
-    // No one picked: the players on the owner's own cards.
-    const mine=new Set((own?.cards||[]).filter(c=>!c.soldAt&&c.player).map(c=>M.nameKey(c.player))),L=all.filter(p=>mine.has(M.nameKey(p.n))).sort((a,b)=>score(b,rk).fair-score(a,rk).fair);
-    $("page").innerHTML=trouble+(L.length?`<div class="cols">${sec("Players you own","by G&amp;G score","mine",L.slice(0,40).map(p=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc(meta(p))}</small></span><span class="v">${usd(score(p,rk).fair)}</span></a>`).join(""),true)}</div>`:note("Type a name to see everything about that player."));
+    // No one picked: the players the owner has a 1st Bowman auto of.
+    const mine=C.playersOwned(own?.cards||[],rk),L=all.filter(p=>mine.has(p.id)).sort((a,b)=>score(b,rk).fair-score(a,rk).fair);
+    $("page").innerHTML=trouble+(L.length?`<div class="cols">${sec("Players you own","1st Bowman autos, by G&amp;G score","mine",L.slice(0,40).map(p=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc(meta(p))}</small></span><span class="v">${usd(score(p,rk).fair)}</span></a>`).join(""),true)}</div>`:note("Type a name to see everything about that player."));
   }
 })();
 </script>

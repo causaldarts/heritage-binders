@@ -218,6 +218,7 @@ export const sameWeights = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 0.01
 export const ggWeights = (weights) => cleanWeights(weights?.gg) || EVEN;
 const part = (p, i) => Math.log(Math.max(0.01, 1 + p.d[i] / 100));
 export function weighted(p, w) {
+  if (p.out) return Math.min(p.m ?? p.v, 0);                          // not with a team: a dollar at most, whatever the weights
   const v = p.m ?? p.v;
   if (!p.d || !w || sameWeights(w, EVEN)) return v;
   const hit = part(p, 0), age = part(p, 5), both = p.d[6] == null ? 0 : hit + age - part(p, 6);
@@ -227,6 +228,19 @@ export function weighted(p, w) {
 }
 // What a driver does to the price under these weights, in percent.
 export const driven = (p, i, w = EVEN) => Math.round((Math.exp(part(p, i) * w[i]) - 1) * 100);
+
+// ---------- who still has a team ----------
+export const peopleUrl = (ids) => `${API}/people?personIds=${ids.join(",")}&hydrate=rosterEntries&fields=people,id,mlbDebutDate,rosterEntries,status,code,statusDate,startDate,isActive,team,parentOrgId`;
+const CLUBS = new Set([...Array(14)].map((_, i) => 108 + i).concat([...Array(15)].map((_, i) => 133 + i), 158)), GONE = new Set(["RL", "FA", "RET", "DEC"]);
+// Released, a free agent, retired, or only on a team outside MLB's organizations (Mexico, independent ball). Someone with no
+// roster history yet, such as a new draft pick, isn't counted as gone. Big leaguers are left alone.
+export function gone({ mlbDebutDate, rosterEntries: E = [] }) {
+  if (mlbDebutDate || !E.length) return false;
+  const on = E.filter((e) => e.isActive);
+  if (on.length) return !on.some((e) => CLUBS.has(e.team?.parentOrgId || e.team?.id));
+  const at = (e) => (e.statusDate || "") + (e.startDate || "");
+  return GONE.has(E.reduce((a, b) => at(b) > at(a) ? b : a).status?.code);
+}
 
 // ---------- exit velocity (Baseball Savant) ----------
 // Only Triple-A and part of Single-A (the Florida State League) are tracked in the minors. These are shown, never priced.
@@ -334,7 +348,7 @@ export function listRows(cells) {
 // ---------- one player's numbers on the page ----------
 // mine: false for the rankings list's model; true, or a set of weights, for the owner's own.
 export function view(p, entry, myPrice, mine) {
-  const fair = Math.exp(mine ? weighted(p, Array.isArray(mine) ? mine : null) : p.v + (entry ? entry.adj : 0)), price = myPrice?.p || entry?.p || null, score = buyScore(fair, price);
+  const fair = Math.exp(mine ? weighted(p, Array.isArray(mine) ? mine : null) : p.out ? Math.min(p.v, 0) : p.v + (entry ? entry.adj : 0)), price = myPrice?.p || entry?.p || null, score = buyScore(fair, price);
   return { fair, price, mine: !!myPrice?.p, score, action: action(score) };
 }
 

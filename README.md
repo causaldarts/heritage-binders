@@ -84,6 +84,10 @@ binder page only downloads the cards on it.
   least two in 120 days). Typed prices always win.
 - **Colors** put a stat on a red-to-green scale against hitters with 60+ plate appearances in the player's own league
   (`leagueCuts`, `standing`); two leagues are weighed by playing time.
+- **Not with a team:** each pull checks every hitter's roster history (`gone`). Anyone released, a free agent, retired or only on a team
+  outside MLB's organizations leaves the lists and is worth $1 at most. A search still finds them.
+- **1st auto year:** the lists start on hitters whose 1st Bowman auto is from 2024 or later; the filter can show older ones, those with none yet, or all.
+  The years are in `site/bowman-firsts.js`, from published checklists. **Add to it when a new Bowman set comes out.**
 - **Two lists:** by expected price, and by best buy (needs a price, except when a search names someone without one).
 - **Team:** a model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
 - **30-day trend and advanced stats** are shown on each player and can be filtered, but don't move the expected price: tested
