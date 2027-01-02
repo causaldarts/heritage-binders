@@ -148,3 +148,16 @@ test("owning a player takes a 1st Bowman auto: not a base card, an insert, a sol
   // Every card on the made-up list is a signed Bowman, like the owner's.
   assert.ok(read(CSV).every((c) => C.firstAuto(C.read(c.title, c.player))));
 });
+
+test("the Bowman tab: 1st autos only", () => {
+  const tab = (title, x = {}, rk) => C.tabOf({ title, player: "Jose Star", ...x }, rk);
+  assert.equal(tab("2025 Bowman Chrome Jose Star Refractor Auto"), "bowman");
+  for (const t of ["2025 Bowman Chrome Jose Star 1st", "2025 Bowman Jose Star #BP-12", "2025 Bowman Chrome Jose Star Power Chords Auto", "2025 Bowman's Best Jose Star Auto"]) assert.equal(tab(t), "main", t);
+  // A list loaded as Bowman leaves its unsigned cards out; a card moved by hand stays.
+  assert.equal(tab("2025 Bowman Chrome Jose Star", { tab: "bowman", src: "x" }), "main"); assert.equal(tab("2025 Chrome Jose Star Auto", { tab: "bowman", src: "x" }), "bowman");
+  assert.equal(tab("Jose Star", { tab: "bowman" }), "bowman"); assert.equal(tab("2025 Bowman Jose Star Auto", { tab: "main" }), "main");
+  // An auto from after the year of the player's 1st one.
+  const rk = C.readyRanker({ setup: { list: {} }, stats: { at: 1, players: [{ id: 9, n: "Jose Star", v: 1, b: 2024 }] } });
+  assert.equal(tab("2024 Bowman Chrome Jose Star Auto", {}, rk), "bowman"); assert.equal(tab("2026 Bowman Chrome Jose Star Auto", {}, rk), "main");
+  assert.equal(C.playersOwned([{ title: "2026 Bowman Chrome Jose Star Auto", player: "Jose Star" }], rk).size, 0);
+});

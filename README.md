@@ -110,8 +110,8 @@ raw. On Auction Watch only the owner's browser loads it (`site/auction-model.js`
 - **In.** Load an Excel or CSV list and check which column is which. Loading a newer copy of the same list adds new cards, moves ones
   it says are sold, and updates market values. Three copies of a card stay three rows, each with its own price. The list itself is
   not in this repo.
-- **Tabs.** Bowman cards have their own tab (`/collection#bowman`), everything else is in *Collection* (`tabOf`, by the card's name, unless
-  the card was moved by hand or its list was loaded as Bowman). Purchases go to the right tab, and a sale takes the card off either.
+- **Tabs.** Bowman 1st autos have their own tab (`/collection#bowman`), everything else, other Bowman cards too, is in *Collection* (`tabOf`, by the
+  card's name and the year of the player's 1st auto, unless the card was moved by hand). Purchases go to the right tab, and a sale takes the card off either.
 - **Gain** is the market value less what was paid, never the model. *Price* and *Grade* use the deep `/api/grade` lookup (2 or 3
   CompSniper requests); the answer is kept in `owned.prices` and sets the market value. Another version of the card is asked about first.
 - **The owner's baseball listings** on eBay become cards (`planListings`, table `owned_lists`); friends' consignments are left out, and

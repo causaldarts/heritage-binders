@@ -67,11 +67,17 @@ export function firstAuto(r) {
   if (/ (best|sterling|platinum|inception|university|u) /.test(r.t) || r.marks.has("relic") || INSERT.test(r.t)) return false;
   return !/^[a-z]{3,}/.test(r.code) || /^(b?cpa|b?cda|bspa|ppa|auto)/.test(r.code);
 }
+// The same for one card, with the year of the player's 1st Bowman auto when the ranker knows it: a later year's auto isn't a 1st.
+function isFirst(c, r, ranker) {
+  if (!firstAuto(r)) return false;
+  const p = ranker?.ready && r.year ? findPlayer(c, ranker) : null;
+  return !(p?.b > 0 && +r.year > p.b);
+}
 // The ranker's players the owner has a 1st Bowman auto of, by id. Base cards, inserts and sold cards don't count, nor does a
 // name two players share until the card says which one it is.
 export function playersOwned(cards, ranker) {
   const ids = new Set();
-  if (ranker?.ready) for (const c of cards) if (!c.soldAt && named(c) && firstAuto(c.r || read(c.title, c.player || ""))) { const p = findPlayer(c, ranker); if (p?.id) ids.add(p.id); }
+  if (ranker?.ready) for (const c of cards) if (!c.soldAt && named(c) && isFirst(c, read(c.title, c.player || ""), ranker)) { const p = findPlayer(c, ranker); if (p?.id) ids.add(p.id); }
   return ids;
 }
 // { value, base, times, label, p } in dollars, or { why } when the model can't price the card.
@@ -191,8 +197,16 @@ export function planPhotos(cards) {
 }
 
 // ---------- which tab ----------
-// Bowman cards have their own tab, everything else is in the main one. A card moved by hand (or loaded as Bowman) stays put.
-export const tabOf = (c) => c.tab || (/\bbowman\b/i.test(c.title) || /\b(b?cpa|bcp|bdc|b?cda)-?[a-z0-9]{1,5}\b/i.test(c.title) ? "bowman" : "main");
+// The Bowman tab holds 1st Bowman autos and nothing else; inserts, base cards and every other card are in the main one. A card moved
+// by hand stays put, except that a list loaded as Bowman doesn't bring its unsigned cards along.
+const tabs = new WeakMap();
+export function tabOf(c, ranker) {
+  const k = [c.title, c.player, c.tab, c.who, c.src ? 1 : 0].join("|"), was = tabs.get(c);
+  if (was && was.k === k && was.ranker === ranker) return was.v;
+  const r = read(c.title, c.player || ""), v = c.tab === "main" || (c.tab && (r.auto || !c.src)) ? c.tab : isFirst(c, r, ranker) ? "bowman" : "main";
+  tabs.set(c, { k, ranker, v });
+  return v;
+}
 
 // ---------- purchases ----------
 // A single card, something that may be one (a lot, a set, a listing that couldn't be read), or not a card at all.

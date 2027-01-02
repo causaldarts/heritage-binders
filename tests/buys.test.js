@@ -101,11 +101,11 @@ test("the Gmail script needs its key, and sending an order twice changes nothing
 
 test("Bowman cards have their own tab, and a sale takes a card off either one", async () => {
   const tab = (title, t) => C.tabOf({ title, tab: t });
-  assert.deepEqual([tab("2026 Bowman Chrome Jose Star"), tab("2003 Bowman's Best #12"), tab("Jose Star 1st Auto #CPA-JS"), tab("2024 Topps Jane Doe RC"), tab("Jane Doe", "bowman"), tab("2024 Bowman x", "main")], ["bowman", "bowman", "bowman", "main", "bowman", "main"]);
+  assert.deepEqual([tab("2026 Bowman Chrome Jose Star"), tab("2003 Bowman's Best #12"), tab("Jose Star 1st Auto #CPA-JS"), tab("2024 Topps Jane Doe RC"), tab("Jane Doe", "bowman"), tab("2024 Bowman x auto", "main"), tab("2026 Bowman Chrome Jose Star Auto")], ["main", "main", "bowman", "main", "bowman", "main", "bowman"]);
   env.DB.raw.exec("DELETE FROM owned");
   await call({ action: "load", cards: [{ title: "2024 Chrome Joe Twin Auto", player: "Joe Twin", qty: 2, tab: "bowman" }] });
   let s = await call({ action: "add", title: "2020 Topps Jane Doe RC", tab: "nope" });
-  assert.deepEqual(s.cards.map(C.tabOf).sort(), ["bowman", "main"]);
+  assert.deepEqual(s.cards.map((x) => C.tabOf(x)).sort(), ["bowman", "main"]);
   const at = Date.now() + 1000, m = C.matchSales(s.cards, [{ key: "a", title: "2024 Chrome Joe Twin Auto", soldAt: at, platform: "ebay" }, { key: "b", title: "2020 Topps Jane Doe Rookie", soldAt: at, platform: "collx" }]);
   assert.equal(m.sure.length, 2);
   const c = s.cards.find((c) => c.qty === 2); s = await call({ action: "sold", id: c.id, qty: 1, received: "5", platform: "ebay" });

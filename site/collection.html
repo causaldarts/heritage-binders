@@ -117,7 +117,7 @@ progress{width:100%;height:12px;accent-color:var(--navy)}
 // eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was. Purchases come from
 // eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos, and so do the owner's own baseball
 // listings. Price and Grade use the same sold-price lookup as /grade.
-import * as C from "/collection-math.js?v=1b43b648";
+import * as C from "/collection-math.js?v=1de7111b";
 import {xlsxSheets,csvRows} from "/sheet.js?v=71b315bd";
 import {nameKey} from "/ranker-math.js?v=660d7cb6";
 import * as F from "/card-photos.js?v=7536e400";
@@ -176,7 +176,7 @@ async function take(j){
   if(ready){
     B=C.matchBuys(known(),D.buys);
     if(B.add.length||B.same.length){
-      const names=B.add.map(b=>`${b.title} (${TABS[C.tabOf(b)]} tab)`);D=await post({action:"buy",add:B.add.map(b=>b.key),same:B.same});
+      const names=B.add.map(b=>`${b.title} (${TABS[tabOf(b)]} tab)`);D=await post({action:"buy",add:B.add.map(b=>b.key),same:B.same});
       if(names.length)tell(`Bought and added: ${some(names)}.`);
       B=C.matchBuys(known(),D.buys);
     }
@@ -231,7 +231,8 @@ function list(){
   return L;
 }
 const sum=(L,f)=>L.reduce((a,r)=>a+(f(r)||0),0), many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`;
-const inTab=(r,t=tab)=>t==="all"||C.tabOf(r.c)===t, inStage=(r,s=stage)=>s==="check"?unchecked(r.c):s?r.stage===s:r.stage!=="sold", here=r=>inTab(r)&&inStage(r);
+const tabOf=c=>C.tabOf(c,rank);
+const inTab=(r,t=tab)=>t==="all"||tabOf(r.c)===t, inStage=(r,s=stage)=>s==="check"?unchecked(r.c):s?r.stage===s:r.stage!=="sold", here=r=>inTab(r)&&inStage(r);
 function totals(){
   const box=(k,v,s)=>`<div><span>${k}</span><b>${v}</b>${s?`<span>${s}</span>`:""}</div>`;
   if(stage==="sold"){const L=rows.filter(here),G=L.filter(r=>r.gain!=null),g=sum(G,r=>r.gain);return box("Cards sold",sum(L,r=>r.c.qty).toLocaleString())+box("Sold for",usd(sum(L,r=>r.c.sale)))+box("After fees",usd(sum(L,r=>got(r.c))))+box("Profit",`<span class="${g<0?"loss":"gain"}" style="font-size:1em">${usd(g)}</span>`,G.length<L.length?`on ${G.length} of ${L.length}`:"")}
@@ -243,7 +244,7 @@ const small=u=>u.startsWith("/_blob/")?"/api/cards/thumb?id="+u.slice(7):pic(u.r
 const thumb=L=>L?.length?`<img class="th" src="${esc(small(L[0]))}" alt="" loading="lazy">`:"";
 function bought(){
   if(stage==="sold")return "";
-  const one=(b,yes,no)=>`<div class="s b">${thumb(b.pics)}<div><b>${esc(b.title)}</b><p class="note">${PLAT[b.platform]} ${day(b.at)}, ${usd(b.cost)} with shipping and tax${b.qty>1?`, ${b.qty} of them`:""}. ${b.dead?"":`Goes in ${TABS[C.tabOf(b)]}.`}</p><div class="row">${yes}${no}</div></div></div>`;
+  const one=(b,yes,no)=>`<div class="s b">${thumb(b.pics)}<div><b>${esc(b.title)}</b><p class="note">${PLAT[b.platform]} ${day(b.at)}, ${usd(b.cost)} with shipping and tax${b.qty>1?`, ${b.qty} of them`:""}. ${b.dead?"":`Goes in ${TABS[tabOf(b)]}.`}</p><div class="row">${yes}${no}</div></div></div>`;
   const btn=(b,d,t,g)=>`<button${g?' class="ghost"':""} data-buy="${d}" data-key="${esc(b.key)}">${t}</button>`;
   const box=(L,h,p,all)=>L.length?`<section class="chk"><h2>${h}</h2><p class="note">${p}</p>${all?`<div class="row"><button data-buy="add" data-all="${all}">Add all ${L.length}</button><button class="ghost" data-buy="no" data-all="${all}">Leave all out</button></div>`:""}${L.slice(0,50).map(b=>one(b,btn(b,"add","Add it"),btn(b,"no","Leave it out",1))).join("")}</section>`:"";
   return (B.back.length?`<section class="chk"><h2>Refunded</h2><p class="note">eBay shows ${B.back.length===1?"this purchase":"these purchases"} as cancelled or refunded. Do you still have the card?</p>${B.back.map(b=>one(b,btn(b,"drop","Take it off"),btn(b,"keep","I still have it",1))).join("")}</section>`:"")
@@ -296,7 +297,7 @@ function draw(){
   $("gridb").onclick=()=>{grid=!grid;draw()};$("pickm").onclick=()=>{picking=!picking;picked=[];msg="";draw()};
   $("show").hidden=$("sort").hidden=stage==="sold";if(show&&(SHOW[show][2]||tab)!==tab)show="";$("show").innerHTML=`<option value="">All cards</option>${Object.entries(SHOW).filter(([,[,,t]])=>!t||t===tab).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}`;$("show").value=show;$("sort").value=sort;$("tot").innerHTML=totals();
   const L=list();
-  $("rows").innerHTML=(stage==="check"&&!naming&&(D.reader||D.matcher)&&L.some(r=>!r.c.title)?`<p><button class="ghost" id="nameAll">Name ${many(L.filter(r=>!r.c.title).length,"card")} from the photos</button></p>`:"")+(L.length&&grid?`<div class="grid">${L.slice(0,shown).map(tile).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:L.length?`<div class="list ${stage==="sold"?"":tab==="bowman"?"bow":"col"}"><div class="r h"><span>Card</span>${(stage==="sold"?["Paid","You got","Profit"]:tab==="bowman"?["Paid","Model","Market","Gain"]:["Paid","Raw","PSA 10","PSA 9","PSA 8","Gain",""]).map(x=>`<span class="m">${x}</span>`).join("")}</div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${stage==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":q||show?"No cards match.":stage==="list"?"Nothing to list. Tap Add photos to add cards, or move some here with Select.":stage?"No cards here.":tab==="bowman"?"No Bowman cards yet. Load your Bowman list below, or buy one.":"Nothing here yet. Cards that aren't Bowman go in this tab."}</p>`);
+  $("rows").innerHTML=(stage==="check"&&!naming&&(D.reader||D.matcher)&&L.some(r=>!r.c.title)?`<p><button class="ghost" id="nameAll">Name ${many(L.filter(r=>!r.c.title).length,"card")} from the photos</button></p>`:"")+(L.length&&grid?`<div class="grid">${L.slice(0,shown).map(tile).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:L.length?`<div class="list ${stage==="sold"?"":tab==="bowman"?"bow":"col"}"><div class="r h"><span>Card</span>${(stage==="sold"?["Paid","You got","Profit"]:tab==="bowman"?["Paid","Model","Market","Gain"]:["Paid","Raw","PSA 10","PSA 9","PSA 8","Gain",""]).map(x=>`<span class="m">${x}</span>`).join("")}</div>${L.slice(0,shown).map(line).join("")}</div>${L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""}`:`<p class="note">${stage==="sold"&&!q?"Nothing sold yet. Cards move here when they sell.":q||show?"No cards match.":stage==="list"?"Nothing to list. Tap Add photos to add cards, or move some here with Select.":stage?"No cards here.":tab==="bowman"?"No Bowman cards yet. Load your Bowman list below, or buy one.":"Nothing here yet. Everything but Bowman 1st autos goes in this tab."}</p>`);
   if($("nameAll"))$("nameAll").onclick=()=>identify(D.cards.filter(c=>!c.soldAt&&!c.title&&F.mine(c).length));
   drawBar();
   if($("more"))$("more").onclick=()=>{shown+=200;draw()};
@@ -401,7 +402,7 @@ $("main").onclick=async e=>{
 };
 function csv(){
   const cell=v=>{let s=String(v??"");if(/^[=+\-@]/.test(s)&&isNaN(s))s="'"+s;return /[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
-  const out=[["Tab","Where it is in its life","Kept in","Card","Player","How many","Paid each","Date bought","Model value each","Market value each","PSA 10","PSA 9","PSA 8","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[TABS[C.tabOf(r.c)],STAGES[r.stage],r.c.box,r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),dollars(r.w?.cents),dollars(r.c.value),...["psa10","psa9","psa8"].map(k=>r.c.prices?.prices[k]??""),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
+  const out=[["Tab","Where it is in its life","Kept in","Card","Player","How many","Paid each","Date bought","Model value each","Market value each","PSA 10","PSA 9","PSA 8","Note","Sold","Where","Sold for","After fees","Profit"],...rows.map(r=>[TABS[tabOf(r.c)],STAGES[r.stage],r.c.box,r.c.title,r.c.player,r.c.qty,dollars(r.c.paid),iso(r.c.boughtAt),dollars(r.w?.cents),dollars(r.c.value),...["psa10","psa9","psa8"].map(k=>r.c.prices?.prices[k]??""),r.c.note,iso(r.c.soldAt),PLAT[r.c.platform]||"",dollars(r.c.sale),dollars(r.c.net),r.c.soldAt?dollars(r.gain):""])];
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+out.map(r=>r.map(cell).join(",")).join("\r\n")],{type:"text/csv"}));a.download="collection.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
 
@@ -419,7 +420,7 @@ function open(id){
   const r=rows.find(r=>r.c.id===id),c=r.c,w=r.w;
   const tr=(k,v)=>v?`<tr><th>${k}</th><td>${v}</td></tr>`:"";
   if(c.soldAt)return dialog(`${head(c.title)}${shots(c)}<div class="big"><div><span>Paid</span><b>${usd(r.cost)}</b></div><div><span>${c.net==null?"Sold for":"After fees"}</span><b>${usd(got(c))}</b></div><div><span>Profit</span><b>${usd(r.gain)}</b></div></div><table>${tr("Sold",day(c.soldAt)+(c.platform?" on "+PLAT[c.platform]:""))}${c.net==null?"":tr("Sold for",usd(c.sale))}${tr("Copies",c.qty>1?c.qty:"")}${tr("Bought",c.boughtAt?day(c.boughtAt):"")}${tr("Note",esc(c.note))}</table>${err}<div class="row"><button class="ghost" id="back">Put it back</button><button class="ghost" id="x">Close</button><button class="warn" id="del">Delete</button></div>`),$("back").onclick=()=>run({action:"back",id},"Back in your collection."),void wireDel(id);
-  const bow=C.tabOf(c)==="bowman",P=c.prices;
+  const bow=tabOf(c)==="bowman",P=c.prices;
   if(unchecked(c))return nameIt(c);
   dialog(`${head(c.title)}${shots(c,1)}<div class="tabs" id="mv" role="group" aria-label="Where it is">${["list","listed","keep"].map(k=>`<button type="button" data-mv="${k}" aria-pressed="${r.stage===k}"${r.on?" disabled":""}>${STAGES[k]}</button>`).join("")}</div>${r.on?`<p class="note">It's on eBay now, so it counts as listed.</p>`:""}<div class="big${bow?" four":""}"><div><span>Paid${c.qty>1?" each":""}</span><b>${usd(c.paid)}</b></div>${bow?`<div><span>Model</span><b>${usd(w.cents)}</b></div>`:""}<div><span>Market</span><b>${usd(c.value)}</b></div><div><span>Gain</span><b>${c.paid==null||c.value==null?"–":usd(c.value-c.paid)}</b></div></div>
 ${bow?`<p class="note">${w.cents!=null?`Model: ${esc(w.p.n)}'s base 1st Bowman Chrome auto is ${usd(Math.round(w.base*100))}.${w.label==="base"?"":` ${/^[aeio]/.test(w.label)?"An":"A"} ${esc(par(w.label))} from ${w.release} ${w.like==="base"?"is priced the same, since it isn't numbered":w.like?`has no going rate yet, so this uses the ${esc(par(w.like))}'s, ${w.times} times that`:`usually sells for about ${w.times} times that`}.`}${w.graded?" This is the raw price; a graded card can be worth more.":""}`:esc(w.why)}</p>${w.who?`<div class="row">${w.who.map(p=>`<button class="ghost" data-who="${p.id}">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" "))}</button>`).join("")}</div>`:""}`:""}
@@ -570,12 +571,12 @@ $("file").onchange=async e=>{
 };
 function mapper(){
   const s=sheet.S[sheet.i],heads=s.rows[s.head]||[],wide=Math.max(...s.rows.slice(0,30).map(r=>r.length)),name=i=>String(heads[i]??"").trim()||"Column "+(i+1);
-  const ok=s.cols.title!=null||s.cols.player!=null,cards=(ok?C.cardsFrom(s.rows,s,sheet.each):[]).map(c=>({...c,tab:sheet.to||null})),n=C.whatsNew(cards,D.cards);
+  const ok=s.cols.title!=null||s.cols.player!=null,cards=(ok?C.cardsFrom(s.rows,s,sheet.each):[]).map(c=>({...c,tab:sheet.to==="bowman"&&!C.read(c.title,c.player).auto?null:sheet.to||null})),n=C.whatsNew(cards,D.cards);
   // A list only speaks for the tab its cards are in.
-  const into=new Set(cards.map(C.tabOf)),all=new Map(D.cards.map(c=>[c.id,c]));n.gone=n.gone.filter(id=>into.has(C.tabOf(all.get(id))));
+  const into=new Set(cards.map(tabOf)),all=new Map(D.cards.map(c=>[c.id,c]));n.gone=n.gone.filter(id=>into.has(tabOf(all.get(id))));
   const multi=s.cols.qty!=null&&cards.some(c=>c.qty>1);
   dialog(`${head("Check the columns")}<p class="note">Say what each part of your list is. Leave out what it doesn't have.</p><form>${sheet.S.length>1?`<label>Sheet<select id="sh">${sheet.S.map((x,i)=>`<option value="${i}"${i===sheet.i?" selected":""}>Sheet ${i+1} (${x.rows.length-x.head-1} rows)</option>`).join("")}</select></label>`:""}<div class="map">${C.FIELDS.map(([k,t])=>`<label>${t}<select data-f="${k}"><option value="">Not in the list</option>${Array.from({length:wide},(_,i)=>`<option value="${i}"${s.cols[k]===i?" selected":""}>${esc(name(i))}</option>`).join("")}</select></label>`).join("")}</div>
-<label>These cards go in<select id="to">${[["","Bowman or Collection, by the card's name"],["bowman","The Bowman tab"],["main","The Collection tab"]].map(([v,t])=>`<option value="${v}"${v===sheet.to?" selected":""}>${t}</option>`).join("")}</select></label>
+<label>These cards go in<select id="to">${[["","Bowman or Collection, by the card's name"],["bowman","The Bowman tab (autos only)"],["main","The Collection tab"]].map(([v,t])=>`<option value="${v}"${v===sheet.to?" selected":""}>${t}</option>`).join("")}</select></label>
 ${multi&&s.cols.paid!=null?`<label><input type="checkbox" id="tot2"${sheet.each?"":" checked"}>The price paid is for all the copies together</label>`:""}
 ${ok?`<div class="peek"><b>How your cards will look</b>${cards.slice(0,4).map(c=>`<div>${esc(c.title)} <span class="note">${[c.qty>1?c.qty+" copies":"",c.paid!=null?"paid "+usd(c.paid)+(c.qty>1?" each":""):"no price paid",c.soldAt?"sold"+(c.sale!=null?" for "+usd(c.sale):""):"",c.boughtAt?day(c.boughtAt):""].filter(Boolean).join(" · ")}</span></div>`).join("")}</div><p>${many(cards.length,"row")} read. ${[n.add.length?many(n.add.length,D.cards.length?"new card":"card")+" to add"+(n.add.some(c=>c.soldAt)?`, ${n.add.filter(c=>c.soldAt).length} of them already sold`:""):"",n.sell.length?many(n.sell.length,"card")+" to move to Sold":"",n.update.length?many(n.update.length,"market value")+" to update":"",n.same?n.same+" already here":"",n.sold?n.sold+" already sold here, left out":""].filter(Boolean).join("; ")}.</p>${n.gone.length?`<label><input type="checkbox" id="dropg"${sheet.drop?" checked":""}>Delete the ${many(n.gone.length,"card")} ${into.size===1?`in the ${TABS[[...into][0]]} tab`:"here"} that ${n.gone.length===1?"isn't":"aren't"} in this file</label>`:""}`:`<p class="err">Pick the column with the card or the player.</p>`}${err}
 <div class="row acts"><button class="go"${ok&&(n.add.length||n.sell.length||n.update.length||n.link.length||(sheet.drop&&n.gone.length))?"":" disabled"}>${n.add.length?`Add ${many(n.add.length,"card")}`:"Save"}</button><button type="button" class="ghost" id="x">Cancel</button></div></form>`,async()=>{
