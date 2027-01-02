@@ -130,11 +130,11 @@ function season(p){
 }
 function priceBox(p){
   const v=score(p,rk),e=rk.list[p.id],mine=rk.prices[p.id],b=M.view(p,e,mine,false),by=rk.setup?.listBy||"The list";
-  $("price").innerHTML=`<div class="big"><div><span>G&amp;G score</span><b>${usd(v.fair)}</b></div>${owner||v.price?`<div><span>Price now</span><b>${usd(v.price)}</b></div><div><span>Rating</span><b>${v.score==null?"–":v.score.toFixed(1)}</b></div>`:""}</div>
-  ${v.action?`<p><span class="call ${v.score>=3.5?"up":v.score<2.5?"dn":""}">${esc(v.action)}</span></p>`:owner?note("Enter a price to get a buy rating."):""}
+  $("price").innerHTML=`<div class="big"><div><span>G&amp;G score</span><b>${usd(v.fair)}</b></div>${owner?`<div><span>Price now</span><b>${usd(v.price)}</b></div><div><span>Rating</span><b>${v.score==null?"–":v.score.toFixed(1)}</b></div>`:""}</div>
+  ${owner&&v.action?`<p><span class="call ${v.score>=3.5?"up":v.score<2.5?"dn":""}">${esc(v.action)}</span></p>`:owner?note("Enter a price to get a buy rating."):""}
   ${owner?`<table><tr><th>${esc(by)}${e?"":" (estimate, not on the list)"}</th><td>${usd(b.fair)}${b.score==null?"":` · ${b.score.toFixed(1)}`}</td></tr></table>
   <form class="pr" id="pf"><input id="pi" inputmode="decimal" aria-label="Current price of the base 1st Bowman Chrome auto" placeholder="${e?.p?"List: "+usd(e.p):"Current price, $"}" value="${mine?mine.p:""}"><button>Save</button></form><p class="err" id="pe" role="alert" hidden></p>`:""}
-  ${note(`For a raw base 1st Bowman Chrome auto.${mine?` Your price is from ${day(mine.at)}.`:e?.p?` Price is from the list, ${day(rk.setup.listDate+"T12:00")}.`:""}`)}`;
+  ${note(`For a raw base 1st Bowman Chrome auto.${!owner?"":mine?.n?` Price is the middle of ${many(mine.n,"sold listing")}, ${day(mine.at)}.`:mine?` Your price is from ${day(mine.at)}.`:e?.p?` Price is from the list, ${day(rk.setup.listDate+"T12:00")}.`:""}`)}`;
   if(owner)$("pf").onsubmit=async ev=>{
     ev.preventDefault();const t=$("pi").value.replace(/[$,\s]/g,""),btn=ev.target.querySelector("button");btn.disabled=true;
     try{const j=await api("/api/ranker",{id:p.id,price:t===""?null:Number(t)||0});if(j.price)rk.prices[p.id]=j.price;else delete rk.prices[p.id];priceBox(p)}
