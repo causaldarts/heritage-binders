@@ -9,9 +9,11 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
+- `/today`: owner only, and where the owner lands after signing in. What needs doing, who is owed, Bowman autos ending soon under the G&G score, players on the move, and the week's sales. It only reads.
+- `/player?id=<MLB id>`: one page per hitter: G&G score and price, what every parallel is worth, live eBay listings and season stats. The owner also sees their own copies, the price rating and a price box.
 - `/ranker`: owner; friends and guests view only. Hitter prospect ranker for 1st Bowman autos.
-- `/collection`: owner only. The inventory: every card from its first photo to its sale (to list, listed, keeping, sold), what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
-- `/cards`: forwards to `/collection#tolist`, where the photo library's cards now are.
+- `/collection`: owner only. Every card owned: what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
+- `/cards`: owner only. Photo library of every card, for listing from the phone.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
@@ -76,6 +78,12 @@ binder page only downloads the cards on it.
 - **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
 - The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
   rankings workbook can be loaded the same way.
+
+**Model prices elsewhere** (`site/players.js`, shared by `/player`, `/today` and Auction Watch). `cardWorth` reads a listing's title, finds
+the parallel and multiplies the player's G&G score by that parallel's usual rate. Lots get no price, and a graded card is marked as priced
+raw. On Auction Watch only the owner's browser loads it (`site/auction-model.js`).
+
+**Menu.** `site/gg-bar.js` groups the owner's pages under Buy, Sell, My cards and Settings. Add a new owner page to `GROUPS` there.
 
 ## Collection (`/collection`, owner only)
 - **In.** Load an Excel or CSV list and check which column is which. Loading a newer copy of the same list adds new cards, moves ones

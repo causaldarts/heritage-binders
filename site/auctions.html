@@ -356,7 +356,7 @@ function rowHtml(it){
   const tags=finds.length?`<div class="tags">${finds.map(x=>`<span class="tag ${x.kind==="label"?"label":""}">${esc(x.text)}</span>`).join("")}</div>`:"";
   return `<div class="row2 ${finds.length?"find":""}">
   <a class="ph" href="${esc(it.url)}" target="_blank" rel="noopener">${img}</a>
-  <div><a class="t" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>${tags}<div class="facts">${facts}</div></div>
+  <div><a class="t" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>${tags}${window.ggWorth&&tokenKey===OWNER_KEY?ggWorth(it):""}<div class="facts">${facts}</div></div>
   <div class="pr">${scoresHtml(it)}${price}${l&&it.auction?`<span class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</span>`:""}<button type="button" class="comps ghost" data-item="${esc(it.id)}">Comps</button></div>
 </div>`;
 }
@@ -379,6 +379,8 @@ function renderList(){
   document.querySelectorAll(".comps").forEach(b=>b.onclick=()=>openComps(b.dataset.item));
   const m=$("loadMore");if(m)m.onclick=()=>{m.disabled=true;m.textContent="Loading…";run(true)};
 }
+// Owner: model prices arrive from /auction-model.js, often after the first search.
+addEventListener("gg-worth",()=>{if(items.length&&$("res"))renderList()});
 setInterval(()=>document.querySelectorAll("[data-end]").forEach(el=>{const l=left(el.dataset.end);el.textContent=l.t;el.className="left "+l.c}),1000);
 
 async function loadTeams(){
@@ -446,5 +448,6 @@ async function loadDeep(id){
 
 start();
 </script>
+<script type="module" src="/auction-model.js"></script>
 </body>
 </html>
