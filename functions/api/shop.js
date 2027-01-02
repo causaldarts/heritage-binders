@@ -48,20 +48,24 @@ async function recentSold(env) {
 }
 
 // Sport, player and shipping cost come from each full listing. They're kept apart from the 10-minute list and read
-// again after two days, so a refresh only asks eBay about new cards (at most 400 a time).
+// again after two days, so a refresh only asks eBay about new cards: 36 a time, since each is its own request and
+// Cloudflare allows about 50 a visit. While some are still waiting the list counts as old after a minute, not ten.
 const DETAILS_KEY = "shop/details";
-const DETAILS_FRESH = 48 * 36e5, DETAILS_MAX = 400;
+const DETAILS_FRESH = 48 * 36e5, DETAILS_MAX = 36;
 async function details(env, items) {
   const saved = (await getDoc(env, DETAILS_KEY).catch(() => null)) || {}, now = Date.now(), keep = {};
   const ids = items.map((it) => legacyId(it.id)).filter((x) => /^\d+$/.test(x));
   for (const id of ids) if (saved[id]) keep[id] = saved[id];
-  const ask = ids.filter((id) => !keep[id] || now - keep[id].at > DETAILS_FRESH).slice(0, DETAILS_MAX);
+  // New cards first, then the ones read longest ago.
+  const due = ids.filter((id) => !keep[id] || now - keep[id].at > DETAILS_FRESH).sort((a, b) => (keep[a]?.at || 0) - (keep[b]?.at || 0));
+  const ask = due.slice(0, DETAILS_MAX);
+  let answered = 0;
   if (ask.length) {
     const got = await listingDetails(env, ask);
-    for (const id of ask) if (got[id]) keep[id] = { ...got[id], at: now };
+    for (const id of ask) if (got[id]) { keep[id] = { ...got[id], at: now }; answered++; }
     await putDoc(env, DETAILS_KEY, keep);
   }
-  return keep;
+  return { keep, filling: answered > 0 && due.length > ask.length };
 }
 
 // Featured cards: the owner picks them on /shop when signed in. Kept apart from the 10-minute eBay list so a
@@ -93,7 +97,7 @@ export async function onRequestGet(ctx) {
 async function listings({ env, waitUntil }) {
   const cached = await getDoc(env, CACHE_KEY);
   const age = cached ? Date.now() - cached.at : Infinity;
-  if (age < FRESH) return cached;
+  if (age < (cached?.filling ? LOCK : FRESH)) return cached;
   if (age < USABLE) {
     if (await claimRefresh(env).catch(() => false)) waitUntil(refresh(env, cached));
     return { ...cached, refreshing: true };
@@ -115,13 +119,13 @@ async function refresh(env, cached) {
     // eBay's Sport lookup uses the same seller filter: when that filter is ignored it would page through
     // every seller's cards (dozens of slow calls), so the title alone decides the sport then.
     const sports = ignored ? {} : await sellerSports(env, seller).catch(() => ({}));
-    const more = await details(env, items).catch(() => ({}));
+    const { keep: more, filling } = await details(env, items).catch(() => ({ keep: {}, filling: false }));
     for (const it of items) {
       const d = more[legacyId(it.id)];
       if (d) Object.assign(it, { player: d.player, shipping: it.shipping ?? d.shipping, shipType: it.shipType || d.shipType, condition: it.condition || d.condition });
     }
     const sold = await recentSold(env);
-    const doc = { at: Date.now(), seller, total, sold,
+    const doc = { at: Date.now(), seller, total, sold, filling,
       items: items.map((it) => ({ ...publicItem(it), sport: more[legacyId(it.id)]?.sport || sports[legacyId(it.id)] || sportFromTitle(it.title) || "other" })) };
     await putDoc(env, CACHE_KEY, doc);
     return doc;
