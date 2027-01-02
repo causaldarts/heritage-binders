@@ -23,9 +23,8 @@
   --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
   color-scheme:light;
 }
-/* The whole screen says which model is on: blue for the owner's own, gold for the rankings list. */
+/* Blue for the G&G score, purple while trying other weights. The rankings list has its own gold column. */
 html[data-model=mine]{--paper:#d3e0ef;--surface:#f4f8fc;--line:#c0cfe0;--line-2:#9db3cb;--muted:#55647a;--field:#fff}
-html[data-model=list]{--paper:#f0cd72;--surface:#fdf3d6;--line:#dfc37d;--line-2:#b98f35;--navy:#6a3d0c;--navy-2:#4d2b06;--muted:#6d5527;--field:#fffaf0;--ink:#33220c}
 html[data-model=own]{--paper:#dccfea;--surface:#f9f5fd;--line:#cdbddd;--line-2:#a78fc0;--navy:#4a2c6e;--navy-2:#351d52;--muted:#635873;--field:#fff;--ink:#2a1d3b}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -61,24 +60,27 @@ select{font:1.05rem var(--body);color:var(--ink);background:var(--field);border:
 .model{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff8ec;padding:8px 12px}.model .in{max-width:1076px;margin:0 auto;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap}
 .model p{margin:0;flex:1 1 300px;font-size:.95rem}.seg{display:flex;border:1.5px solid #fff8ec}.seg button{background:transparent;color:#fff8ec;padding:8px 14px;border-radius:0;font-size:1.15rem}.seg button[aria-pressed=true]{background:#fff8ec;color:var(--navy);font-weight:700}
 .list{border:1px solid var(--line-2);background:var(--surface);margin-top:10px}
-.r{display:grid;grid-template-columns:40px minmax(0,1fr) 290px 74px 80px 150px;gap:10px;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
+.r{display:grid;grid-template-columns:40px minmax(0,1fr) 290px 74px 142px 142px;gap:10px;align-items:center;width:100%;padding:9px 12px;min-height:0;background:none;color:var(--ink);border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;text-transform:none;letter-spacing:0;font:400 1rem/1.3 var(--body)}
 .r:last-child{border-bottom:0}button.r:hover{background:var(--field)}
 .r.h{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:2px solid var(--navy)}
 .n{font:700 1.15rem var(--cond);color:var(--muted)}.r b{display:block;font-weight:600;overflow-wrap:anywhere}.r small{display:block;color:var(--muted);font-size:.86rem}
 .m{text-align:right;font-variant-numeric:tabular-nums}.m small{white-space:nowrap}
 .tag{display:flex;gap:8px;align-items:center;font:600 1rem/1.1 var(--cond);letter-spacing:.02em}.tag i{font:700 1.15rem/1 var(--cond);padding:6px 0;width:40px;text-align:center;background:#e4d8bb;color:var(--ink);flex:none}
+.trio{display:contents}.two .r{grid-template-columns:40px minmax(0,1fr) 290px 74px 142px}
+.c{align-self:stretch;display:flex;flex-direction:column;justify-content:center;gap:3px;padding:4px 8px;margin:-4px 0;background:rgba(31,58,95,.07)}.c.l{background:rgba(212,165,58,.24)}.c>b{font-size:1.08rem}.c .tag{font-size:.88rem;gap:6px;justify-content:flex-end}.c .tag i{font-size:.95rem;width:32px;padding:3px 0}.r.h .c{margin:0;padding:6px 8px}.r.h button{all:unset;cursor:pointer;text-align:right}.r.h button:focus-visible{outline:3px solid var(--mustard)}.r.h button[aria-pressed=true]{color:var(--navy);text-decoration:underline;text-underline-offset:4px}
 .up i{background:var(--green);color:#fff8ec}.dn i{background:var(--red);color:#fff8ec}
-dialog h2{font-size:1.6rem}.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.big div{border:1px solid var(--line-2);background:var(--field);padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.4rem/1.2 var(--cond);color:var(--navy)}
+dialog h2{font-size:1.6rem}.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin:12px 0}.big div{border:1px solid var(--line-2);background:var(--field);padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.4rem/1.2 var(--cond);color:var(--navy)}
 table{width:100%;border-collapse:collapse;margin:10px 0}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td:last-child{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .pr{display:flex;gap:8px;margin:4px 0 12px}.pr input{flex:1}
 .st{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}.st span{display:block;text-align:center;padding:4px 2px;font-size:.95rem;line-height:1.15;font-variant-numeric:tabular-nums}.st small{font-size:.72rem;letter-spacing:.03em;color:inherit;opacity:.85}.r.h .st span{padding:0}
 .sh{display:inline-block;padding:1px 7px;min-width:62px;text-align:right}.key{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.key i{width:110px;height:12px;background:linear-gradient(90deg,rgba(200,60,40,.62),rgba(200,60,40,0),rgba(40,140,80,0),rgba(40,140,80,.62));border:1px solid var(--line-2)}
 td.nw,.t3 td{white-space:nowrap}@media (max-width:640px){.sh{min-width:44px;padding:1px 4px}.t3 th{font-size:.92rem}}
 td small{color:var(--muted);font-weight:400}
-@media (max-width:860px){.r{grid-template-columns:34px minmax(0,1fr) 74px 80px 130px}.r .st{grid-column:2/6;grid-row:2;max-width:420px}.r.h .st{display:none}}
-@media (max-width:640px){.r{grid-template-columns:30px minmax(0,1fr) 92px;gap:6px 8px;padding:10px}.r .st{grid-column:1/4;grid-row:auto;max-width:none}.r .tag{grid-column:2/4}.r .tag:empty{display:none}.model p{flex-basis:100%;font-size:.88rem}.seg{width:100%}.seg button{flex:1}.r .fv{grid-column:3;grid-row:1}.r .px{display:none}.r.h{display:none}.wide{display:none}.find select{flex:1 1 44%;min-width:0}}
+@media (max-width:860px){.r{grid-template-columns:34px minmax(0,1fr) 74px 136px 136px}.two .r{grid-template-columns:34px minmax(0,1fr) 74px 136px}.r .st{grid-column:2/-1;grid-row:2;max-width:420px}.r.h .st{display:none}}
+@media (max-width:640px){.r,.two .r{grid-template-columns:30px minmax(0,1fr);gap:6px 8px;padding:10px}.r .st{grid-column:1/-1;grid-row:auto;max-width:none}.trio{display:grid;grid-column:1/-1;grid-template-columns:.72fr 1fr 1fr;gap:6px}.two .trio{grid-template-columns:1fr 1fr}.trio .m{text-align:left;margin:0;padding:6px 8px;display:flex;flex-direction:column;justify-content:flex-start;gap:3px}.trio .px{background:var(--field)}.c .tag{justify-content:flex-start}.model p{flex-basis:100%;font-size:.88rem}.seg{width:100%}.seg button{flex:1}.r.h{display:none}.find select{flex:1 1 44%;min-width:0}}
 .hot{color:var(--green);font-weight:600;white-space:nowrap}.cold{color:var(--red);font-weight:600;white-space:nowrap}table.t3 td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}table.t3 th+th{text-align:right}h3{margin:14px 0 0;font:700 1.15rem var(--cond);color:var(--navy)}
-@media (min-width:641px){.slim{display:none}}
+@media (min-width:641px){.r .slim{display:none}}
+.sl .v{display:flex;align-items:center;gap:3px;font-weight:600}.sl .v input{width:62px;min-height:34px;padding:4px 6px;text-align:right;font-size:1rem}
 .seg{flex-wrap:wrap}.box{border:2px solid var(--navy);background:var(--surface);padding:12px 14px;margin:10px 0}.box .top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.box .top h2{flex:1 1 150px;margin:0}.box button{min-height:42px;padding:8px 12px;font-size:1rem}
 .sl{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 22px;margin-top:8px}.sl label{display:flex;justify-content:space-between;margin-top:6px}.sl input{width:100%;height:32px;margin:0;accent-color:var(--navy);grid-column:1/-1}.sl output{font-variant-numeric:tabular-nums}
 details.more{margin:8px 0}details.more summary{cursor:pointer;font:600 1.05rem var(--cond);color:var(--navy);padding:8px 0;letter-spacing:.03em}.nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 10px}.nums label{margin:0;font-size:.92rem}.nums input,.nums select{width:100%;min-height:42px;padding:8px}
@@ -97,30 +99,33 @@ svg.ch{display:block;width:100%;height:auto;margin:6px 0}.ch text{font:15px var(
 <script type="module">
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
-import * as M from "/ranker-math.js?v=660d7cb6";
-import * as P from "/ranker-pull.js?v=98003e2d";
+import * as M from "/ranker-math.js?v=87b3119a";
+import * as P from "/ranker-pull.js?v=bd4ff4da";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
-import * as C from "/collection-math.js?v=1de7111b";
+import * as C from "/collection-math.js?v=195e5830";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem("heritage-owner-token")||localStorage.getItem("gg-friend-token")||""}catch(e){return ""}})();
 const usd=n=>n==null?"–":"$"+(n>=100?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,""));
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-let setup=null,stats=null,prices={},owned=[],weights=null,watch={},last=null,N={},star=false,tray=[],tab="price",q="",lv="",worth="",deal="",heat="",era="new",which="gg",w=M.EVEN,role="",shown=60,msg="",bad=false,busy="";
+let setup=null,stats=null,prices={},owned=[],weights=null,watch={},last=null,N={},star=false,tray=[],tab="price",q="",lv="",worth="",deal="",heat="",era="new",which="gg",rank="gg",w=M.EVEN,role="",shown=60,msg="",bad=false,busy="";
 
-// Which score is on: "gg" (the G&G score), "list" (the model that follows the rankings list) or "v:<name>" (a saved version).
-// Remembered on this device. w holds the sliders, which may be away from what's saved.
-const PICK="ranker-model";try{which=localStorage.getItem(PICK)||"gg"}catch(e){}
-const boss=()=>role==="owner",by=()=>setup?.listBy||"The list",gg=()=>M.ggWeights(weights),versions=()=>weights?.versions||[];
+// Both models show side by side. which: the weights behind the G&G column, "gg" or "v:<name>" (a saved version).
+// rank: whose price orders the page and drives the filters, "gg" or "list" (the model that follows the rankings list, owner only).
+// Both are remembered on this device. w holds the sliders, which may be away from what's saved.
+const PICK="ranker-model";try{which=localStorage.getItem(PICK)||"gg";rank=localStorage.getItem(PICK+"-rank")||"gg"}catch(e){}
+const boss=()=>role==="owner",by=()=>setup?.listBy||"The list",abbr=()=>setup?.listBy?setup.listBy.split(/\s+/).map(x=>x[0]).join("").toUpperCase():"List",gg=()=>M.ggWeights(weights),versions=()=>(weights?.versions||[]).map(v=>({...v,w:M.cleanWeights(v.w)||M.EVEN}));
 const saved=()=>versions().find(v=>"v:"+v.name===which)?.w||gg();
-const trying=()=>which!=="list"&&!M.sameWeights(w,saved());
-// What view() takes for the score on screen.
-const score=()=>which==="list"?false:w;
-function choose(k){if(!boss()||(k!=="list"&&!versions().some(v=>"v:"+v.name===k)))k="gg";which=k;w=[...saved()];try{localStorage.setItem(PICK,k)}catch(e){}}
+const trying=()=>!M.sameWeights(w,saved());
+// What the G&G column is called: the sliders and saved versions aren't the G&G score.
+const mine=()=>trying()?"Sliders":which==="gg"?"G&G":which.slice(2);
+const ranked=()=>rank==="list"?abbr():mine();
+function order(k){rank=k==="list"&&boss()?"list":"gg";try{localStorage.setItem(PICK+"-rank",rank)}catch(e){}}
+function choose(k){if(!boss()||!versions().some(v=>"v:"+v.name===k))k="gg";which=k;w=[...saved()];try{localStorage.setItem(PICK,k)}catch(e){}}
 function paint(){
-  const k=which==="list"?"list":which==="gg"&&!trying()?"mine":"own";
+  const k=which==="gg"&&!trying()?"mine":"own";
   document.documentElement.dataset.model=k;
-  document.querySelector("meta[name=theme-color]").content={mine:"#1f3a5f",list:"#6a3d0c",own:"#4a2c6e"}[k];
+  document.querySelector("meta[name=theme-color]").content={mine:"#1f3a5f",own:"#4a2c6e"}[k];
 }
 async function api(method,path="",body){
   let r;try{r=await fetch("/api/ranker"+path,{method,headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},body:body&&JSON.stringify(body),cache:"no-store"})}catch(e){throw new Error("Couldn't reach the site. Check your connection and try again.")}
@@ -175,7 +180,8 @@ async function load(f){
 }
 
 /* ---------- the page ---------- */
-const row=p=>({p,e:setup.list[p.id],...M.view(p,setup.list[p.id],prices[p.id],score())});
+// g: the G&G column, l: the list's column (owner only). fair and score are the ones the page is ranked by.
+const row=p=>{const e=setup.list[p.id],g=M.view(p,e,prices[p.id],w),l=boss()?M.view(p,e,prices[p.id],false):null;return {p,e,...(rank==="list"&&l?l:g),g,l}};
 const plain=t=>String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 // { L: the rows, hidden: players the search found but a filter took out, close: near spellings when nobody matches }
 function rows(){
@@ -185,7 +191,7 @@ function rows(){
   const on=new Set(stats.players.filter(inEra).map(p=>p.id));
   L.sort((a,b)=>b.fair-a.fair||(a.e?.r||999)-(b.e?.r||999));{let i=0;for(const r of L)r.rk=on.has(r.p.id)?++i:""}
   // Away from the G&G score, each player shows how many spots that moved them.
-  if(which!=="list"&&!M.sameWeights(w,gg())){const g=gg(),at=new Map(stats.players.filter(inEra).map(p=>[p.id,M.weighted(p,g)]).sort((a,b)=>b[1]-a[1]).map(([id],i)=>[id,i+1]));for(const r of L)if(r.rk)r.mv=at.get(r.p.id)-r.rk}
+  if(rank!=="list"&&!M.sameWeights(w,gg())){const g=gg(),at=new Map(stats.players.filter(inEra).map(p=>[p.id,M.weighted(p,g)]).sort((a,b)=>b[1]-a[1]).map(([id],i)=>[id,i+1]));for(const r of L)if(r.rk)r.mv=at.get(r.p.id)-r.rk}
   if(tab==="buys"){L.sort((a,b)=>ratio(b)-ratio(a)||b.fair-a.fair);let i=0;for(const r of L)r.rk=r.price&&on.has(r.p.id)?++i:""}
   if(!words.length&&!star)L=L.filter(r=>on.has(r.p.id));
   if(words.length)L=L.filter(r=>{const t=plain(r.p.n+" "+r.p.org+" "+r.p.pos);return words.every(x=>t.includes(x))});
@@ -218,7 +224,9 @@ const spots=r=>r.mv?` · <span class="${r.mv>0?"hot":"cold"}">${r.mv>0?"▲":"�
 const hot=p=>{const w=M.trend(p.tr)?.way;return w?` · <span class="${w==="up"?"hot":"cold"}">${w==="up"?"▲ heating up":"▼ cooling off"}</span>`:""};
 const mood=s=>s==null?"":s>=3.5?"up":s<2.5?"dn":"";
 const rate=r=>r.score==null?`<span class="tag"></span>`:`<span class="tag ${mood(r.score)}"><i>${r.score.toFixed(1)}</i><span>${r.action}</span></span>`;
-const NOTE={price:"By expected price of the base 1st Bowman Chrome auto.",buys:"Hitters with a price, best buy first. Search to see anyone else."};
+const NOTE={price:()=>`Base 1st Bowman Chrome autos, highest ${ranked()} price first.`,buys:()=>`Hitters with a market price, best buy by the ${ranked()} price first. Search to see anyone else.`};
+// One model's price and what it says about the market price. ~ marks an estimate: the list doesn't have that player.
+const cell=(r,v,cls,t)=>`<span class="m c ${cls}"><small class="slim">${esc(t)}</small><b>${cls&&!r.e?"~":""}${usd(v.fair)}</b>${v.score==null?"":rate(v)}</span>`;
 /* ---------- colors: where a stat stands in the player's own league ---------- */
 const pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 const tint=at=>at==null||Math.abs(at-50)<3?"":`background:rgba(${at>50?"40,140,80":"200,60,40"},${(Math.abs(at-50)/50*.62).toFixed(2)})`;
@@ -240,7 +248,7 @@ function draw(){
   $("refresh").hidden=!boss();$("refresh").disabled=!!busy;
   if(!$("rows")){
     $("main").innerHTML=`<div id="note"></div><div class="hd"><p class="note" id="when"></p><a href="/movers">Risers and fallers</a></div><div id="news"></div><div id="wt"></div>
-<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search any hitter" autocomplete="off" autocorrect="off"><select id="era" aria-label="1st Bowman auto year">${Object.entries(ERA).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="heat" aria-label="30-day trend"><option value="">Any trend</option><option value="up">Heating up</option><option value="down">Cooling off</option></select></div><details class="more" id="more2"><summary>More filters<span id="nf"></span></summary><div class="nums">${Object.entries(NUM).map(([k,[t]])=>`<label>${t}${k==="team"||k==="pos"?`<select data-n="${k}"><option value="">Any</option>${(k==="team"?[]:["C","1B","2B","3B","SS","OF","DH"]).map(x=>`<option>${x}</option>`).join("")}</select>`:`<input type="text" inputmode="decimal" data-n="${k}">`}</label>`).join("")}</div></details><p class="row" id="tools" style="align-items:center"></p><p class="note" id="what"></p><p class="note key"><i aria-hidden="true"></i><span>Red to green: worst to best in the player's own league.</span></p><div id="rows"></div>${boss()?`<p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`:""}`;
+<div class="tabs" id="tabs"></div><div class="find"><input type="search" id="q" aria-label="Search players" placeholder="Search any hitter" autocomplete="off" autocorrect="off"><select id="era" aria-label="1st Bowman auto year">${Object.entries(ERA).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="lv" aria-label="Level"><option value="">All levels</option>${M.LEVELS.slice().reverse().map(l=>`<option>${l}</option>`).join("")}</select><select id="worth" aria-label="Expected price"><option value="">Any expected price</option>${Object.entries(WORTH).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="deal" aria-label="Buy rating"><option value="">Any rating</option>${Object.entries(DEAL).map(([k,[t]])=>`<option value="${k}">${t}</option>`).join("")}</select><select id="heat" aria-label="30-day trend"><option value="">Any trend</option><option value="up">Heating up</option><option value="down">Cooling off</option></select></div><details class="more" id="more2"><summary>More filters<span id="nf"></span></summary><div class="nums">${Object.entries(NUM).map(([k,[t]])=>`<label>${t}${k==="team"||k==="pos"?`<select data-n="${k}"><option value="">Any</option>${(k==="team"?[]:["C","1B","2B","3B","SS","OF","DH"]).map(x=>`<option>${x}</option>`).join("")}</select>`:`<input type="text" inputmode="decimal" data-n="${k}">`}</label>`).join("")}</div></details><p class="row" id="tools" style="align-items:center"></p><p class="note" id="what"></p><p class="note key"><i aria-hidden="true"></i><span>Red to green: worst to best in the player's own league.${boss()?" ~ is an estimate for a player not on the list.":""}</span></p><div id="rows"></div>${boss()?`<p style="margin-top:22px"><button class="ghost" id="pick">Load a new rankings list</button></p><p class="note">Choose the new Excel file. Its prices and expected prices replace the old list's. Prices you typed yourself stay.</p>`:""}`;
     $("q").oninput=e=>{q=e.target.value;shown=60;draw()};$("lv").onchange=e=>{lv=e.target.value;shown=60;draw()};
     $("era").onchange=e=>{era=e.target.value;shown=60;draw()};$("worth").onchange=e=>{worth=e.target.value;shown=60;draw()};$("heat").onchange=e=>{heat=e.target.value;shown=60;draw()};$("deal").onchange=e=>{deal=e.target.value;shown=60;draw()};
     for(const e of document.querySelectorAll("[data-n]"))e.oninput=()=>{const v=e.value.trim().replace("%","");N[e.dataset.n]=e.tagName==="SELECT"||Number.isFinite(parseFloat(v))?v:"";shown=60;draw()};
@@ -249,8 +257,8 @@ function draw(){
   if($("pick"))$("pick").disabled=!!busy;
   $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="ok" role="status" data-busy>${esc(busy)}</p>`:"");
   $("model").hidden=false;paint();
-  const btn=(k,t)=>`<button data-pick="${esc(k)}" aria-pressed="${which===k}">${esc(t)}</button>`;
-  $("model").innerHTML=`<div class="in">${boss()?`<div class="seg" role="group" aria-label="Which score">${btn("gg","G&G score")}${btn("list",by())}${versions().map(v=>btn("v:"+v.name,v.name)).join("")}</div>`:`<b style="font:700 1.25rem var(--cond)">G&amp;G score</b>`}<p>${which==="list"?`Copies ${esc(setup.listBy?by()+"'s":"the list's")} prices for players on that list, and estimates the rest.`:trying()?"Trying new weights. Nothing is saved yet.":which==="gg"?"Our own numbers: stats, age and draft slot.":"Your saved version. Prices here drift from what the market pays."}${boss()&&!setup.mine?" Load the new setup file to turn on your newest model.":""}</p></div>`;
+  const btn=(k,t)=>`<button data-pick="${esc(k)}" aria-pressed="${k===(rank==="list"?"list":which)}">${esc(t)}</button>`;
+  $("model").innerHTML=`<div class="in">${boss()?`<span style="font:600 1.1rem var(--cond);letter-spacing:.03em">Rank by</span><div class="seg" role="group" aria-label="Rank by">${btn("gg","G&G score")}${btn("list",by())}${versions().map(v=>btn("v:"+v.name,v.name)).join("")}</div>`:`<b style="font:700 1.25rem var(--cond)">G&amp;G score</b>`}<p>${trying()?"Trying new weights. Nothing is saved yet.":rank==="list"?`Order, filters and best buys use the ${esc(abbr())} price.`:which==="gg"?boss()?"Order, filters and best buys use the G&amp;G price.":"Our own numbers: stats, age and draft slot.":"Your saved version. Prices here drift from what the market pays."}</p></div>`;
   sliders();
   $("when").textContent=stats?`${stats.season} stats, pulled ${day(stats.at)}. ${boss()?`List prices from ${day(setup.listDate+"T12:00")}.`:""}`:"";
   if(!stats){$("rows").innerHTML=busy?"":`<div class="empty"><h2>No stats yet</h2><p>Tap Update stats to pull them from MLB.</p></div>`;return}
@@ -260,8 +268,9 @@ function draw(){
   $("tools").innerHTML=boss()?`<button class="ghost" id="st" aria-pressed="${star}" style="flex:0 0 auto">${star?"★ Watched only":"☆ Watched"} (${Object.keys(watch).length})</button><button class="ghost" id="px" style="flex:0 0 auto"${busy?" disabled":""}>Price my top 50</button><button class="ghost" id="tr" style="flex:0 0 auto">Track record</button>`:"";
   if(boss()){$("st").onclick=()=>{star=!star;shown=60;draw()};$("px").onclick=askPrices;$("tr").onclick=record}
   $("tabs").innerHTML=[["price","Expected price"],["buys","Best buy"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
-  $("what").textContent=NOTE[tab]+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
-  const list=L=>`<div class="list"><div class="r h"><span>#</span><span>Player</span><span class="st"></span><span class="m">Price</span><span class="m">Expected</span><span>Rating</span></div>${L.slice(0,shown).map(r=>`<button class="r" data-id="${r.p.id}"><span class="n">${r.rk??""}</span><span><b>${esc(r.p.n)}${watch[r.p.id]?" ★":""}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}${tags(r.p)}${spots(r)}${hot(r.p)}</small></span>${strip(r.p)}<span class="m px">${r.price?usd(r.price):""}</span><span class="m fv"><span class="wide">${usd(r.fair)}</span><span class="slim">${r.price?usd(r.price)+`<small>worth ${usd(r.fair)}</small>`:usd(r.fair)+"<small>expected</small>"}</span></span>${rate(r)}</button>`).join("")}</div>`;
+  $("what").textContent=NOTE[tab]()+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
+  const hd=(k,t,cls)=>`<span class="m c ${cls}">${boss()?`<button data-rank="${k}" aria-pressed="${rank===k}" title="Rank by this price">${esc(t)}${rank===k?" ▾":""}</button>`:esc(t)}</span>`;
+  const list=L=>`<div class="list${boss()?"":" two"}"><div class="r h"><span>#</span><span>Player</span><span class="st"></span><span class="m">Market</span>${hd("gg",mine(),"")}${boss()?hd("list",abbr(),"l"):""}</div>${L.slice(0,shown).map(r=>`<button class="r" data-id="${r.p.id}"><span class="n">${r.rk??""}</span><span><b>${esc(r.p.n)}${watch[r.p.id]?" ★":""}</b><small>${esc([r.p.org,r.p.pos,r.p.lv,"age "+r.p.age].filter(Boolean).join(" · "))}${tags(r.p)}${spots(r)}${hot(r.p)}</small></span>${strip(r.p)}<span class="trio"><span class="m px"><small class="slim">Market</small>${usd(r.price)}</span>${cell(r,r.g,"",mine())}${r.l?cell(r,r.l,"l",abbr()):""}</span></button>`).join("")}</div>`;
   $("rows").innerHTML=(L.length?list(L)+(L.length>shown?`<p style="text-align:center;margin-top:14px"><button class="ghost" id="more">Show more</button></p>`:""):close.length?`<p>Nobody by that name. Close spellings:</p>${list(close)}`:hidden?"":`<p>${q.trim()?"Nobody by that name. The ranker covers minor-league hitters, so pitchers and players who have reached the majors aren't here.":"No players match these filters."}</p>`)
     +(hidden?`<p class="row" style="align-items:center"><span>${hidden.toLocaleString()} ${hidden===1?"match is":"matches are"} hidden by your filters.</span><button class="ghost" id="clear" style="flex:0 0 auto">Clear filters</button></p>`:"");
   if($("clear"))$("clear").onclick=()=>{lv=worth=deal=heat="";N={};star=false;for(const e of document.querySelectorAll("[data-n]"))e.value="";for(const k of ["lv","worth","deal","heat"])$(k).value="";draw()};
@@ -269,9 +278,10 @@ function draw(){
 }
 $("main").onclick=e=>{
   const t=e.target.closest("[data-tab]"),r=e.target.closest("[data-id]");
+  const k=e.target.closest("[data-rank]");if(k){order(k.dataset.rank);shown=60;draw();return}
   if(t){tab=t.dataset.tab;shown=60;msg="";draw()}else if(r)open(+r.dataset.id);
 };
-$("model").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;choose(b.dataset.pick);shown=60;draw()};
+$("model").onclick=e=>{const b=e.target.closest("[data-pick]");if(!b)return;const k=b.dataset.pick;order(k);if(k!=="list")choose(k);shown=60;draw()};
 
 /* ---------- closing a pop-up: its ✕, or a click anywhere outside it ---------- */
 const X=`<button type="button" class="cl ghost" data-close aria-label="Close" style="background:var(--surface)">✕</button>`;
@@ -285,22 +295,27 @@ const X=`<button type="button" class="cl ghost" data-close aria-label="Close" st
 /* ---------- the sliders (owner only) ---------- */
 // The G&G score is locked: moving a slider only tries the weights. Saving makes a version, unless the owner unlocks the G&G score.
 let open2=true,unlocked=false;
+// What the percentages are measured on: the hitters on the rankings list with a real season behind them. Worked out once per pull.
+let reachOf=null,reached=null;
+function reach(){if(reachOf!==stats){reachOf=stats;reached=stats&&M.reach(stats.players.filter(p=>setup.list[p.id]))}return reached}
 function sliders(){
   const box=$("wt");
   // An older setup file has no G&G model, so there is nothing for the sliders to move. Say so where they would be.
-  if(boss()&&which!=="list"&&!setup.mine){
+  if(boss()&&!setup.mine){
     box.innerHTML=`<div class="empty"><h2>Weights</h2><p>The sliders need the newest setup file, ranker-setup-v3.json. An older one is loaded, so the G&amp;G score is running on the old model.</p><button id="pick2"${busy?" disabled":""}>Choose the setup file</button></div>`;
     $("pick2").onclick=()=>$("file").click();return;
   }
-  if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
+  const R=boss()&&reach();if(!R){box.innerHTML="";return}
+  const Q=M.shares(w,R),one=x=>+x.toFixed(1);
   if(box.dataset.k===which&&box.querySelector(".sl")){                 // leave a slider alone while it's being dragged
-    M.DRIVERS.forEach((_,i)=>{$("w"+i).value=w[i];$("o"+i).textContent=w[i]+"×"});
+    M.DRIVERS.forEach((_,i)=>{$("w"+i).value=Q[i];if(document.activeElement!==$("o"+i))$("o"+i).value=one(Q[i])});
   }else{
     box.dataset.k=which;
-    box.innerHTML=`<details class="box"${open2?" open":""}><summary style="cursor:pointer;font:700 1.25rem var(--cond);color:var(--navy)">Weights</summary><div class="sl">${M.DRIVERS.map(([t],i)=>`<div><label for="w${i}"><span>${t}</span><output id="o${i}">${w[i]}×</output></label><input type="range" id="w${i}" min="0" max="${M.MOST}" step="0.1" value="${w[i]}"></div>`).join("")}</div><p class="note">1× is the original weight, 0× ignores a skill. Away from that, prices move from what the market was paying when the model was built.</p><div class="top" id="wb2"></div><p class="err" id="we" role="alert" hidden></p></details>`;
+    box.innerHTML=`<details class="box"${open2?" open":""}><summary style="cursor:pointer;font:700 1.25rem var(--cond);color:var(--navy)">Weights</summary><div class="sl">${M.DRIVERS.map(([t],i)=>`<div><label for="o${i}"><span>${t}</span><span class="v"><input type="text" inputmode="decimal" id="o${i}" value="${one(Q[i])}">%</span></label><input type="range" id="w${i}" aria-label="${t}, percent" min="0" max="${M.topShare(R,i)}" step="0.1" value="${Q[i]}"></div>`).join("")}</div><p class="note">How much of the difference between players' prices comes from each skill. It always adds up to 100%, so raising one lowers the rest. 0% ignores a skill.</p><div class="top" id="wb2"></div><p class="err" id="we" role="alert" hidden></p></details>`;
     box.querySelector("details").ontoggle=e=>{open2=e.target.open};
     let due=0;
-    M.DRIVERS.forEach((_,i)=>$("w"+i).oninput=e=>{w=w.map((x,j)=>j===i?+e.target.value:x);cancelAnimationFrame(due);due=requestAnimationFrame(draw)});
+    const set=(i,x)=>{const R=reach();w=M.setShare(M.shares(w,R),i,Math.max(0,Math.min(M.topShare(R,i),x)),R);cancelAnimationFrame(due);due=requestAnimationFrame(draw)};
+    M.DRIVERS.forEach((_,i)=>{$("w"+i).oninput=e=>set(i,+e.target.value);$("o"+i).onchange=e=>{const x=parseFloat(e.target.value);e.target.blur();if(Number.isFinite(x))set(i,x);else draw()}});
   }
   const t=trying(),isGG=which==="gg",orig=M.sameWeights(gg(),M.EVEN);
   $("wb2").innerHTML=`${t?`<button class="ghost" data-w="reset">Reset</button><button data-w="new">Save as…</button>`:""}${!isGG?`${t?`<button data-w="save">Save changes</button>`:""}<button class="warn" data-w="drop">Delete version</button>`:""}${isGG?unlocked?`${t?`<button class="warn" data-w="gg">Make this the G&amp;G score</button>`:`<span class="note">Unlocked. Move a slider, then save.</span>`}${orig?"":`<button class="ghost" data-w="orig">Back to the original</button>`}<button class="ghost" data-w="lock">Lock</button>`:`<button class="ghost" data-w="unlock">🔒 G&amp;G score is locked. Unlock</button>`:""}`;
@@ -376,7 +391,7 @@ async function news(){
 }
 
 /* ---------- parallels, career line, compare ---------- */
-const ladder=f=>`<details class="more"><summary>Expected price by parallel</summary><div class="wide-t"><table class="t3"><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr><tr><th>Base auto</th><td>${usd(f)}</td><td>${usd(f)}</td><td>${usd(f)}</td></tr>${C.ladder(f).map(([n,run,P])=>`<tr><th>${n} <small>${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Raw cards, from what each parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base auto</a>. Use the column for the set the 1st Bowman is in.</p></details>`;
+const ladder=f=>`<details class="more"><summary>${esc(mine())} price by parallel</summary><div class="wide-t"><table class="t3"><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr><tr><th>Base auto</th><td>${usd(f)}</td><td>${usd(f)}</td><td>${usd(f)}</td></tr>${C.ladder(f).map(([n,run,P])=>`<tr><th>${n} <small>${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Raw cards, from what each parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base auto</a>. Use the column for the set the 1st Bowman is in.</p></details>`;
 const years=new Map();
 async function career(id){
   try{
@@ -392,7 +407,7 @@ function drawTray(){
 }
 function compare(){
   const R=tray.map(id=>row(stats.players.find(p=>p.id===id))),d=$("dlg"),c=(k,f,t)=>r=>{const v=r.p.s?f(r.p):null;return v==null?"–":shade(r.p,k,v,t(v,r.p))};
-  const T=[["Expected",r=>usd(r.fair)],["Price",r=>usd(r.price)],["Rating",r=>r.score==null?"–":r.score.toFixed(1)],["Age",r=>r.p.age],["Level",r=>r.p.lv||"–"],["Position",r=>r.p.pos],["Plate appearances",r=>r.p.s?.[0]??"–"],
+  const T=[["Market",r=>usd(r.price)],[esc(mine()),r=>usd(r.g.fair)],[esc(mine())+" rating",r=>r.g.score==null?"–":r.g.score.toFixed(1)],...(boss()?[[esc(abbr()),r=>(r.e?"":"~")+usd(r.l.fair)],[esc(abbr())+" rating",r=>r.l.score==null?"–":r.l.score.toFixed(1)]]:[]),["Age",r=>r.p.age],["Level",r=>r.p.lv||"–"],["Position",r=>r.p.pos],["Plate appearances",r=>r.p.s?.[0]??"–"],
     ["AVG",c("avg",p=>p.s[3],d3)],["OBP",c("obp",p=>p.s[4],d3)],["SLG",c("slg",p=>p.s[5],d3)],["OPS",c("ops",p=>p.s[4]+p.s[5],d3)],["ISO",c("iso",p=>p.a?.[0],d3)],["Home runs",c("hr",p=>p.s[1]/p.s[0],(v,p)=>p.s[1])],["Steals",c("sb",p=>p.s[2]/p.s[0],(v,p)=>p.s[2])],["Steal success",c("sbp",p=>p.a?.[10],pc)],
     ["Strikeouts",c("k",p=>p.s[6],pc)],["Walks",c("bb",p=>p.s[7],pc)],["Contact",c("contact",p=>p.a?.[3],pc)],["Hitting vs league",c("hit",p=>p.s[9],v=>v)],["Line drives",c("ld",p=>p.a?.[7],pc)],["Exit velocity",r=>r.p.x?r.p.x[0][2].toFixed(1):"–"],["Hard-hit",r=>r.p.x?pc(r.p.x[0][3]):"–"]];
   d.className="big-d";d.innerHTML=`${X}<h2 id="dT">Compare</h2><div class="wide-t"><table class="cmp"><tr><th></th>${R.map(r=>`<th><b>${esc(r.p.n)}</b><br><small>${esc(r.p.org)}</small></th>`).join("")}</tr>${T.map(([t,f])=>`<tr><th>${t}</th>${R.map(r=>`<td>${f(r)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Colors compare each player with their own league.</p><div class="row"><button class="ghost" id="x">Close</button></div>`;
@@ -411,14 +426,14 @@ function open(id){
   const contact=p.x?p.x.map(r=>`<h3>Quality of contact, ${r[0]==="A"?"Single-A":"Triple-A"}</h3><table><tr><th>Balls in play</th><td>${r[1]}</td></tr>${M.HIT.map(([k,t],i)=>`<tr><th>${t}</th><td>${paintAt(M.standing(stats.cuts,[["x"+r[0],1]],k,r[i+2]),FX[i](r[i+2]))}</td></tr>`).join("")}</table>`).join("")+`<p class="note">From Baseball Savant, which tracks only Triple-A and part of Single-A in the minors. Shown only; it doesn't move the price.</p>`:"";
   const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f,c],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${c?S(c,A[i],f(A[i])):f(A[i])}</td></tr>`).join("")}</table>`:"";
   // What each skill adds to or takes off the owner's model's price.
-  const moves=which!=="list"&&p.d&&s?`<h3>What moves this price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill.</p>`:"";
+  const moves=M.weighable(p)&&s?`<h3>What moves the ${esc(mine())} price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill, or with no draft slot, favored position or big-market team.</p>`:"";
   const lgs=(p.lg||[]).map(([k])=>M.LEAGUES[k]).filter(Boolean),season=s?`<h3>${p.yr} season</h3><p class="note">Colors compare with hitters in the ${esc(lgs.join(", "))} (${M.LEAGUE_PA}+ plate appearances).</p>`:"";
   const rt=v=>v.score==null?"":` · ${v.score.toFixed(1)} ${v.action}`;
   $("dlg").innerHTML=`${X}<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}<br>${p.out?"<b>Not with a team:</b> released, a free agent or retired, so $1 at most. ":""}${p.b>0?`1st Bowman auto: ${p.b}.`:p.b<0?`1st Bowman card: ${-p.b}, no auto found.`:"No 1st Bowman auto found."}</p>
-<div class="big"><div><span>Price</span><b>${usd(r.price)}</b></div><div><span>Expected</span><b>${usd(r.fair)}</b></div><div><span>Rating</span><b>${r.score==null?"–":r.score.toFixed(1)}</b></div></div>${rate(r)}
-<table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.fair)}${rt(r)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
+<div class="big"><div><span>Market</span><b>${usd(r.price)}</b></div><div><span>G&amp;G</span><b>${usd(a.fair)}</b></div>${boss()?`<div><span>${esc(abbr())}</span><b>${r.e?"":"~"}${usd(b.fair)}</b></div>`:""}</div>
+<table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.g.fair)}${rt(r.g)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]&&!prices[id].n?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
-<p class="note">${prices[id]?`${prices[id].n?`Middle of the last ${prices[id].n} sales found`:"Your price from"} ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>`:`<div class="row"><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>`}<div id="hist"></div>${ladder(r.fair)}
+<p class="note">${prices[id]?`${prices[id].n?`Middle of the last ${prices[id].n} sales found`:"Your price from"} ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>`:`<div class="row"><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>`}<div id="hist"></div>${ladder(r.g.fair)}
 ${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${contact}${trends}${adv}<h3>Year by year</h3><div id="career" class="wide-t"><p class="note">Loading…</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><a class="btn" href="/player?id=${p.id}">Player page</a><button class="ghost" id="x">Close</button></div>`;
   $("dlg").className="";$("x").onclick=()=>$("dlg").close();
   $("cb").onclick=()=>{tray=tray.includes(id)?tray.filter(x=>x!==id):[...tray,id].slice(-4);drawTray();open(id)};

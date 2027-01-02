@@ -132,11 +132,11 @@ test("friends and guests see the G&G score only, and can change nothing", async 
   const t = await makeGuestToken(e, g), as = (m, path, body) => call(e, m, path, body, t);
   await call(e, "PUT", "?part=setup", { model, list: { 1: { f: 150, p: 99 } }, listBy: "Someone" });
   await call(e, "PUT", "?part=stats", { at: 5, season: 2026, players: [{ id: 1, v: 9, m: 1 }, { id: 2, v: 3, m: 4 }] });
-  await call(e, "PUT", "?part=weights", { gg: [1, 2, 1, 1, 1, 1], versions: [{ name: "Secret", w: [1, 1, 1, 1, 1, 0] }] });
+  await call(e, "PUT", "?part=weights", { gg: W({ 1: 2 }), versions: [{ name: "Secret", w: W({ 6: 0 }) }] });
   await call(e, "PUT", "?part=history", { rows: { 1: [1, 20, 77, 99] }, calls: [[1, "list", 5, 99, 300]] });
   await call(e, "POST", "", { id: 2, price: 30 }); await call(e, "POST", "", { id: 1, watch: true, target: 12 });
   const got = await as("GET", "");
-  assert.deepEqual(got.stats.players, [{ id: 2, m: 4 }, { id: 1, m: 1 }]); assert.equal(got.prices[2].p, 30); assert.deepEqual(got.weights, { gg: [1, 2, 1, 1, 1, 1], versions: [] });
+  assert.deepEqual(got.stats.players, [{ id: 2, m: 4 }, { id: 1, m: 1 }]); assert.equal(got.prices[2].p, 30); assert.deepEqual(got.weights, { gg: W({ 1: 2 }), versions: [] });
   const seen = JSON.stringify(got, (k, v) => k === "at" ? 0 : v);                 // a time can hold any digits
   for (const word of ["Someone", "Secret", "150", "99", "target"]) assert.ok(!seen.includes(word), word);
   assert.deepEqual((await as("GET", "?part=history&id=1")).days.map((d) => d.slice(1)), [[1, 20]]);
@@ -146,12 +146,12 @@ test("friends and guests see the G&G score only, and can change nothing", async 
   const mv = await as("GET", "?part=moves");
   assert.deepEqual([mv.up, mv.down], [[{ id: 77, rank: 3, was: 9 }], []]);
   for (const b of [{ id: 1, price: 5 }, { look: "Some Body" }, { id: 1, watch: true }]) assert.equal((await as("POST", "", b)).status, 403);
-  assert.equal((await as("PUT", "?part=weights", { gg: [1, 1, 1, 1, 1, 1], versions: [] })).status, 403);
+  assert.equal((await as("PUT", "?part=weights", { gg: M.EVEN, versions: [] })).status, 403);
 });
 
 test("weights, watched players, sold prices and the track record are kept", async () => {
   const e = { ADMIN_PASSWORD: "pw", DB: d1() };
-  for (const gg of [[1, 1, 1], [1, 1, 1, 1, 1, 9], "x"]) assert.equal((await call(e, "PUT", "?part=weights", { gg, versions: [] })).status, 400);
+  for (const gg of [[1, 1, 1], W({ 5: 99 }), "x"]) assert.equal((await call(e, "PUT", "?part=weights", { gg, versions: [] })).status, 400);
   await call(e, "POST", "", { id: 1, sold: { price: 20, n: 4 } }); await call(e, "POST", "", { id: 1, price: 25 });
   assert.equal((await call(e, "GET", "")).prices[1].p, 25, "typed wins"); assert.equal((await call(e, "POST", "", { id: 1, price: null })).price.p, 20);
   await call(e, "POST", "", { id: 1, watch: true, target: 15 }); await call(e, "POST", "", { seen: { 1: 1 } });
@@ -161,10 +161,22 @@ test("weights, watched players, sold prices and the track record are kept", asyn
   const r = M.trackRecord(calls, { 1: { p: 30, at: Date.now() + 1e6 } }, "gg"); assert.equal(r.rose, 1); assert.equal(+r.average.toFixed(2), 0.5);
 });
 
+// Ten weights, all 1 but these; and what ten skills (then hitting and age together) add to one player.
+const W = (o) => M.EVEN.map((x, i) => o[i] ?? x), D = [50, 20, 0, 0, 0, 10, 100, 30, 5, 25, 200];
+test("weights show as percentages that add up to 100, and setting one moves the rest together", () => {
+  const P = [{ d: D, s: [400] }, { d: [-20, 10, 5, 8, -5, 0, -30, 0, 0, 0, -44], s: [300] }, { d: D.map(() => 900), s: [20] }], r = M.reach(P), q = M.shares(M.EVEN, r), sum = (L) => L.reduce((a, b) => a + b, 0);
+  assert.equal(Math.round(sum(q)), 100);
+  const w = M.setShare(q, 1, q[1] + 10, r), q2 = M.shares(w, r);
+  assert.ok(Math.abs(sum(q2) - 100) < 1e-9); assert.ok(Math.abs(q2[1] - q[1] - 10) < 0.05); assert.ok(Math.abs(q2[0] / q2[6] - q[0] / q[6]) < 0.01, "the rest keep their proportions");
+  assert.ok(M.sameWeights(M.setShare(q2, 1, q[1], r), M.EVEN), "putting it back gives the original");
+  assert.equal(M.setShare(q, 1, 0, r)[1], 0);
+  assert.deepEqual(M.cleanWeights([1, 2, 1.5, 1, 1, 0]), [1, 2, 1.5, 1.5, 1, 1, 0, 1, 1, 1], "six older weights carry over"); assert.equal(M.cleanWeights([1, 1]), null);
+});
 test("weights scale what a skill adds, and even weights change nothing", () => {
-  const p = { id: 1, m: 5, d: [50, 20, 0, 0, 10, 100, 200] };
-  assert.equal(M.weighted(p, M.EVEN), 5); assert.ok(M.weighted(p, [1, 2, 1, 1, 1, 1]) > 5); assert.ok(M.weighted(p, [1, 1, 1, 1, 1, 0]) < 5);
-  assert.equal(M.driven(p, 1, [1, 2, 1, 1, 1, 1]), 44); assert.equal(M.driven(p, 1, [1, 0, 1, 1, 1, 1]), 0);
+  const p = { id: 1, m: 5, d: D };
+  assert.equal(M.weighted(p, M.EVEN), 5); assert.ok(M.weighted(p, W({ 1: 2 })) > 5); assert.ok(M.weighted(p, W({ 6: 0 })) < 5);
+  assert.equal(M.driven(p, 1, W({ 1: 2 })), 44); assert.equal(M.driven(p, 1, W({ 1: 0 })), 0);
+  assert.equal(M.weighted({ id: 2, m: 5, d: [50, 20, 0, 0, 10, 100, 200] }, W({ 1: 2 })), 5, "saved before the skills were split: weights wait for the next pull");
 });
 
 test("a career line has one row per season and level", () => {
@@ -188,8 +200,8 @@ test("someone released or only on a team outside MLB is out, and worth a dollar 
   assert.equal(M.gone({ rosterEntries: [e("RL", club, false, "2026-03-20"), e("A", club, true, "2026-05-01")] }), false, "signed again");
   assert.equal(M.gone({ rosterEntries: [e("FA", club, false, "2025-11-06"), e("A", { id: 668, parentOrgId: 11 }, true, "2026-04-01")] }), true, "Mexican League");
   assert.equal(M.gone({ rosterEntries: [] }), false); assert.equal(M.gone({}), false); assert.equal(M.gone({ mlbDebutDate: "2020-01-01", rosterEntries: [e("FA", { id: 145 }, false, "2026-10-29")] }), false);
-  const p = { id: 1, out: 1, v: 2.4, m: 2.3, d: [50, 20, 0, 0, 10, 100, 200] };
-  for (const w of [true, false, [2, 2, 2, 2, 2, 2]]) assert.ok(M.view(p, { adj: 1 }, null, w).fair <= 1);
+  const p = { id: 1, out: 1, v: 2.4, m: 2.3, d: D };
+  for (const w of [true, false, M.EVEN.map(() => 2)]) assert.ok(M.view(p, { adj: 1 }, null, w).fair <= 1);
 });
 
 test("the year of a 1st Bowman auto comes from the checklists", () => {

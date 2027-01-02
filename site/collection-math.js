@@ -1,6 +1,6 @@
 // The thinking behind /collection: reading the owner's spreadsheet, pricing a card with the ranker's model, and telling
 // which card a sale was. Runs in the browser (and in tests/collection.test.js).
-import { nameKey, view } from "./ranker-math.js?v=660d7cb6";
+import { nameKey, view } from "./ranker-math.js?v=87b3119a";
 
 const plain = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const spaced = (s) => " " + plain(s).replace(/\b(jr|sr|ii|iii)\b\.?/g, " ").replace(/['’.]/g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
