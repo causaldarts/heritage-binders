@@ -9,7 +9,6 @@ import { ebayProblem, sellerListings, sellerSports, sportFromTitle } from "../_l
 import { ebayUserId, ownShopListings } from "../_lib/consign.js";
 
 const CACHE_KEY = "shop/listings";
-const SELLER_KEY = "shop/seller";
 const LOCK_KEY = "shop/refreshing";
 const FRESH = 10 * 60e3;
 const USABLE = 24 * 36e5;   // a list older than this is too old to show while refreshing: wait for eBay instead
@@ -25,11 +24,7 @@ async function claimRefresh(env) {
 
 async function sellerName(env) {
   if (env.EBAY_SELLER) return String(env.EBAY_SELLER).trim();
-  const saved = await getDoc(env, SELLER_KEY);
-  if (saved?.name) return saved.name;
-  const name = await ebayUserId(env).catch(() => "");
-  if (name) await putDoc(env, SELLER_KEY, { name, at: Date.now() });
-  return name;
+  return ebayUserId(env).catch(() => "");
 }
 
 // Only what the page shows: no seller feedback, location or watcher counts.

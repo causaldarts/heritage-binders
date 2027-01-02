@@ -187,13 +187,23 @@ async function act(body,msg){
 }
 function alertBox(m){const el=document.querySelector("#form .err");if(el&&$("dlg").open){el.textContent=m;el.hidden=false}else{flash="!"+m;render()}}
 
+// eBay switches off its old connection in June 2027; the new one needs a sign-in with two more read-only permissions.
+// If eBay refuses them, each try asks for less: everything, then without purchases, then the original set.
+const LESS={all:"sell",sell:"old"},tried=()=>{try{return localStorage.getItem("ggEbayTry")||""}catch{return ""}},setTried=m=>{try{m?localStorage.setItem("ggEbayTry",m):localStorage.removeItem("ggEbayTry")}catch{}};
+function lessBtn(){const n=LESS[tried()];return n?`<button class="ghost sm" id="less" data-mode="${n}">${n==="sell"?"eBay refused? Try without purchases":"Still refused? Use the old permissions"}</button>`:""}
+function newLine(e){
+  const say=(c,what)=>!c||!c.at?`${what}: not checked yet`:c.ok?`${what}: ready, all ${c.n} match`:`${what}: not matching yet (${esc(c.note||"no answer")})`;
+  const c=e.checks||{};
+  return `New eBay connection. ${say(c.listings,"Listings")}. ${e.mode==="all"?say(c.buys,"Purchases"):"Purchases: no permission from eBay"}.`;
+}
 function syncBox(){
   const e=D.ebay;
   if(e.setup)return `<div class="box"><b>eBay sync isn't set up yet.</b> <span class="muted">${esc(e.setup)}. Until then you can still add cards and record sales by hand.</span></div>`;
-  if(!e.connected)return `<div class="box sync"><span class="dot off"></span><span><b>eBay not connected.</b> <span class="muted">Sign in once so sales and fees fill in on their own.</span></span><span style="flex:1"></span><button class="gold" id="connect">Connect eBay</button></div>`;
+  if(!e.connected)return `<div class="box sync"><span class="dot off"></span><span><b>eBay not connected.</b> <span class="muted">Sign in once so sales and fees fill in on their own.</span></span><span style="flex:1"></span>${lessBtn()}<button class="gold" id="connect">Connect eBay</button></div>`;
   // eBay no longer accepts the saved sign-in (password changed, app access removed, or new eBay keys): sign in again.
-  if(/sign-in failed|refresh token|invalid_grant/i.test(e.error||""))return `<div class="box sync"><span class="dot off"></span><span><b>eBay needs you to sign in again.</b> <span class="muted">eBay stopped accepting the saved sign-in, so sales aren't updating. Signing in again keeps every card, friend and payout.</span></span><span style="flex:1"></span><button class="gold" id="connect">Reconnect eBay</button></div>`;
-  return `<div class="box sync"><span class="dot${e.error?" off":""}"></span><span><b>eBay connected.</b> <span class="muted">${e.lastSync?"Checked "+ago(e.lastSync):"Not checked yet"}${e.error?" · last try failed: "+esc(e.error):""}</span></span><span style="flex:1"></span><button class="ghost sm" id="syncNow">Check now</button></div>`;
+  if(/sign-in failed|refresh token|invalid_grant/i.test(e.error||""))return `<div class="box sync"><span class="dot off"></span><span><b>eBay needs you to sign in again.</b> <span class="muted">eBay stopped accepting the saved sign-in, so sales aren't updating. Signing in again keeps every card, friend and payout.</span></span><span style="flex:1"></span>${lessBtn()}<button class="gold" id="connect">Reconnect eBay</button></div>`;
+  const move=e.mode?"":`<div class="box sync"><span><b>Update your eBay sign-in before June 30.</b> <span class="muted">eBay is switching off the connection this site uses. Sign in once more to allow the new one: it can only read your listings and purchases. Nothing changes until it matches the old one.</span></span><span style="flex:1"></span>${lessBtn()}<button class="gold" id="connect">Update sign-in</button></div>`;
+  return move+`<div class="box sync"><span class="dot${e.error?" off":""}"></span><span><b>eBay connected.</b> <span class="muted">${e.lastSync?"Checked "+ago(e.lastSync):"Not checked yet"}${e.error?" · last try failed: "+esc(e.error):""}${e.mode?"<br>"+newLine(e):""}</span></span><span style="flex:1"></span><button class="ghost sm" id="syncNow">Check now</button></div>`;
 }
 function ph(img){return `<div class="ph">${img?`<img src="/api/img?u=${encodeURIComponent(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`:"No photo"}</div>`}
 function itemsOf(id){return D.items.filter(i=>i.friendId===id)}
@@ -201,7 +211,7 @@ function itemsOf(id){return D.items.filter(i=>i.friendId===id)}
 function render(){
   $("addFriendBtn").hidden=false;
   const p=new URLSearchParams(location.search);
-  if(p.get("ebay")){const s=p.get("ebay");flash=s==="connected"?"eBay connected. Your listings and sales are loading.":"!eBay sign-in "+(s==="declined"?"was cancelled.":s==="expired"?"took too long. Try again.":"failed: "+(p.get("why")||""));history.replaceState(null,"","/consign")}
+  if(p.get("ebay")){const s=p.get("ebay");if(s==="connected")setTried("");flash=s==="connected"?"eBay connected. Your listings and sales are loading.":"!eBay sign-in "+(s==="declined"?"was cancelled.":s==="scope"?"was refused: eBay didn't allow one of the new permissions. Use the other button to ask for less.":s==="expired"?"took too long. Try again.":"failed: "+(p.get("why")||""));history.replaceState(null,"","/consign")}
   const f=fid&&D.friends.find(x=>x.id===fid);if(!f)fid=null;
   const inboxN=D.inbox.filter(e=>e.state!=="sold").length;
   let h=(flash?`<p class="${flash[0]==="!"?"err":"ok"}">${esc(flash.replace(/^!/,""))}</p>`:"")+syncBox();
@@ -589,7 +599,8 @@ function wire(){
   if($("link"))$("link").onclick=async()=>{const w=$("who").value;if(!w)return alertBox("Pick a friend first");if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"assign",friendId:w,ebayIds:[...picked]},`Moved ${n} to ${friendName(w)}.`))picked.clear(),render()};
   if($("saveRules"))$("saveRules").onclick=()=>{const rules={};q("[data-rule]",s=>rules[s.dataset.rule]=s.value||null);act({action:"setRules",rules},"Sport rules saved. They apply to new listings and to your cards here on the next eBay check.")};
   if($("hide"))$("hide").onclick=async()=>{if(!picked.size)return alertBox("Tick at least one listing");const n=picked.size;if(await act({action:"hide",ebayIds:[...picked]},`Kept ${n} as yours.`))picked.clear(),render()};
-  if($("connect"))$("connect").onclick=async()=>{try{location.href=(await api("/api/consign/ebay-connect")).url}catch(e){alertBox(e.message)}};
+  const go=m=>async()=>{try{const u=(await api("/api/consign/ebay-connect?mode="+m)).url;setTried(m);location.href=u}catch(e){alertBox(e.message)}};
+  if($("connect"))$("connect").onclick=go("all");if($("less"))$("less").onclick=go($("less").dataset.mode);
   if($("taxYear"))$("taxYear").onchange=e=>{taxYear=+e.target.value;render()};
   if($("taxCsv"))$("taxCsv").onclick=taxCsv;
   if($("syncNow"))$("syncNow").onclick=e=>{e.target.disabled=true;e.target.textContent="Checking…";load(true)};
