@@ -203,6 +203,11 @@ search, Auctions / Buy It Now and sort. Each card opens the eBay listing. Linked
 10 minutes. After that, visitors still get the saved list at once while it refreshes, and the page swaps in the new one;
 if eBay is down it shows the last good list.
 
+**Buy on CollX.** A green bar at the top asks buyers to use CollX for batch deals and lower fees. Tapping it
+switches every card link (and the store button) to CollX for that visit; eBay stays the default. CollX has no way
+for the site to look up a single card, so a card opens the CollX store's For sale list (by sport for baseball and
+basketball), not that card's own page.
+
 **Featured cards.** Signed in as the owner (same sign-in as `/consign`), open `/shop` and tap *Edit featured*,
 then tap cards in the list to add or remove them (up to 12) and use the arrows to reorder. *Save* shows them at
 once in a Featured row at the top of `/shop` and above *Just listed* on the homepage. Cards that sell or end drop

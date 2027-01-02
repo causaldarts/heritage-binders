@@ -85,6 +85,15 @@ h1{margin:0;font:700 clamp(2.6rem,7vw,4rem)/.9 var(--cond);text-transform:upperc
 @keyframes sh{to{background-position:-200% 0}}
 footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:40px;padding-top:12px;border-top:3px solid var(--navy);font:600 .95rem var(--cond);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 footer a{color:var(--navy);text-decoration:none}
+/* CollX switch */
+.cx{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 14px;margin:0 0 16px;padding:10px 14px;background:#e6efe9;border:1px solid #9fbba9;border-left:6px solid var(--green);border-radius:10px;font-weight:600;color:var(--green)}
+.cx p{margin:0;text-align:center}
+.cx .btn{background:var(--green)}
+.cx.on{background:var(--green);color:#f3ebda;border-color:var(--green)}
+.cx.on .btn{background:#f3ebda;color:var(--green)}
+.cx-mode .card{border-top-color:var(--green)}
+.cx-mode .view{color:var(--green)}
+.cx-mode #storeBtn{background:var(--green)}
 /* featured */
 .feat{margin:0 0 22px}
 .feat-head{display:flex;align-items:center;gap:10px;margin:0 0 10px}
@@ -158,10 +167,11 @@ footer a{color:var(--navy);text-decoration:none}
   <nav aria-label="Elsewhere">
     <a class="btn ghost" href="/heritage">Binders</a>
     <a class="btn ghost" href="https://www.instagram.com/gavel_and_glove/" rel="noopener" aria-label="Instagram">IG<span>&nbsp;@gavel_and_glove</span></a>
-    <a class="btn red" href="https://www.ebay.com/str/mythicdugout" rel="noopener">eBay<span>&nbsp;store</span></a>
+    <a class="btn red" id="storeBtn" href="https://www.ebay.com/str/mythicdugout" rel="noopener">eBay<span>&nbsp;store</span></a>
   </nav>
 </header>
 <main>
+  <div class="cx" id="cx"><p id="cxText">Please buy on CollX for batch deals and lower fees</p><button type="button" class="btn" id="cxBtn" aria-pressed="false">Shop on CollX</button></div>
   <div class="hero">
     <div><h1>For Sale</h1><p class="kick">Modern baseball &amp; more</p></div>
     <span class="count" id="count" aria-live="polite"></span>
@@ -251,13 +261,13 @@ function card(it){
   const l=it.auction&&it.endsAt?left(it.endsAt):null;
   const ship=it.shipping===0||it.shipType==="FREE"?`<span class="free">Free shipping</span>`:it.shipping!=null?"+"+money(it.shipping,it.currency)+" ship":it.shipType==="CALCULATED"?"+ shipping":"";
   const sub=it.auction?(it.bids?it.bids+" bid"+(it.bids==1?"":"s"):"No bids yet")+(it.binPrice?" · BIN "+money(it.binPrice,it.currency):""):(it.condition||"");
-  return `<a class="card${it.auction?" auc":""}${picks&&picks.includes(lid(it.id))?" on":""}" data-id="${esc(lid(it.id))}" href="${esc(it.url)}" rel="noopener" target="_blank" aria-label="${esc(it.title)}, ${money(it.price,it.currency)}, view on eBay">
+  return `<a class="card${it.auction?" auc":""}${picks&&picks.includes(lid(it.id))?" on":""}" data-id="${esc(lid(it.id))}" href="${esc(linkOf(it))}" rel="noopener" target="_blank" aria-label="${esc(it.title)}, ${money(it.price,it.currency)}, view on ${collx?"CollX":"eBay"}">
     <div class="ph">${img}<span class="tag${it.auction?" auc":""}">${it.auction?"Auction":"Buy It Now"}</span>${it.bestOffer?`<span class="tag offer">Offers</span>`:""}${isNew(it)?`<span class="tag new">New</span>`:""}<span class="star" aria-hidden="true">★</span></div>
     <div class="body">
       <div class="title">${esc(it.title)}</div>
       ${l?`<span class="left ${l.c}" data-end="${esc(it.endsAt)}">${l.t}</span>`:""}
       <div class="foot"><span class="price">${money(it.price,it.currency)}</span><span class="meta">${esc(sub)}${sub&&ship?"<br>":""}${ship}</span></div>
-      <span class="view">View on eBay ›</span>
+      <span class="view">View on ${collx?"CollX":"eBay"} ›</span>
     </div></a>`;
 }
 
@@ -286,6 +296,20 @@ function trouble(){
   grid.innerHTML=`<div class="empty" style="grid-column:1/-1"><p>The listings didn't load just now. Everything for sale is also in the eBay store.</p><a class="btn red" href="${STORE}" rel="noopener">Open the eBay store</a></div>`;
 }
 
+// ---------- Buy on CollX ----------
+// Every card is also listed on CollX. The banner switches every card link to CollX for this visit; eBay stays the default.
+// CollX gives no way to look a card up from here, so a card opens the CollX store (For sale, by sport where CollX has it).
+const CX_STORE="https://collx.app/MythicDugout", CX_SPORTS=new Set(["baseball","basketball"]);
+let collx=false;try{collx=sessionStorage.getItem("gg-collx")==="1"}catch(e){}
+const linkOf=it=>!collx?it.url:CX_STORE+"?listed=1"+(CX_SPORTS.has(sportOf(it))?"&category="+sportOf(it):"");
+function cxMode(){
+  $("#cx").classList.toggle("on",collx);document.body.classList.toggle("cx-mode",collx);
+  $("#cxBtn").setAttribute("aria-pressed",collx);$("#cxBtn").textContent=collx?"Back to eBay":"Shop on CollX";
+  $("#cxText").textContent=collx?"Cards now open our CollX store. Bundle a few for a batch deal.":"Please buy on CollX for batch deals and lower fees";
+  const b=$("#storeBtn");b.href=collx?CX_STORE:STORE;b.innerHTML=collx?"CollX<span>&nbsp;store</span>":"eBay<span>&nbsp;store</span>";
+}
+$("#cxBtn").addEventListener("click",()=>{collx=!collx;try{sessionStorage.setItem("gg-collx",collx?"1":"0")}catch(e){}cxMode();draw();drawFeat()});
+cxMode();
 grid.innerHTML=Array.from({length:8},()=>`<div class="skel"></div>`).join("");
 fetch("/api/shop",{...(OWNER?{cache:"no-store"}:{}),...(AbortSignal.timeout?{signal:AbortSignal.timeout(20000)}:{})}).then(r=>r.json()).then(d=>{
   grid.setAttribute("aria-busy","false");
