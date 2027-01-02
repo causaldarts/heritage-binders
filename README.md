@@ -9,7 +9,7 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/shop`: For Sale, a public grid of every card listed on eBay right now (each links to its eBay listing).
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
-- `/ranker`: owner only. Hitter prospect ranker for 1st Bowman autos.
+- `/ranker`: owner; friends and guests view only. Hitter prospect ranker for 1st Bowman autos.
 - `/collection`: owner only. The inventory: every card from its first photo to its sale (to list, listed, keeping, sold), what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
 - `/cards`: forwards to `/collection#tolist`, where the photo library's cards now are.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
@@ -46,22 +46,33 @@ binder page only downloads the cards on it.
   Optional: `COMPSNIPER_API_KEY`, `COMPSNIPER_FRIEND_DAILY` (lookups a day for each consignment friend, 50),
   `COMPSNIPER_GUEST_DAILY` (lookups a day shared by everyone with a guest code, 100), `OWNER_2FA` = `off` (see below).
 
-## Prospect ranker (`/ranker`, owner only)
+## Prospect ranker (`/ranker`)
 - **Stats** come from MLB's free Stats API (`statsapi.mlb.com`, no key), straight into the browser: two seasons of minor-league
   hitting plus six drafts. *Update stats* pulls them; in season a visit does it by itself once a day. The scored result is kept in D1.
 - **Who is in it:** every minor-league hitter who batted this season or was just drafted (about 3,400). Pitchers and players who
   have reached the majors are left out unless they're on the list or have a price. A misspelled name offers the closest ones.
-- **Two models**, switched at the top; the whole screen turns blue or gold to say which is on. *My model* (`mine` in the setup
+- **Two models**, switched at the top; the whole screen turns blue or gold to say which is on. *G&G score* (`mine` in the setup
   file) prices everyone from stats alone, with a minimum weight on power, walks, strikeouts, whiffs and steals. The other (`model`, labelled
   with the file's `listBy`) is trained to line up with a rankings list the owner follows, and adds back each listed player's gap to it,
   so those ratings equal the list's. In both, more power, walks or steals, or fewer strikeouts or
   whiffs, can never lower a price.
+- **Who sees what:** friends and guests get the G&G score only, view only (`shared` in `functions/api/ranker.js`). The rankings list, its
+  prices, the model that follows it, saved versions, watched players and the track record go to the owner alone.
+- **Weights:** the G&G score is locked. Sliders (0x to 2.5x a skill, `weighted`) try other weights on the spot, turn the screen purple and show
+  how many spots each player moved. They can be saved as named versions; changing the G&G score itself takes an unlock.
+- **History:** the day's ranks and prices are saved when the owner opens the page (`recordDay`, table `ranker_history`; after 90 days only
+  Mondays stay). The first time a player rates 4.5 or better at a price goes in `ranker_calls`, and *Track record* scores those
+  against later prices.
+- **Price my top 50** makes one CompSniper request a player and takes the middle of the newest clean base-auto sales (`baseAutoPrice`; at
+  least two in 120 days). Typed prices always win.
 - **Colors** put a stat on a red-to-green scale against hitters with 60+ plate appearances in the player's own league
   (`leagueCuts`, `standing`); two leagues are weighed by playing time.
 - **Two lists:** by expected price, and by best buy (needs a price, except when a search names someone without one).
 - **Team:** a model can add to a team's players (`model.teams`). Six big-market teams do, because the list pays more for them.
 - **30-day trend and advanced stats** are shown on each player and can be filtered, but don't move the expected price: tested
   against the list, they made the match worse. A trend needs 40 plate appearances in both windows and a 150-point OPS move.
+- **Quality of contact** (exit velocity, hard-hit, barrels, expected wOBA) comes from Baseball Savant's public file, which tracks only
+  Triple-A and the Florida State League. Shown, never priced; if Savant doesn't answer, the pull goes on without it.
 - **Rating** = `3 + 2 x (fair value / price - 1)`, held between 2.0 and 5.0 (`site/ranker-math.js`).
 - The model and the list are **not in this repo** (it's public). The owner loads them on the page once (`ranker/setup` in D1); a new
   rankings workbook can be loaded the same way.

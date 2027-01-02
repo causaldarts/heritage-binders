@@ -1,6 +1,6 @@
 // The thinking behind /collection: reading the owner's spreadsheet, pricing a card with the ranker's model, and telling
 // which card a sale was. Runs in the browser (and in tests/collection.test.js).
-import { nameKey, view } from "./ranker-math.js?v=5712797c";
+import { nameKey, view } from "./ranker-math.js?v=13b4bfb3";
 
 const plain = (s) => String(s ?? "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 const spaced = (s) => " " + plain(s).replace(/\b(jr|sr|ii|iii)\b\.?/g, " ").replace(/['’.]/g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
@@ -49,6 +49,9 @@ const TIMES = {
 const LIKE = { "mojo": "base", "purple mojo": "purple", "blue mojo": "blue raywave", "aqua mojo": "blue raywave", "green mojo": "green reptilian", "gold mojo": "gold mini-diamond", "orange mojo": "orange shimmer",
   "black mojo": "black reptilian", "red mojo": "red reptilian", "aqua": "mini-diamond", "yellow x-fractor": "yellow" };
 const BY_SERIAL = { 499: "refractor", 250: "purple", 150: "blue", 99: "green", 75: "yellow", 50: "gold", 25: "orange", 10: "black", 5: "red", 1: "superfractor" };
+// The price ladder for one player: [name, print run, [Bowman, Bowman Chrome, Bowman Draft] prices] from a base auto's price.
+const RUNGS = [["Refractor", "/499", "refractor"], ["Purple", "/250", "purple"], ["Blue", "/150", "blue"], ["Green", "/99", "green"], ["Yellow", "/75", "yellow"], ["Gold", "/50", "gold"], ["Orange", "/25", "orange"], ["Black", "/10", "black"], ["Red", "/5", "red"], ["Superfractor", "1/1", "superfractor"]];
+export const ladder = (base) => RUNGS.map(([name, run, k]) => [name, run, [0, 1, 2].map((i) => TIMES[k][i] ? base * TIMES[k][i] : null)]);
 const RELEASE = ["Bowman", "Bowman Chrome", "Bowman Draft"];
 export function parallelOf(r) {
   const marks = [...r.marks], color = COLORS.find((c) => r.marks.has(c)), finish = marks.find((m) => !COLORS.includes(m));
@@ -72,6 +75,21 @@ export function modelValue(card, ranker) {
   if (!plainBase && !row) return { p, why: label ? `No going rate for a ${label} against a base auto.` : "Can't tell which parallel this is." };
   const near = plainBase ? 1 : row[rel] ?? row.filter(Boolean)[0];
   return { p, base, times: near, label, like, release: RELEASE[rel], graded: !!r.grade, value: Math.round(base * near * 100) / 100 };
+}
+// What a raw base 1st Bowman Chrome auto sells for, from a search's sold listings ([{ title, price, date }]): the median of the
+// newest five in the last 120 days that can only be that card. null with fewer than two.
+export function baseAutoPrice(sales, name, now = Date.now()) {
+  const who = spaced(name).trim();
+  const L = sales.filter((s) => {
+    const day = Date.parse(s.date || ""), t = spaced(s.title);
+    if (!(s.price > 0) || (day && now - day > 120 * 864e5) || !t.includes(" " + who + " ") || / (lot|lots|break|reprint|custom|digital|redemption|psa|bgs|sgc|cgc|tag|beckett|graded) /.test(t)) return false;
+    const r = read(s.title, name);
+    if (!r.auto || r.grade || r.serial || r.refractor || r.marks.size || !(/ bowman /.test(r.t) || /^(b?cpa|b?cda)/.test(r.code))) return false;
+    return (r.chrome || /^(b?cpa|b?cda)/.test(r.code)) && !/ (best|sterling|platinum|inception|university|u|paper|retail|mega|insert|topps) /.test(r.t);
+  }).sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0)).slice(0, 5);
+  if (L.length < 2) return null;
+  const p = L.map((s) => s.price).sort((a, b) => a - b), m = p.length >> 1;
+  return { price: Math.round((p.length % 2 ? p[m] : (p[m - 1] + p[m]) / 2) * 100) / 100, n: L.length, sales: L };
 }
 // Ranker answers -> something findPlayer can look names up in.
 export function readyRanker(j) {
