@@ -201,26 +201,30 @@ export function predict(model, f, org) {
   return model.a + model.b * y + (model.teams?.[org] || 0);
 }
 
-// What each skill does to the price, in percent: the price with it against the price if it were average (or, for the last three,
-// if the player had no draft slot, no favored position, no favored team).
-const HITTING = 0, AGE = 6, N = 10;
+// What each skill does to the price, in percent: the price with it against the price if it were average (or, for the last four,
+// if the player had no draft slot, no favored position, no favored team, no place on a prospect ranking).
+const HITTING = 0, AGE = 6, RANKS = 10, N = 11;
 export const DRIVERS = [["Overall hitting", ["wrc", "pwrc", "gapw"]], ["Power (ISO)", ["iso", "piso"]], ["Walks", ["bb", "pbb"]], ["Strikeouts", ["k", "pk"]], ["Swings and misses", ["sw", "psw"]], ["Steals", ["sb", "psb"]], ["Age for the level", ["gap", "pgap", "gapw"]],
-  ["Draft slot and bonus", ["dpick", "drank", "bonus", "new", "old", "nr"]], ["Position", ["mid", "c"]], ["Big-market team", []]];
+  ["Draft slot and bonus", ["dpick", "drank", "bonus", "new", "old", "nr"]], ["Position", ["mid", "c"]], ["Big-market team", []], ["Prospect rankings", []]];
+// Public prospect rankings come with the setup file: { lists: [{ name, date, of, b }], at: { id: [rank on each list, 0 if not on it] } }.
+// A player on none of them gets nothing. Higher up counts for more, and b says how much each list counts.
+export const rankLift = (ranks, id) => (ranks?.at[id] || []).reduce((n, r, i) => n + (r ? ranks.lists[i].b * Math.log(1.5 * ranks.lists[i].of / r) : 0), 0);
 // One more number at the end: hitting and age taken out together, because each player's two overlap (hitting while young).
-export function drivers(model, f, org) {
+export function drivers(model, f, org, lift = 0) {
   const v = predict(model, f, org), change = (x) => Math.round((Math.exp(x) - 1) * 1000) / 10, without = (ks) => change(v - predict(model, { ...f, ...Object.fromEntries(ks.map((k) => [k, 0])) }, org));
-  return [...DRIVERS.map(([, ks]) => ks.length ? without(ks) : change(model.teams?.[org] || 0)), without([...new Set([...DRIVERS[HITTING][1], ...DRIVERS[AGE][1]])])];
+  return [...DRIVERS.map(([, ks], i) => ks.length ? without(ks) : change(i === RANKS ? lift : model.teams?.[org] || 0)), without([...new Set([...DRIVERS[HITTING][1], ...DRIVERS[AGE][1]])])];
 }
 
 // ---------- weights ----------
 // A weight per driver, as saved: 1 is the model as trained, 2 makes that skill move a price twice as far, 0 ignores it.
-// The page shows them as percentages (shares).
-export const EVEN = Array(N).fill(1), MOST = 12;
-// Six weights are from before walks and strikeouts were split and the last three were added.
+// The page shows them as percentages (shares). The model was trained without the rankings, so theirs starts at 0. One more number at
+// the end lifts or lowers every price of a fitted score by the same factor (ln); it has no slider.
+export const EVEN = [...Array(RANKS).fill(1), 0, 0], MOST = 12;
+// Six weights are from before walks and strikeouts were split, ten from before the rankings.
 export const cleanWeights = (w) => {
-  if (!Array.isArray(w) || !w.every((x) => typeof x === "number" && x >= 0 && x <= MOST)) return null;
-  const all = w.length === 6 ? [w[0], w[1], w[2], w[2], w[3], w[4], w[5], 1, 1, 1] : w;
-  return all.length === N ? all.map((x) => Math.round(x * 1000) / 1000) : null;
+  if (!Array.isArray(w) || !w.every((x, i) => typeof x === "number" && x >= (i === N ? -1 : 0) && x <= (i === N ? 1 : MOST))) return null;
+  const all = w.length === 6 ? [w[0], w[1], w[2], w[2], w[3], w[4], w[5], 1, 1, 1, 0, 0] : w.length === 10 ? [...w, 0, 0] : w;
+  return all.length === N + 1 ? all.map((x) => Math.round(x * 1000) / 1000) : null;
 };
 export const sameWeights = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 0.002);
 // The G&G score's weights from the site's answer; the original ones until the owner changes them.
@@ -231,17 +235,17 @@ const part = (p, i) => Math.log(Math.max(0.01, 1 + p.d[i] / 100));
 // How far each skill moves a price, up or down, on average over these players.
 export function reach(players) {
   const L = players.filter((p) => weighable(p) && p.s?.[0] >= 100);
-  return L.length ? EVEN.map((_, i) => L.reduce((n, p) => n + Math.abs(part(p, i)), 0) / L.length) : null;
+  return L.length ? DRIVERS.map((_, i) => L.reduce((n, p) => n + Math.abs(part(p, i)), 0) / L.length) : null;
 }
 // Weights -> each skill's percentage of all that movement, adding up to 100.
-export function shares(w, r) { const all = w.reduce((n, x, i) => n + x * r[i], 0); return w.map((x, i) => all ? x * r[i] / all * 100 : 0); }
+export function shares(w, r) { const all = r.reduce((n, x, i) => n + x * w[i], 0); return r.map((x, i) => all ? x * w[i] / all * 100 : 0); }
 // The most one skill can be set to: 60%, or 10 times its original share for the small ones.
-export const topShare = (r, i) => Math.max(1, Math.min(60, Math.round(shares(EVEN, r)[i] * 10)));
+export const topShare = (r, i) => i === RANKS ? 60 : Math.max(1, Math.min(60, Math.round(shares(EVEN, r)[i] * 10)));
 // Sets one skill's percentage. The others shrink or grow together to keep the total at 100, so prices overall stay as spread out as
-// before. was: the percentages to scale the others from.
-export function setShare(was, i, pct, r) {
-  const rest = 100 - was[i], q = was.map((x, j) => j === i ? pct : rest > 0 ? x * (100 - pct) / rest : (100 - pct) / (N - 1)), all = r.reduce((n, x) => n + x, 0);
-  return q.map((x, j) => r[j] ? Math.min(MOST, Math.round(x / 100 * all / r[j] * 1000) / 1000) : 1);
+// before.
+export function setShare(w, i, pct, r) {
+  const was = shares(w, r), rest = 100 - was[i], q = was.map((x, j) => j === i ? pct : rest > 0 ? x * (100 - pct) / rest : (100 - pct) / (N - 1)), all = r.reduce((n, x, j) => n + x * w[j], 0) || r.reduce((n, x) => n + x, 0);
+  return [...q.map((x, j) => r[j] ? Math.min(MOST, Math.round(x / 100 * all / r[j] * 1000) / 1000) : w[j]), w[N]];
 }
 // The model learned from players good enough to be priced, so left alone it never goes under about $7. Below $20 the G&G price falls
 // faster, down to $1: $15 becomes $9, $10 becomes $3. Nobody changes places, and $20 and up stays as it was.
@@ -252,8 +256,8 @@ function raw(p, w) {
   const v = p.m ?? p.v;
   if (!weighable(p) || !w || sameWeights(w, EVEN)) return v;
   const hit = part(p, HITTING), age = part(p, AGE), both = hit + age - part(p, N);
-  let y = v + (w[HITTING] - 1) * (hit - both) + (w[AGE] - 1) * (age - both) + (w[HITTING] * w[AGE] - 1) * both;
-  for (let i = 0; i < N; i++) if (i !== HITTING && i !== AGE) y += (w[i] - 1) * part(p, i);
+  let y = v + (w[HITTING] - 1) * (hit - both) + (w[AGE] - 1) * (age - both) + (w[HITTING] * w[AGE] - 1) * both + w[RANKS] * part(p, RANKS) + w[N];
+  for (let i = 0; i < RANKS; i++) if (i !== HITTING && i !== AGE) y += (w[i] - 1) * part(p, i);
   return y;
 }
 // What a driver does to the price under these weights, in percent.
@@ -323,7 +327,7 @@ export function seasonPlan(now = Date.now()) {
 // seasons: { year: readSeason() }, drafts: readDrafts(). Every minor-league hitter who batted this season, was drafted in it,
 // or batted enough last season to matter; big leaguers and pitchers only when they're in `keep` (ids or name keys).
 // models: { model, mine }. model lines up with the rankings list and gives `v`; mine is the owner's own and gives `m`.
-export function rank({ model, mine }, seasons, drafts, plan, keep = new Set(), trends = new Map()) {
+export function rank({ model, mine, ranks }, seasons, drafts, plan, keep = new Set(), trends = new Map()) {
   const S = plan.season, at = (y) => seasons[y] || new Map(), ids = new Set([...at(S).keys(), ...at(S - 1).keys()]), out = [];
   for (const [id, d] of drafts) if (d.y >= S - 1) ids.add(id);
   for (const id of ids) {
@@ -334,7 +338,7 @@ export function rank({ model, mine }, seasons, drafts, plan, keep = new Set(), t
     const show = c || q, t = show?.t, org = show?.org || d?.org || "";
     const now = c || d || plan.weight === 1 ? features(c, q, d, S) : null, last = plan.weight < 1 && (q || d) ? features(q, o, d, S - 1) : null;
     const value = (md) => { const a = now && predict(md, now, org), b = last && predict(md, last, org); return +(b == null ? a ?? 0 : c ? plan.weight * a + (1 - plan.weight) * b : b).toFixed(4); };
-    out.push({ id, n: p.fullName, org, pos, age: +age.toFixed(1), v: value(model), ...(mine ? { m: value(mine), d: drivers(mine, last && !(c && plan.weight >= 0.5) ? last : now, org) } : {}),
+    out.push({ id, n: p.fullName, org, pos, age: +age.toFixed(1), v: value(model), ...(mine ? { m: value(mine), d: drivers(mine, last && !(c && plan.weight >= 0.5) ? last : now, org, rankLift(ranks, id)) } : {}),
       dr: d ? [d.y, d.pick] : null, yr: c ? S : q ? S - 1 : null, lv: t?.n ? LEVELS[t.hi] : "", lg: show ? show.parts.filter((r) => r.d.plateAppearances).map((r) => [r.lg, r.d.plateAppearances]) : [],
       s: t?.plateAppearances ? [t.plateAppearances, t.homeRuns, t.stolenBases, +(t.hits / Math.max(t.atBats, 1)).toFixed(3), +((t.hits + t.baseOnBalls + t.hitByPitch) / Math.max(t.atBats + t.baseOnBalls + t.hitByPitch + t.sacFlies, 1)).toFixed(3), +(t.totalBases / Math.max(t.atBats, 1)).toFixed(3),
         +(t.strikeOuts / t.plateAppearances).toFixed(3), +(t.baseOnBalls / t.plateAppearances).toFixed(3), +(t.swingAndMisses / Math.max(t.numberOfPitches, 1)).toFixed(3), Math.round(t.wp), +(t.ga + 0.5 - age).toFixed(1)] : null,

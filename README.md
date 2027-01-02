@@ -78,7 +78,10 @@ binder page only downloads the cards on it.
   prices, the model that follows it, saved versions, watched players and the track record go to the owner alone.
 - **Weights:** the G&G score is locked. Sliders try other weights on the spot, turn the screen purple and show how many spots each player
   moved. They read as percentages: each skill's share of what moves the listed hitters' prices (`reach`, `shares`). Raising one shrinks the
-  rest (`setShare`). Saved weights are multipliers (1 = as trained), so new stats never shift them. They can be saved as named versions; changing the G&G score itself takes an unlock.
+  rest (`setShare`). Saved weights are multipliers (1 = as trained), so new stats never shift them.
+- **Prospect rankings** (`rankLift`) are an 11th slider, at 0% in the G&G score. The rankings themselves come with the setup file
+  (`ranks`), never from this repo; a newer file replaces them. A setup file can also bring ready-made scores (`versions`), such as one
+  fitted to the rankings list. They can be saved as named versions; changing the G&G score itself takes an unlock.
 - **History:** the day's ranks and prices are saved when the owner opens the page (`recordDay`, table `ranker_history`; after 90 days only
   Mondays stay). The first time a player rates 4.5 or better at a price goes in `ranker_calls`, and *Track record* scores those
   against later prices.

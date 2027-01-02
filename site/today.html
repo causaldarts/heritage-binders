@@ -67,10 +67,10 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 <script type="module">
 // The owner's first page: what needs doing, who is owed, and what to buy. It only reads. Each box loads by itself, so one
 // that fails says so and the others still show. Anything to act on links to the page that does it.
-import * as C from "/collection-math.js?v=195e5830";
-import * as P from "/ranker-pull.js?v=bd4ff4da";
-import * as M from "/ranker-math.js?v=87b3119a";
-import {api,against,cardWorth,cardYear,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=2419d358";
+import * as C from "/collection-math.js?v=13113e43";
+import * as P from "/ranker-pull.js?v=94b44a6f";
+import * as M from "/ranker-math.js?v=173402d7";
+import {api,against,cardWorth,cardYear,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=61dd704a";
 const $=id=>document.getElementById(id),DAY=864e5,many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>usd(c/100);
 const none=t=>`<p class="note">${t}</p>`;
 function signin(){$("main").innerHTML=`<div class="empty"><h3>Owner only</h3><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/today">Sign in</a></div>`}
