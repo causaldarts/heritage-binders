@@ -39,9 +39,13 @@ export function cardWorth(title, rk, player) {
   if (m.value == null) return null;
   return { p: m.p, value: score(m.p, rk).fair * m.times, label: m.label, times: m.times, graded: m.graded, first: /\b1st\b|\bfirst bowman\b|\bb?cpa-?[a-z]/i.test(title) };
 }
-// A listing against that value. Shipping counts when eBay says what it is. off: how far under, 0.25 is 25% under.
+// What a listing costs: the bid or price plus shipping. ship: how that reads beside the total; a cost that depends on the
+// buyer's address is eBay's estimate for the middle of the country ("about"), and sometimes eBay gives none at all.
+export const costOf = (it) => it.bid + (it.shipping || 0);
+export const shipNote = (it) => it.shipping == null ? "plus shipping" : it.shipping === 0 ? "free shipping" : `${usd(it.bid)} + ${it.shipType === "CALCULATED" ? "about " : ""}${usd(it.shipping)} ship`;
+// A listing against that value, shipping included. off: how far under, 0.25 is 25% under.
 export function against(it, w) {
-  const cost = it.bid + (it.shipping || 0);
+  const cost = costOf(it);
   return cost > 0 && w?.value > 0 ? { cost, off: 1 - cost / w.value } : null;
 }
 // The line Auction Watch and the player page show on a listing.
@@ -49,10 +53,10 @@ export function worthTag(it, w, link = true) {
   const a = against(it, w); if (!a) return "";
   const pct = Math.round(Math.abs(a.off) * 100), good = a.off >= 0.15;
   const said = pct < 3 ? "about the same" : a.off > 0 ? `${pct}% under${it.auction ? " so far" : ""}` : `${pct}% over`;
-  const why = [w.label === "base" ? "" : `${w.label} at ${w.times}x base`, w.first ? "" : "if it's a 1st Bowman", w.graded ? "for a raw copy" : ""].filter(Boolean).join(", ");
+  const why = [it.shipping == null ? "before shipping" : "", w.label === "base" ? "" : `${w.label} at ${w.times}x base`, w.first ? "" : "if it's a 1st Bowman", w.graded ? "for a raw copy" : ""].filter(Boolean).join(", ");
   return `<span class="gg-worth${good ? " good" : ""}">G&amp;G <b>${usd(w.value)}</b> · ${said}${why ? ` <small>${esc(why)}</small>` : ""}${link ? ` <a href="/player?id=${w.p.id}">${esc(w.p.n)}</a>` : ""}</span>`;
 }
-export const WORTH_CSS = `.gg-worth{display:inline-block;margin-top:6px;padding:3px 8px;font-size:14px;border:1px solid #bfad86;background:#fffdf6;color:#1f2a44}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.gg-worth small{opacity:.8}.gg-worth a{color:inherit}`;
+export const WORTH_CSS = `.gg-worth{display:table;margin-top:6px;padding:3px 8px;font-size:14px;border:1px solid #bfad86;background:#fffdf6;color:#1f2a44}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.gg-worth small{opacity:.8}.gg-worth a{color:inherit}`;
 export function left(endsAt) {
   const m = Math.floor((new Date(endsAt) - Date.now()) / 6e4);
   return m < 0 ? "ended" : m >= 1440 ? `${Math.floor(m / 1440)}d ${Math.floor(m % 1440 / 60)}h left` : m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m left` : `${m}m left`;

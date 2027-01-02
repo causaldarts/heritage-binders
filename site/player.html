@@ -57,6 +57,7 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 form.pr{display:flex;gap:8px;margin:8px 0}form.pr input{flex:1;min-width:0}label{font-weight:600;display:block;margin-top:10px}
 table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}tr:last-child>*{border-bottom:0}thead th{color:var(--muted);font-size:.88rem}thead th+th{text-align:right}
 .sh{display:inline-block;padding:1px 7px;min-width:58px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pic .v{max-width:98px;white-space:normal}
 </style>
 </head>
 <body>
@@ -69,7 +70,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1p
 // eBay, sold prices and the season. /player?id=<MLB id>, or ?name=<name> for someone the ranker doesn't cover.
 import * as C from "/collection-math.js?v=b0ab0b8e";
 import * as M from "/ranker-math.js?v=13b4bfb3";
-import {api,cardWorth,esc,ladder,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=6ac41b1f";
+import {api,cardWorth,costOf,esc,ladder,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=17105636";
 const $=id=>document.getElementById(id),many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>c==null?"–":usd(c/100),note=t=>`<p class="note">${t}</p>`,day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 let rk=ranker(null),own=null,turn=0;
@@ -104,8 +105,8 @@ async function market(name,p,me){
   const el=$("live"),f={player:name,sport:p?"Baseball":"",set:p?"Bowman":"",auto:p?"yes":"",type:"all",sort:"ending",exclude:"lot reprint"};
   try{
     const r=await api("/api/auctions?"+new URLSearchParams({find:1,net:"broad",...f}));if(me!==turn)return;
-    const auctions=r.items.filter(i=>i.auction),fixed=r.items.filter(i=>!i.auction).sort((a,b)=>a.bid-b.bid),L=[...auctions.slice(0,8),...fixed.slice(0,8)];
-    el.innerHTML=(L.map(i=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${p&&owner?worthTag(i,cardWorth(i.title,rk,p),false):""}</span><span class="v">${usd(i.bid)}<small>${i.auction?`${many(i.bids||0,"bid")}<br>${left(i.endsAt)}`:"Buy It Now"}</small></span></div>`).join("")||note(`Nothing live on eBay right now.`))+`<div class="acts"><button class="ghost" id="watch">See all in Auction Watch</button></div>`;
+    const auctions=r.items.filter(i=>i.auction),fixed=r.items.filter(i=>!i.auction).sort((a,b)=>costOf(a)-costOf(b)),L=[...auctions.slice(0,8),...fixed.slice(0,8)];
+    el.innerHTML=(L.map(i=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${p&&owner?worthTag(i,cardWorth(i.title,rk,p),false):""}</span><span class="v">${usd(costOf(i))}<small>${shipNote(i)}<br>${i.auction?`${many(i.bids||0,"bid")}<br>${left(i.endsAt)}`:"Buy It Now"}</small></span></div>`).join("")||note(`Nothing live on eBay right now.`))+`<div class="acts"><button class="ghost" id="watch">See all in Auction Watch</button></div>`;
     $("watch").onclick=()=>{try{localStorage.setItem("auction-filters",JSON.stringify({mode:"all",net:"broad",...f}))}catch(e){}location.href="/auctions"};
   }catch(e){if(e instanceof SignIn)return signin();if(me===turn)el.innerHTML=`<p class="err">${esc(e.message)}</p>`}
 }
