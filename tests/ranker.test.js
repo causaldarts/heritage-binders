@@ -138,7 +138,11 @@ test("friends and guests see the G&G score only, and can change nothing", async 
   assert.deepEqual(got.stats.players, [{ id: 2, m: 4 }, { id: 1, m: 1 }]); assert.equal(got.prices[2].p, 30); assert.deepEqual(got.weights, { gg: [1, 2, 1, 1, 1, 1], versions: [] });
   for (const word of ["Someone", "Secret", "150", "99", "target"]) assert.ok(!JSON.stringify(got).includes(word), word);
   assert.deepEqual((await as("GET", "?part=history&id=1")).days.map((d) => d.slice(1)), [[1, 20]]);
-  for (const p of ["?part=calls", "?part=moves"]) assert.equal((await as("GET", p)).status, 403);
+  assert.equal((await as("GET", "?part=calls")).status, 403);
+  // /movers: ranks only, never what the model says a player is worth.
+  for (const [ago, r] of [[8, [9, 50, 60, 70]], [0, [3, 80, 90, 95]]]) await e.DB.prepare("INSERT OR REPLACE INTO ranker_history (day, v) VALUES (?, ?)").bind(new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10), JSON.stringify({ 77: r })).run();
+  const mv = await as("GET", "?part=moves");
+  assert.deepEqual([mv.up, mv.down], [[{ id: 77, rank: 3, was: 9 }], []]);
   for (const b of [{ id: 1, price: 5 }, { look: "Some Body" }, { id: 1, watch: true }]) assert.equal((await as("POST", "", b)).status, 403);
   assert.equal((await as("PUT", "?part=weights", { gg: [1, 1, 1, 1, 1, 1], versions: [] })).status, 403);
 });

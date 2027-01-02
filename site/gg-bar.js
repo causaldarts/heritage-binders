@@ -38,10 +38,10 @@
   if (!role) return;
 
   const here = location.pathname.replace(/\.html$/, "").replace(/\/$/, "") || "/";
-  const friendLinks = [["/", "Home"], ["/auctions", "Auction Watch"], ["/ranker", "Rankings"], ["/grade", "Grade"]].concat(role === "friend" ? [["/friend", "Your cards"]] : []);
+  const friendLinks = [["/", "Home"], ["/auctions", "Auction Watch"], ["/ranker", "Rankings"], ["/movers", "Risers and fallers"], ["/grade", "Grade"]].concat(role === "friend" ? [["/friend", "Your cards"]] : []);
   // The owner has many pages, so they sit in groups: tap a group and its pages open in a row under the bar.
   const GROUPS = [
-    ["Buy", [["/auctions", "Auction Watch"], ["/ranker", "Prospect ranker"], ["/player", "Players"], ["/grade", "Grade or skip"]]],
+    ["Buy", [["/auctions", "Auction Watch"], ["/ranker", "Prospect ranker"], ["/movers", "Risers and fallers"], ["/player", "Players"], ["/grade", "Grade or skip"]]],
     ["Sell", [["/shop", "For Sale"], ["/consign", "Consignments"]]],
     ["My cards", [["/collection", "Collection"], ["/heritage", "Heritage binders"], ["/wants", "Want list"]]],
     ["Settings", [["/security", "Security"], ["/", "Public homepage"]]],

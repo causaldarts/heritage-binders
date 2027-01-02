@@ -11,9 +11,11 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/today`: owner only, and where the owner lands after signing in. What needs doing, who is owed, Bowman autos ending soon under the G&G score, players on the move, and the week's sales. It only reads.
 - `/player?id=<MLB id>`: one page per hitter: G&G score and price, what every parallel is worth, live eBay listings and season stats. The owner also sees their own copies, the price rating and a price box.
+- `/movers`: owner, friends and guests. Hitters who climbed or dropped most in the G&G rankings over a week or a month: ranks only, no
+  dollar values. The owner can save it as a picture to post. Empty until the saved history is that long.
 - `/ranker`: owner; friends and guests view only. Hitter prospect ranker for 1st Bowman autos.
-- `/collection`: owner only. Every card owned: what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
-- `/cards`: owner only. Photo library of every card, for listing from the phone.
+- `/collection`: owner only. The inventory: every card from its first photo to its sale (to list, listed, keeping, sold), what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
+- `/cards`: forwards to `/collection#tolist`, where the photo library's cards now are.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
