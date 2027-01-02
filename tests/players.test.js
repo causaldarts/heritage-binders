@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { against, cardWorth, costOf, ladder, left, owner, ranker, score, shipNote, worthTag } from "../site/players.js";
+import { against, cardWorth, cardYear, costOf, ladder, left, owner, ranker, score, shipNote, worthTag } from "../site/players.js";
 
 const player = (id, n, v) => ({ id, n, v, mine: v, org: "MIL", pos: "SS" });
 const stats = { at: 1, players: [player(1, "José Star", Math.log(30)), player(2, "Al Mojo", Math.log(10))] };
@@ -34,4 +34,10 @@ test("lists parallels cheapest base first, and works on an answer with no list (
   const L = ladder(rk.stats.players[0], rk); assert.equal(L[0][0], "Refractor"); assert.equal(L[0][2][1], base * 1.6); assert.equal(L.at(-1)[0], "Superfractor");
   assert.ok(ranker({ stats, prices: {} }).ready); assert.equal(owner, false);
   assert.equal(left(new Date(Date.now() - 1e6)), "ended"); assert.match(left(new Date(Date.now() + 2 * 36e5 + 9e4)), /^2h 1m left$/);
+});
+
+test("a card's year comes from its title, or else from the player's 1st Bowman auto", () => {
+  assert.equal(cardYear("2023 Bowman Chrome Jose Star 1st Auto", { b: 2024 }), 2023);
+  assert.equal(cardYear("Jose Star Bowman Chrome 1st Auto /150", { b: 2025 }), 2025);
+  assert.equal(cardYear("Jose Star Bowman Chrome 1st Auto", { b: -2025 }), 0); assert.equal(cardYear("Jose Star Auto", null), 0);
 });

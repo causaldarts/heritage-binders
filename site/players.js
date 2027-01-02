@@ -39,6 +39,8 @@ export function cardWorth(title, rk, player) {
   if (m.value == null) return null;
   return { p: m.p, value: score(m.p, rk).fair * m.times, label: m.label, times: m.times, graded: m.graded, first: /\b1st\b|\bfirst bowman\b|\bb?cpa-?[a-z]/i.test(title) };
 }
+// The year of a card for sale: the one in its title, or else the year of the player's 1st Bowman auto when the ranker knows it.
+export const cardYear = (title, p) => +(/\b(19[5-9]\d|20[0-4]\d)\b/.exec(title) || [])[1] || (p?.b > 0 ? p.b : 0);
 // What a listing costs: the bid or price plus shipping. ship: how that reads beside the total; a cost that depends on the
 // buyer's address is eBay's estimate for the middle of the country ("about"), and sometimes eBay gives none at all.
 export const costOf = (it) => it.bid + (it.shipping || 0);
