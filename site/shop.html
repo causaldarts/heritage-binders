@@ -73,7 +73,6 @@ h1{margin:0;font:700 clamp(2.6rem,7vw,4rem)/.9 var(--cond);text-transform:upperc
 .foot{margin-top:auto;display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
 /* the price is a shop sticker */
 .price{display:inline-block;font:700 1.45rem/1 var(--cond);color:var(--red);background:#fff;border:1.5px solid var(--red);padding:3px 8px 2px;transform:rotate(-2deg);box-shadow:1px 1px 0 rgba(0,0,0,.12);font-variant-numeric:tabular-nums}
-.card:nth-child(even) .price{transform:rotate(1.5deg)}
 .meta{font-size:12.5px;color:var(--muted);text-align:right;line-height:1.3}
 .meta .free{color:var(--green);font-weight:600}
 .left{font:600 .95rem var(--cond);letter-spacing:.03em;color:var(--muted)}
@@ -129,7 +128,19 @@ footer a{color:var(--navy);text-decoration:none}
 .sold-row .t{padding-right:38px;font-size:12.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sold-row b{display:block;font:700 1.05rem var(--cond);color:var(--navy)}
 .sold-row span.d{font-size:11.5px;color:var(--muted)}
+.slot{display:flex;flex-direction:column}.slot .card{flex:1}
+.same{font:600 .85rem var(--cond);letter-spacing:.06em;text-transform:uppercase;background:var(--stock);color:var(--navy);border:1px solid var(--line-2);border-top:0;padding:8px;cursor:pointer;text-align:left;min-height:38px}
+.same:hover{background:var(--navy);color:#fff8ec}
+.editing .same{display:none}
+.slot:nth-child(even) .price{transform:rotate(1.5deg)}
+#filters{display:none}
+.only{flex-basis:100%;display:flex;align-items:center;gap:10px;font-size:15px}
 @media (max-width:560px){
+  /* Phone: the search box and one Filters button; the rest opens when asked for. */
+  #filters{display:inline-flex;min-height:44px}
+  .tools.folded>.seg,.tools.folded>select,.tools.folded>.price-rng,.tools.folded>.chips{display:none}
+  .tools input#q{flex:1 1 0}
+  .same{min-height:44px;font-size:.8rem}
   .home b{font-size:1.2rem} header nav .btn span{display:none}
   .grid{grid-template-columns:repeat(2,1fr);gap:10px}
   .price{font-size:1.25rem} .title{font-size:13.5px} .body{padding:8px 2px 2px}
@@ -138,9 +149,9 @@ footer a{color:var(--navy);text-decoration:none}
 }
 @media (prefers-reduced-motion:reduce){.card{transition:none}.skel{animation:none}}
 </style>
-<script src="/gg-bar.js" defer></script>
 </head>
 <body>
+<script src="/gg-bar.js"></script>
 <header>
   <a class="home" href="/" aria-label="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="42" height="42" alt=""><b>Gavel <i>&amp;</i> Glove</b></a>
   <span class="sp"></span>
@@ -162,8 +173,9 @@ footer a{color:var(--navy);text-decoration:none}
     <div class="grid" id="featGrid"></div>
   </section>
 
-  <div class="tools" role="search">
+  <div class="tools folded" id="tools" role="search">
     <input id="q" type="search" placeholder="Search player, team, set…" aria-label="Search the cards for sale" autocomplete="off">
+    <button type="button" class="btn ghost" id="filters" aria-expanded="false">Filters</button>
     <div class="seg" role="group" aria-label="Listing type">
       <button type="button" data-type="all" aria-pressed="true">All</button>
       <button type="button" data-type="auction" aria-pressed="false">Auctions</button>
@@ -178,6 +190,7 @@ footer a{color:var(--navy);text-decoration:none}
     <label class="price-rng">$ <input id="pmin" type="number" min="0" inputmode="decimal" placeholder="Min" aria-label="Lowest price"> to <input id="pmax" type="number" min="0" inputmode="decimal" placeholder="Max" aria-label="Highest price"></label>
     <div class="chips" id="sports" role="group" aria-label="Sport"></div>
     <div class="chips" id="kinds" role="group" aria-label="Card type"></div>
+    <div class="only" id="only" hidden></div>
   </div>
 
   <div class="grid" id="grid" aria-busy="true"></div>
@@ -198,7 +211,7 @@ const money=(v,c)=>v==null?"":new Intl.NumberFormat("en-US",{style:"currency",cu
 const OWNER=(()=>{try{const t=localStorage.getItem("heritage-owner-token")||"";return +t.split(".")[0]>Date.now()?t:""}catch(e){return ""}})();
 const MAX_FEAT=12, lid=id=>String(id||"").split("|")[1]||String(id||"");
 let featured=[], picks=null;   // picks: the list being edited, or null when not editing
-let all=[], type="all", sport="all", kinds=new Set(), shown=48;
+let all=[], type="all", sport="all", player="", kinds=new Set(), shown=48;
 const PAGE=48, NEW_DAYS=7;
 const SPORTS=[["all","All sports"],["baseball","Baseball"],["basketball","Basketball"],["football","Football"],["hockey","Hockey"],["soccer","Soccer"],["racing","Racing"],["other","Other"]];
 const TITLE_SPORT=[["baseball",/\b(baseball|mlb|bowman|heritage|milb)\b/i],["basketball",/\b(basketball|nba|wnba|hoops)\b/i],["football",/\b(football|nfl)\b/i],["hockey",/\b(hockey|nhl)\b/i],["soccer",/\b(soccer|premier league|mls|fifa)\b/i],["racing",/\b(nascar|racing|formula 1|f1)\b/i]];
@@ -220,10 +233,23 @@ function left(endsAt){
   return{t:m+"m "+s+"s left",c:m<10?"now":"soon"};
 }
 
+// eBay photos come in set widths: 300 is sharp on these cards and about a third of the size of the 500 we save.
+const small=(u,w)=>String(u||"").replace(/\/s-l\d+\./,"/s-l"+w+".");
+const samePlayer=(it,p)=>(it.player||"").toLowerCase()===p||it.title.toLowerCase().includes(p);
+// Under a card: how many more of its player are for sale.
+function slot(it){
+  const p=/[,|]/.test(it.player||"")?"":(it.player||"").trim(), n=p&&!player?(byPlayer[p.toLowerCase()]||0)-1:0;
+  return `<div class="slot">${card(it)}${n>0?`<button type="button" class="same" data-player="${esc(p)}">${n} more ${esc(p)} ›</button>`:""}</div>`;
+}
+let byPlayer={};
+function countPlayers(){
+  const names=new Set(all.map(it=>(it.player||"").trim().toLowerCase()).filter(p=>p&&!/[,|]/.test(p)));
+  byPlayer={};for(const p of names)byPlayer[p]=all.filter(it=>samePlayer(it,p)).length;
+}
 function card(it){
-  const img=it.image?`<img src="/api/img?u=${encodeURIComponent(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo";
+  const img=it.image?`<img src="/api/img?u=${encodeURIComponent(small(it.image,300))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo";
   const l=it.auction&&it.endsAt?left(it.endsAt):null;
-  const ship=it.shipping===0||it.shipType==="FREE"?`<span class="free">Free shipping</span>`:it.shipping!=null?"+"+money(it.shipping,it.currency)+" ship":"";
+  const ship=it.shipping===0||it.shipType==="FREE"?`<span class="free">Free shipping</span>`:it.shipping!=null?"+"+money(it.shipping,it.currency)+" ship":it.shipType==="CALCULATED"?"+ shipping":"";
   const sub=it.auction?(it.bids?it.bids+" bid"+(it.bids==1?"":"s"):"No bids yet")+(it.binPrice?" · BIN "+money(it.binPrice,it.currency):""):(it.condition||"");
   return `<a class="card${it.auction?" auc":""}${picks&&picks.includes(lid(it.id))?" on":""}" data-id="${esc(lid(it.id))}" href="${esc(it.url)}" rel="noopener" target="_blank" aria-label="${esc(it.title)}, ${money(it.price,it.currency)}, view on eBay">
     <div class="ph">${img}<span class="tag${it.auction?" auc":""}">${it.auction?"Auction":"Buy It Now"}</span>${it.bestOffer?`<span class="tag offer">Offers</span>`:""}${isNew(it)?`<span class="tag new">New</span>`:""}<span class="star" aria-hidden="true">★</span></div>
@@ -240,15 +266,18 @@ function draw(){
   const lo=parseFloat($("#pmin").value), hi=parseFloat($("#pmax").value);
   const kf=KINDS.filter(k=>kinds.has(k[0]));
   let list=all.filter(it=>(type==="all"||(type==="auction"?it.auction:!it.auction))&&words.every(w=>it.title.toLowerCase().includes(w))
-    &&(sport==="all"||sportOf(it)===sport)&&kf.every(k=>k[2](it))
+    &&(sport==="all"||sportOf(it)===sport)&&(!player||samePlayer(it,player.toLowerCase()))&&kf.every(k=>k[2](it))
     &&(isNaN(lo)||(it.price??0)>=lo)&&(isNaN(hi)||(it.price??0)<=hi));
   const s=$("#sort").value, end=it=>it.auction&&it.endsAt?Date.parse(it.endsAt):Infinity;
   const by={new:(a,b)=>(Date.parse(b.listedAt)||0)-(Date.parse(a.listedAt)||0),ending:(a,b)=>end(a)-end(b),low:(a,b)=>(a.price??0)-(b.price??0),high:(a,b)=>(b.price??0)-(a.price??0)}[s];
   list.sort(by);
   $("#count").textContent=all.length?(list.length===all.length?all.length+" card"+(all.length==1?"":"s")+" listed":list.length+" of "+all.length+" shown"):"";
+  const set=(type!=="all")+(sport!=="all")+kinds.size+!isNaN(lo)+!isNaN(hi)+($("#sort").value!=="new");
+  $("#filters").textContent="Filters"+(set?" ("+set+")":"");
+  $("#only").hidden=!player;$("#only").innerHTML=player?`<span>Showing <b>${esc(player)}</b></span><button type="button" class="chip" id="anyone">Show everyone ✕</button>`:"";
   $("#more").hidden=list.length<=shown;
   if(list.length>shown)$("#moreBtn").textContent=`Show more (${list.length-shown} left)`;
-  grid.innerHTML=list.length?list.slice(0,shown).map(card).join(""):
+  grid.innerHTML=list.length?list.slice(0,shown).map(slot).join(""):
     all.length?`<div class="empty" style="grid-column:1/-1"><p>Nothing matches that. Try fewer filters.</p></div>`
     :`<div class="empty" style="grid-column:1/-1"><p>Nothing listed right this minute. New cards drop often, so follow along on Instagram.</p><a class="btn" href="https://www.instagram.com/gavel_and_glove/" rel="noopener">Follow @gavel_and_glove</a></div>`;
 }
@@ -258,10 +287,10 @@ function trouble(){
 }
 
 grid.innerHTML=Array.from({length:8},()=>`<div class="skel"></div>`).join("");
-fetch("/api/shop",OWNER?{cache:"no-store"}:{}).then(r=>r.json()).then(d=>{
+fetch("/api/shop",{...(OWNER?{cache:"no-store"}:{}),...(AbortSignal.timeout?{signal:AbortSignal.timeout(20000)}:{})}).then(r=>r.json()).then(d=>{
   grid.setAttribute("aria-busy","false");
   if(d.error&&!(d.items||[]).length)return trouble();
-  all=d.items||[]; featured=d.featured||[]; chips(); draw(); soldList(d.sold||[]); drawFeat();
+  all=d.items||[]; featured=d.featured||[]; countPlayers(); chips(); draw(); soldList(d.sold||[]); drawFeat();
   if(d.refreshing)freshen(d.at,2);
 }).catch(()=>{grid.setAttribute("aria-busy","false");trouble()});
 
@@ -269,7 +298,7 @@ fetch("/api/shop",OWNER?{cache:"no-store"}:{}).then(r=>r.json()).then(d=>{
 function freshen(at,tries){
   setTimeout(()=>fetch("/api/shop",{cache:"no-store"}).then(r=>r.json()).then(d=>{
     if(!d.items||d.at===at){if(tries>1)freshen(at,tries-1);return}
-    all=d.items; if(!picks)featured=d.featured||[]; chips(); draw(); soldList(d.sold||[]); drawFeat();
+    all=d.items; if(!picks)featured=d.featured||[]; countPlayers(); chips(); draw(); soldList(d.sold||[]); drawFeat();
   }).catch(()=>{}),12000);
 }
 
@@ -282,10 +311,14 @@ function chips(){
 function soldList(s){
   if(!s.length)return;
   const ago=t=>{const d=Math.floor((Date.now()-Date.parse(t))/864e5);return d<1?"today":d===1?"yesterday":d<30?d+" days ago":new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"})};
-  $("#soldRow").innerHTML=s.map(x=>`<a href="${esc(x.url)}" rel="noopener" target="_blank">${x.image?`<img src="/api/img?u=${encodeURIComponent(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<div><div class="t">${esc(x.title)}</div><b>${money(x.price)}</b><span class="d">Sold ${ago(x.soldAt)}</span></div></a>`).join("");
+  $("#soldRow").innerHTML=s.map(x=>`<a href="${esc(x.url)}" rel="noopener" target="_blank">${x.image?`<img src="/api/img?u=${encodeURIComponent(small(x.image,140))}" alt="" loading="lazy" referrerpolicy="no-referrer">`:""}<div><div class="t">${esc(x.title)}</div><b>${money(x.price)}</b><span class="d">Sold ${ago(x.soldAt)}</span></div></a>`).join("");
   $("#sold").hidden=false;
 }
 const reset=()=>{shown=PAGE;draw()};
+$("#filters").addEventListener("click",()=>{const f=$("#tools").classList.toggle("folded");$("#filters").setAttribute("aria-expanded",String(!f))});
+grid.addEventListener("click",e=>{const b=e.target.closest(".same");if(!b)return;player=b.dataset.player;type="all";sport="all";kinds.clear();$("#q").value="";$("#pmin").value="";$("#pmax").value="";
+  document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.type==="all"));chips();reset();$("#tools").scrollIntoView({behavior:"smooth",block:"center"})});
+$("#only").addEventListener("click",e=>{if(e.target.closest("#anyone")){player="";reset()}});
 $("#q").addEventListener("input",reset);
 $("#sort").addEventListener("change",reset);
 $("#pmin").addEventListener("input",reset);$("#pmax").addEventListener("input",reset);

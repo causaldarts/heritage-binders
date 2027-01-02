@@ -27,6 +27,8 @@ binder page only downloads the cards on it.
 - `site/_routes.json` lets photos, fonts, brand art and checklists skip `functions/`. Their headers go in `site/_headers`.
 - Browsers keep photos for 30 days and fonts for a year. When you replace one, give the new file a new name.
 - `/api/shop` answers from its saved list and reads eBay again in the background once the list is 10 minutes old.
+- API errors never use status 502 or 504: Cloudflare swaps those answers for its own page and the message is lost.
+- *Mark paid* and *Add a sale* send a one-time id (`once`), so a save sent twice is recorded once.
 - `/wants` makes one request, `/api/missing` (every missing card in the started binders), and first shows the list saved from the
   last visit. The **Short list** (`site/short-list.js`, also in `/heritage`) opens by address too: `/wants#list-2025`.
 - `/consign` shows what's recorded first (`/api/consign?saved=1`), then checks eBay.
@@ -156,6 +158,10 @@ then tap cards in the list to add or remove them (up to 12) and use the arrows t
 once in a Featured row at the top of `/shop` and above *Just listed* on the homepage. Cards that sell or end drop
 out by themselves. Stored in D1 (`shop/featured`).
 
+**Sport, player and shipping** come from each full listing (Browse `getItems`, 20 at a time), kept in the saved record
+`shop/details` and read again every two days, so a refresh only asks about new cards. A card eBay doesn't answer for falls
+back to its title. The player is what makes *N more <player>* under a card.
+
 Whose listings: set `EBAY_SELLER` (the eBay user name, not the store name) in Cloudflare, or leave it out
 and the site looks up the account connected on `/consign` once and remembers it.
 
@@ -177,6 +183,12 @@ about 6 to 8 Browse API searches side by side, and keeps only listings that real
 - **Player name not in title:** Player/Athlete item specific is the player, the title doesn't say so.
 - **Auto not in title:** marked Autographed = Yes, but no auto/signed word in the title.
 - **Card words misspelled:** hobby words in *Title words* (Bowman, Chrome, Refractor...) as `bowmen`, `refactor`...
+
+A near-miss name that belongs to another real player (Jaison Chourio for Jackson Chourio) is not a misspelling:
+`functions/_lib/players.js` asks MLB's public player search. It covers baseball only.
+
+A first visit opens on 1st Bowman autos with bids. Opening the page can reuse the same search from the last 90 seconds;
+pressing *Search* always reads eBay. Sold prices are kept three days, shared by listings of the same card and grade.
 
 **Net** (Narrow / Broad, both tabs). Broad ORs each player name and card word with its likeliest misspellings in the
 same search, and Sleepers tries ~30 misspellings, eBay names two letters off and misspelled card words. Narrow

@@ -5,7 +5,7 @@
 // connected on /consign (looked up once and remembered). Results are kept for 10 minutes; after that the
 // saved list still answers at once (refreshing: true) while one request reads eBay again in the background.
 import { json, getDoc, putDoc, isOwner } from "../_lib/auth.js";
-import { ebayProblem, sellerListings, sellerSports, sportFromTitle } from "../_lib/ebay.js";
+import { ebayProblem, listingDetails, sellerListings, sellerSports, sportFromTitle } from "../_lib/ebay.js";
 import { ebayUserId, ownShopListings } from "../_lib/consign.js";
 
 const CACHE_KEY = "shop/listings";
@@ -31,7 +31,7 @@ async function sellerName(env) {
 const publicItem = (it) => ({
   id: it.id, title: it.title, url: it.url, image: it.image, auction: it.auction, buyNow: it.buyNow,
   bestOffer: it.bestOffer, price: it.bid, currency: it.currency, binPrice: it.binPrice, bids: it.bids,
-  endsAt: it.endsAt, listedAt: it.listedAt, shipping: it.shipping, shipType: it.shipType, condition: it.condition,
+  endsAt: it.endsAt, listedAt: it.listedAt, shipping: it.shipping, shipType: it.shipType, condition: it.condition, player: it.player || "",
 });
 const legacyId = (id) => String(id || "").split("|")[1] || String(id || "");
 
@@ -45,6 +45,23 @@ async function recentSold(env) {
     return rows.map((r) => ({ id: r.item_id, title: r.title, image: r.image || "", price: r.sale / 100, soldAt: new Date(r.sold_at).toISOString(),
       url: "https://www.ebay.com/itm/" + r.item_id }));
   } catch { return []; }
+}
+
+// Sport, player and shipping cost come from each full listing. They're kept apart from the 10-minute list and read
+// again after two days, so a refresh only asks eBay about new cards (at most 400 a time).
+const DETAILS_KEY = "shop/details";
+const DETAILS_FRESH = 48 * 36e5, DETAILS_MAX = 400;
+async function details(env, items) {
+  const saved = (await getDoc(env, DETAILS_KEY).catch(() => null)) || {}, now = Date.now(), keep = {};
+  const ids = items.map((it) => legacyId(it.id)).filter((x) => /^\d+$/.test(x));
+  for (const id of ids) if (saved[id]) keep[id] = saved[id];
+  const ask = ids.filter((id) => !keep[id] || now - keep[id].at > DETAILS_FRESH).slice(0, DETAILS_MAX);
+  if (ask.length) {
+    const got = await listingDetails(env, ask);
+    for (const id of ask) if (got[id]) keep[id] = { ...got[id], at: now };
+    await putDoc(env, DETAILS_KEY, keep);
+  }
+  return keep;
 }
 
 // Featured cards: the owner picks them on /shop when signed in. Kept apart from the 10-minute eBay list so a
@@ -98,14 +115,19 @@ async function refresh(env, cached) {
     // eBay's Sport lookup uses the same seller filter: when that filter is ignored it would page through
     // every seller's cards (dozens of slow calls), so the title alone decides the sport then.
     const sports = ignored ? {} : await sellerSports(env, seller).catch(() => ({}));
+    const more = await details(env, items).catch(() => ({}));
+    for (const it of items) {
+      const d = more[legacyId(it.id)];
+      if (d) Object.assign(it, { player: d.player, shipping: it.shipping ?? d.shipping, shipType: it.shipType || d.shipType, condition: it.condition || d.condition });
+    }
     const sold = await recentSold(env);
     const doc = { at: Date.now(), seller, total, sold,
-      items: items.map((it) => ({ ...publicItem(it), sport: sports[legacyId(it.id)] || sportFromTitle(it.title) || "other" })) };
+      items: items.map((it) => ({ ...publicItem(it), sport: more[legacyId(it.id)]?.sport || sports[legacyId(it.id)] || sportFromTitle(it.title) || "other" })) };
     await putDoc(env, CACHE_KEY, doc);
     return doc;
   } catch (e) {
     // eBay hiccup: show the last good list rather than an empty shop.
     if (cached) return { ...cached, stale: true };
-    return { error: "Couldn't reach eBay just now.", status: 502 };
+    return { error: "Couldn't reach eBay just now.", status: 500 };
   }
 }

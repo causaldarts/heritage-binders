@@ -26,6 +26,7 @@ const setup = (cachedAgo) => {
   globalThis.fetch = async (url) => {
     if (String(url).includes("/oauth2/token")) return Response.json({ access_token: "t", expires_in: 7200 });
     if (String(url).includes("ASPECT_REFINEMENTS")) return Response.json({});
+    if (String(url).includes("item_ids=")) return Response.json({ items: [{ itemId: "v1|222222|0", localizedAspects: [{ name: "Sport", value: "Football" }, { name: "Player/Athlete", value: "Jared Goff" }], shippingOptions: [{ shippingCostType: "FIXED", shippingCost: { value: "4.50" } }] }] });
     searches++;
     return Response.json({ itemSummaries: [{ itemId: "v1|222222|0", title: "New card", image: { imageUrl: "https://i.ebayimg.com/x/s-l225.jpg" },
       price: { value: "5.00" }, buyingOptions: ["FIXED_PRICE"], seller: { username: "me" } }] });
@@ -56,6 +57,7 @@ test("shop: an older list is served at once, and only one refresh starts", async
   assert.equal(s.searches(), 1);
   const after = await (await s.get()).json();
   assert.equal(after.items[0].title, "New card");
+  assert.deepEqual([after.items[0].sport, after.items[0].player, after.items[0].shipping], ["football", "Jared Goff", 4.5]);
   assert.equal(after.refreshing, undefined);
 });
 
@@ -68,7 +70,7 @@ test("shop: with nothing saved, or a day-old list, it waits for eBay", async () 
 });
 
 test("shop: eBay down shows the day-old list, or an error when there is none", async () => {
-  for (const [ago, status] of [[25 * 60 * min, 200], [null, 502]]) {
+  for (const [ago, status] of [[25 * 60 * min, 200], [null, 500]]) {
     const s = setup(ago);
     globalThis.fetch = async () => new Response("no", { status: 500 });
     const r = await s.get(), j = await r.json();
