@@ -270,26 +270,28 @@ export const sportFromTitle = (t) => (/\bbaseball\b/i.test(t || "") ? "baseball"
 export const sportFromAspect = (v) => (v ? (SHOP_SPORTS.find((s) => s.aspect.test(v)) || {}).key || "other" : "");
 
 // What only the full listing says, for the For Sale page: sport, player, shipping cost, condition.
-// ids: eBay item numbers, 20 to a request. Returns { itemNumber: { sport, player, shipping, shipType, condition } };
-// listings eBay doesn't answer for (or a request that fails) are left out.
+// One request per eBay item number (eBay's 20-at-a-time getItems is only open to select partners).
+// Returns { itemNumber: { sport, player, shipping, shipType, condition } }, with {} for a listing eBay can't show
+// this way (one with variations, or just ended). A request that fails for any other reason is left out, to ask again.
+// eBay leaves shipping out without a buyer location, so this asks as a buyer in the middle of the country. A cost
+// that depends on the ZIP is not kept: it would be wrong for everyone else.
 export async function listingDetails(env, ids) {
-  const out = {}, groups = [];
-  for (let i = 0; i < ids.length; i += 20) groups.push(ids.slice(i, i + 20));
-  const token = groups.length ? await appToken(env) : "";
-  const one = async (g) => {
+  const out = {}, token = ids.length ? await appToken(env) : "";
+  const one = async (id) => {
     try {
-      const r = await fetch("https://api.ebay.com/buy/browse/v1/item/?item_ids=" + encodeURIComponent(g.map((x) => "v1|" + x + "|0").join(",")), {
-        headers: { authorization: "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" } });
+      const r = await fetch("https://api.ebay.com/buy/browse/v1/item/get_item_by_legacy_id?legacy_item_id=" + id, {
+        headers: { authorization: "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
+          "X-EBAY-C-ENDUSERCTX": "contextualLocation=" + encodeURIComponent("country=US,zip=66101") } });
+      if (r.status === 400 || r.status === 404) { out[id] = {}; return; }
       if (!r.ok) return;
-      for (const it of (await r.json()).items || []) {
-        const a = (n) => (it.localizedAspects || []).find((x) => x.name === n)?.value || "";
-        const s = it.shippingOptions?.[0], cost = s?.shippingCost?.value;
-        out[it.legacyItemId || String(it.itemId).split("|")[1]] = { sport: sportFromAspect(a("Sport")), player: a("Player/Athlete") || a("Player"),
-          shipping: cost != null ? +cost : null, shipType: s?.shippingCostType || "", condition: it.condition || "" };
-      }
+      const it = await r.json();
+      const a = (n) => (it.localizedAspects || []).find((x) => x.name === n)?.value || "";
+      const s = it.shippingOptions?.[0], type = s?.shippingCostType || "", cost = s?.shippingCost?.value;
+      out[id] = { sport: sportFromAspect(a("Sport")), player: a("Player/Athlete") || a("Player"),
+        shipping: cost != null && !/calculated/i.test(type) ? +cost : null, shipType: type, condition: it.condition || "" };
     } catch {}
   };
-  for (let i = 0; i < groups.length; i += 6) await Promise.all(groups.slice(i, i + 6).map(one));
+  for (let i = 0; i < ids.length; i += 6) await Promise.all(ids.slice(i, i + 6).map(one));   // Cloudflare runs six at a time
   return out;
 }
 

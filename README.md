@@ -197,8 +197,8 @@ then tap cards in the list to add or remove them (up to 12) and use the arrows t
 once in a Featured row at the top of `/shop` and above *Just listed* on the homepage. Cards that sell or end drop
 out by themselves. Stored in D1 (`shop/featured`).
 
-**Sport, player and shipping** come from each full listing (Browse `getItems`, 20 at a time), kept in the saved record
-`shop/details` and read again every two days, so a refresh only asks about new cards. A card eBay doesn't answer for falls
+**Sport, player and shipping** come from each full listing (Browse `getItemByLegacyId`, 36 a refresh), kept in the saved
+record `shop/details` and read again every two days, so a refresh only asks about new cards. A card eBay doesn't answer for falls
 back to its title. The player is what makes *N more <player>* under a card.
 
 Whose listings: set `EBAY_SELLER` (the eBay user name, not the store name) in Cloudflare, or leave it out
