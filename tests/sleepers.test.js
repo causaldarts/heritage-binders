@@ -191,3 +191,18 @@ test("a near-miss name that is another real player isn't called a misspelling", 
   const s = await searchBoxes(env, { player: "Jackson Chourio", net: "broad" });
   assert.deepEqual(s.items.map((x) => x.finds.length), [0, 1, 0]);
 });
+
+test("auctions are searched with shipping: eBay is told a place, and the top price and low-to-high order count it", async () => {
+  const real = globalThis.fetch, asked = [];
+  const one = (n, bid, ship, type) => ({ ...item(n, "2024 Bowman Chrome Michael Young 1st Auto " + n), buyingOptions: ["AUCTION"], currentBidPrice: { value: String(bid), currency: "USD" },
+    shippingOptions: [{ shippingCostType: type, ...(ship == null ? {} : { shippingCost: { value: String(ship) } }) }] });
+  fakeEbay(() => ({ itemSummaries: [one(31, 45, 9.99, "FIXED"), one(32, 40, 4.5, "CALCULATED"), one(33, 30, 0, "FREE"), one(34, 41, null, "CALCULATED")], total: 4 }));
+  const fake = globalThis.fetch;
+  globalThis.fetch = (u, o) => { if (String(u).includes("/item_summary/search")) asked.push(o?.headers?.["X-EBAY-C-ENDUSERCTX"]); return fake(u, o); };
+  try {
+    const r = await searchBoxes(env, { player: "Michael Young, Nobody Else", sort: "low", max: "50", net: "narrow", exclude: "" });
+    assert.match(decodeURIComponent(asked[0]), /contextualLocation=country=US,zip=\d{5}/);
+    assert.deepEqual(r.items.map((x) => x.id.split("|")[1]), ["33", "34", "32"]);   // 45 + 9.99 is over 50
+    assert.equal(r.items[2].shipping, 4.5);
+  } finally { globalThis.fetch = real; }
+});

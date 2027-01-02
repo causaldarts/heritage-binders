@@ -48,9 +48,12 @@ export async function ebayGet(env, path) {
   return r.json();
 }
 
-export async function browse(env, params) {
+// eBay leaves out shipping that depends on where the buyer is unless it's told a place. This asks as a buyer in the middle of
+// the country, so a CALCULATED cost is close, not exact. For Auction Watch's searches; the public For Sale page doesn't show those.
+const MIDDLE = { "X-EBAY-C-ENDUSERCTX": "contextualLocation=" + encodeURIComponent("country=US,zip=66101") };
+export async function browse(env, params, { shipping = false } = {}) {
   const r = await fetch("https://api.ebay.com/buy/browse/v1/item_summary/search?" + new URLSearchParams(params), {
-    headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US" },
+    headers: { authorization: "Bearer " + (await appToken(env)), "X-EBAY-C-MARKETPLACE-ID": "EBAY_US", ...(shipping ? MIDDLE : {}) },
   });
   if (!r.ok) {
     let msg = ""; try { msg = (await r.json()).errors?.[0]?.message || ""; } catch {}
@@ -116,7 +119,7 @@ export function searchPieces(f) {
   const players = String(f.player || "").split(/[,;\n]+/).map(cleanBox).filter(Boolean).slice(0, 5);
   // "Ending soonest with bids": auctions somebody has already bid on. eBay can't filter on bid count, so we do.
   const bidsOnly = f.sort === "bids";
-  const keep = (it) => (!bidsOnly || it.bids > 0) && !drop.some((w) => (it.title || "").toLowerCase().includes(w))
+  const keep = (it) => (!bidsOnly || it.bids > 0) && (max == null || !(costOf(it) > max)) && !drop.some((w) => (it.title || "").toLowerCase().includes(w))
     && (f.parallel !== "numbered" || isNumbered(it.title));
   const net = f.net === "narrow" ? "narrow" : "broad";
   const fit = (it, player) => Object.assign(it, fitScore(it.title, { player, want, auto: f.auto, finds: it.finds || [] }), gloveScore(it.title, it.finds || [], { autoFormat: it.autoFormat || "" }));
@@ -139,7 +142,7 @@ export async function searchBoxes(env, f) {
     if (q) params.q = q;
     const af = aspectFilter(p.filters); if (af) params.aspect_filter = af;
     params.fieldgroups = "MATCHING_ITEMS,ASPECT_REFINEMENTS";
-    const j = await browse(env, params);
+    const j = await browse(env, params, { shipping: true });
     const list = (j.itemSummaries || []).filter((it) => !p.bidsOnly || (it.bidCount ?? 0) > 0);
     await Promise.all([fillMissingImages(env, list), readAutoFormat(env, params, p.filters, j, list)]);
     return { player, list, total: j.total ?? list.length, next: !!j.next };
@@ -179,12 +182,15 @@ async function readAutoFormat(env, params, filters, j, list) {
   }));
 }
 
+// What it costs to get the card: the bid or price, plus shipping when eBay says what that is.
+export const costOf = (it) => (it.bid == null ? null : it.bid + (it.shipping || 0));
+
 export const sorter = (s) => (a, b) =>
   s === "fit" ? (b.fit ?? 0) - (a.fit ?? 0) || String(a.endsAt || "9").localeCompare(String(b.endsAt || "9"))
   : s === "glove" ? (b.glove ?? 0) - (a.glove ?? 0) || (b.fit ?? 0) - (a.fit ?? 0)
   : s === "new" ? String(b.listedAt).localeCompare(String(a.listedAt))
-  : s === "low" ? (a.bid ?? 1e9) - (b.bid ?? 1e9)
-  : s === "high" ? (b.bid ?? 0) - (a.bid ?? 0)
+  : s === "low" ? (costOf(a) ?? 1e9) - (costOf(b) ?? 1e9)
+  : s === "high" ? (costOf(b) ?? 0) - (costOf(a) ?? 0)
   : String(a.endsAt || "9").localeCompare(String(b.endsAt || "9"));
 
 // Spelling slips in a title that hide it from normal searches (shown as tags on each listing).
@@ -280,8 +286,7 @@ export async function listingDetails(env, ids) {
   const one = async (id) => {
     try {
       const r = await fetch("https://api.ebay.com/buy/browse/v1/item/get_item_by_legacy_id?legacy_item_id=" + id, {
-        headers: { authorization: "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US",
-          "X-EBAY-C-ENDUSERCTX": "contextualLocation=" + encodeURIComponent("country=US,zip=66101") } });
+        headers: { authorization: "Bearer " + token, "X-EBAY-C-MARKETPLACE-ID": "EBAY_US", ...MIDDLE } });
       if (r.status === 400 || r.status === 404) { out[id] = {}; return; }
       if (!r.ok) return;
       const it = await r.json();

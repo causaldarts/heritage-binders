@@ -50,6 +50,7 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 .hot{color:var(--green);font-weight:600}.cold{color:var(--red);font-weight:600}
 .gg-worth{display:inline-block;margin-top:5px;padding:2px 7px;font-size:.9rem;border:1px solid var(--line-2);background:var(--field)}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.ln .gg-worth small{display:inline;color:inherit;opacity:.8}.ln .gg-worth b{font-weight:700}
 @media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:12px}main{padding:10px 10px 70px}h1{font-size:1.4rem}}
+.pic .v{max-width:98px;white-space:normal}
 </style>
 </head>
 <body>
@@ -69,7 +70,7 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 import * as C from "/collection-math.js?v=a49d6d57";
 import * as P from "/ranker-pull.js?v=a87a7ef1";
 import * as M from "/ranker-math.js?v=2c0442e4";
-import {api,against,cardWorth,esc,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=420b4c2b";
+import {api,against,cardWorth,costOf,esc,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=cb81088f";
 const $=id=>document.getElementById(id),DAY=864e5,many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>usd(c/100);
 const none=t=>`<p class="note">${t}</p>`;
 function signin(){$("main").innerHTML=`<div class="empty"><h3>Owner only</h3><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/today">Sign in</a></div>`}
@@ -111,7 +112,7 @@ async function moves(rk,j,cards){
   if(!rk.ready||!M.ggWeights)return heat(rk,cards);
   if(P.recordDay&&j.last!==undefined)await P.recordDay(token,j).catch(()=>{});
   const by=new Map(rk.stats.players.map(p=>[p.id,p])),m=await api("/api/ranker?part=moves&days=7").catch(()=>null);
-  const cheap=Object.entries(rk.watch).map(([id,w])=>{const p=by.get(+id),s=p&&score(p,rk),top=s&&M.buyUnder(s.fair,w.target);return s?.price&&s.price<=top?{p,s,top}:null}).filter(Boolean);
+  const cheap=Object.entries(rk.watch).map(([id,w])=>{const p=by.get(+id),s=p&&score(p,rk),top=s&&M.buyUnder(s.fair,w.target);return s?.price&&!p.out&&s.price<=top?{p,s,top}:null}).filter(Boolean);
   const row=(r,up)=>{const p=by.get(r.id);return p?`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${up?"hot":"cold"}">${up?"▲":"▼"} #${r.was} to #${r.rank}</span></small></span><span class="v">${usd(r.price)}<small>was ${usd(r.wasPrice)}</small></span></a>`:""};
   const moved=m?.from?(m.up||[]).slice(0,5).map(r=>row(r,true)).join("")+(m.down||[]).slice(0,5).map(r=>row(r,false)).join(""):"";
   return (cheap.length?`<h3>At your buy price</h3>${cheap.map(({p,s,top})=>line("/player?id="+p.id,p.n,`Worth it up to ${usd(top)}`,usd(s.price))).join("")}`:"")+(moved?`<h3>Past week</h3>${moved}`:heat(rk,cards));
@@ -131,8 +132,8 @@ async function buys(rk){
   const got=await Promise.allSettled([ask("ending"),ask("bids")]),ok=got.filter(r=>r.status==="fulfilled");
   if(!ok.length)throw got[0].reason;
   const seen=new Map(ok.flatMap(r=>r.value.items).map(i=>[i.id,i])),now=Date.now();
-  const L=[...seen.values()].filter(i=>{const t=new Date(i.endsAt)-now;return t>0&&t<DAY}).map(i=>{const w=cardWorth(i.title,rk);return {i,w,a:w&&!w.graded?against(i,w):null}}).filter(x=>x.a&&x.a.off>=.15).sort((a,b)=>new Date(a.i.endsAt)-new Date(b.i.endsAt));
-  return (L.slice(0,10).map(({i,w})=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${worthTag(i,w)}</span><span class="v">${usd(i.bid)}<small>${many(i.bids||0,"bid")}<br>${left(i.endsAt)}</small></span></div>`).join("")||none(`None of the ${seen.size} auctions checked is 15% or more under your score right now.`))+`<p class="note">Bids usually climb at the end. <a href="/auctions">Open Auction Watch</a></p>`;
+  const L=[...seen.values()].filter(i=>{const t=new Date(i.endsAt)-now;return t>0&&t<DAY}).map(i=>{const w=cardWorth(i.title,rk);return {i,w,a:w&&!w.graded?against(i,w):null}}).filter(x=>x.a&&!x.w.p.out&&x.a.off>=.15).sort((a,b)=>new Date(a.i.endsAt)-new Date(b.i.endsAt));
+  return (L.slice(0,10).map(({i,w})=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${worthTag(i,w)}</span><span class="v">${usd(costOf(i))}<small>${shipNote(i)}<br>${many(i.bids||0,"bid")}<br>${left(i.endsAt)}</small></span></div>`).join("")||none(`None of the ${seen.size} auctions checked is 15% or more under your score right now.`))+`<p class="note">Bids usually climb at the end. <a href="/auctions">Open Auction Watch</a></p>`;
 }
 (async()=>{
   if(!owner)return signin();
