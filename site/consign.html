@@ -298,7 +298,7 @@ function taxHtml(){
     ${line("Payments you sent friends in "+taxYear,t.sent)}
     ${t.unpaid?line("Friends' share not paid yet",t.unpaid):""}
   </table>
-  ${(o=>o?`<h2>Your own cards on eBay in ${taxYear}</h2><table class="pay">${line(o.n+" sales",o.sale)}${line("eBay fees",-o.fees)}${line("After fees",o.sale-o.fees,1)}${o.ship?line("Shipping buyers paid (labels not counted)",o.ship):""}</table><p class="muted" style="margin:6px 0 0">Not consigned, so it's all yours. What you paid for the cards isn't counted here.</p>`:"")((D.ownSales||{})[taxYear])}
+  ${(o=>o?`<h2>Your own cards on eBay in ${taxYear}</h2><table class="pay">${line(o.n+" sales",o.sale)}${line("eBay fees",-o.fees)}${line("After fees",o.sale-o.fees,1)}${o.ship?line("Shipping buyers paid (labels not counted)",o.ship):""}</table><p class="muted" style="margin:6px 0 0">Not consigned, so it's all yours. What you paid for the cards isn't counted here.</p>${o.rows&&o.rows.length?`<details style="margin-top:6px"><summary>Each sale (${o.rows.length})</summary><div style="overflow-x:auto"><table class="pay"><tr><th>Date</th><th>Card</th><th class="n">Sale</th><th class="n">Fees</th><th class="n">After fees</th></tr>${o.rows.map(r=>`<tr><td>${day(r.soldAt)}</td><td>${esc(r.title)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.sale-r.fees)}</td></tr>`).join("")}</table></div></details>`:""}`:"")((D.ownSales||{})[taxYear])}
   <p class="muted" style="margin:10px 0 0">eBay's 1099-K counts the full sale price. Sales minus fees minus your friends' share is what you actually earned. Only consigned cards are here, not cards of your own. "Payments you sent" uses the payment date, so a December sale paid in January counts in January. Ask your tax preparer which figure they want.</p></div>
   ${rows.length?`<h2>Sales in ${taxYear}</h2><div style="overflow-x:auto"><table class="pay"><tr><th>Date</th><th>Card</th><th>Friend</th><th>Where</th><th class="n">Sale</th><th class="n">Fees</th><th class="n">Your cut</th><th class="n">Friend's share</th><th>Paid</th></tr>
   ${rows.map(r=>`<tr><td>${day(r.date)}</td><td>${esc(r.card)}</td><td>${esc(r.friend)}</td><td>${esc(r.platform)}</td><td class="n">${$$(r.sale)}</td><td class="n">${$$(r.fees)}</td><td class="n">${$$(r.cut)}</td><td class="n">${$$(r.payout)}</td><td>${r.paidAt?day(r.paidAt):r.part&&r.left<=0?"paid (part payments)":r.part?`part paid (${$$(r.part)})`:"not yet"}</td></tr>`).join("")}</table></div>`:`<p class="empty">No consigned sales in ${taxYear}.</p>`}
@@ -392,6 +392,9 @@ function taxCsv(){
   const L=[["Sale date","Card","Friend","Platform","Sale price","Platform fee","Net after fees","Your cut %","Your cut","Friend's share","Paid date"]];
   for(const r of rows)L.push([ds(r.date),r.card,r.friend,r.platform,d(r.sale),d(r.fees),d(r.sale-r.fees),r.pct,d(r.cut),d(r.payout),ds(r.paidAt)]);
   L.push([],["Totals "+taxYear],["Consigned sales (gross)",d(t.sale)],["Platform fees",d(t.fees)],["Friends' share (consignor payouts)",d(t.payout)],["Your consignment income",d(t.cut)],["Shipping you kept (buyers paid - labels)",d(t.ship)],["Friends' share not paid yet",d(t.unpaid)]);
+  const own=(D.ownSales||{})[taxYear];
+  if(own&&own.rows){L.push([],["Your own cards sold on eBay in "+taxYear+" (not consigned)"],["Sale date","Card","Sale price","Platform fee","Net after fees","Shipping buyer paid"]);
+    for(const r of own.rows)L.push([ds(r.soldAt),r.title,d(r.sale),d(r.fees),d(r.sale-r.fees),r.ship==null?"":d(r.ship)]);}
   L.push([],["Payments sent in "+taxYear],["Date","Friend","How","Amount","Note"]);
   for(const p of sent.slice().sort((a,b)=>a.paidAt-b.paidAt))L.push([ds(p.paidAt),friendName(p.friendId),p.method,d(p.amount),p.note]);
   L.push(["Total sent","","",d(t.sent)]);
@@ -476,8 +479,8 @@ function lotForm(cards){
   <div class="calc" id="calc"></div>`,fd=>act({action:"sellLot",ids:cards.map(c=>c.id),...fd},`Marked ${cards.length} cards sold as one lot.`).then(ok=>{if(ok)lotPick.clear();return ok}));
   const upd=()=>{const F=$("form"),sale=Math.round((+F.sale.value||0)*100),net=F.received.value!==""?Math.round(+F.received.value*100):sale;
     if(!sale){$("calc").textContent="";return}
-    const c=cutOf(sale,net,rate),cut=tiered(rate)?Math.max(0,Math.min(net,Math.max(c.cut,cards.length*100))):Math.min(c.cut,Math.max(0,net-cards.length*100));
-    $("calc").innerHTML=`Your ${c.pct}% of the lot: ${$$(cut)} · ${esc(f?.name)} gets <b>${$$(net-cut)}</b>, shared across the ${cards.length} cards by asking price`};
+    const c=cutOf(sale,net,rate),cut=tiered(rate)?Math.max(0,Math.min(net,Math.max(Math.round(net*.2),cards.length*100))):Math.min(c.cut,Math.max(0,net-cards.length*100));
+    $("calc").innerHTML=`Your ${tiered(rate)?20:c.pct}% of the lot: ${$$(cut)} · ${esc(f?.name)} gets <b>${$$(net-cut)}</b>, shared across the ${cards.length} cards by asking price`};
   $("form").sale.oninput=upd;$("form").received.oninput=upd;upd();
 }
 function friendName(id){return (D.friends.find(f=>f.id===id)||{}).name||""}

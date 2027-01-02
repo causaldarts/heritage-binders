@@ -47,10 +47,11 @@ async function state(env) {
     importedYears: await (async () => { const y = new Date(Date.now() - 6 * 36e5).getUTCFullYear(), o = {};
       for (const k of [y, y - 1]) o[k] = await importStatus(env, k); return o; })(),
     // The owner's own eBay sales (not consigned), by year: after fees, before what the cards cost.
-    ownSales: (await DB.prepare(`SELECT e.sale, e.fees, e.ship_paid, e.sold_at FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
-      WHERE i.id IS NULL AND e.state = 'sold' AND e.sale IS NOT NULL AND e.sold_at IS NOT NULL`).all()).results.reduce((o, e) => {
-      const y = new Date(e.sold_at - 6 * 36e5).getUTCFullYear(), t = o[y] || (o[y] = { n: 0, sale: 0, fees: 0, ship: 0 });
-      t.n++; t.sale += e.sale; t.fees += e.fees || 0; t.ship += e.ship_paid || 0; return o; }, {}),
+    ownSales: (await DB.prepare(`SELECT e.title, e.sale, e.fees, e.ship_paid, e.sold_at FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
+      WHERE i.id IS NULL AND e.state = 'sold' AND e.sale IS NOT NULL AND e.sold_at IS NOT NULL ORDER BY e.sold_at`).all()).results.reduce((o, e) => {
+      const y = new Date(e.sold_at - 6 * 36e5).getUTCFullYear(), t = o[y] || (o[y] = { n: 0, sale: 0, fees: 0, ship: 0, rows: [] });
+      t.n++; t.sale += e.sale; t.fees += e.fees || 0; t.ship += e.ship_paid || 0;
+      t.rows.push({ title: e.title || "", sale: e.sale, fees: e.fees || 0, ship: e.ship_paid ?? null, soldAt: e.sold_at }); return o; }, {}),
     collxDone: [...new Set([...I.filter((i) => /^collx:/.test(i.order_id || "")).map((i) => i.order_id.slice(6).split("#")[0]),
       ...(((await getDoc(env, COLLX_MINE)) || {}).orders || [])])],
     trackerFrom: TRACKER_FROM,
