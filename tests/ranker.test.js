@@ -65,7 +65,7 @@ test("a loaded list sets fair value, and stats move it afterwards", () => {
 test("the site keeps the setup, the stats and the owner's prices, for the owner only", async () => {
   const e = { ADMIN_PASSWORD: "pw", DB: d1() };
   for (const m of ["GET", "PUT", "POST"]) assert.equal((await call(e, m, "", m === "GET" ? undefined : {}, "nope")).status, 401);
-  assert.deepEqual(await call(e, "GET", ""), { status: 200, role: "owner", setup: null, stats: null, prices: {}, owned: [], weights: null, watch: {}, last: null });
+  assert.deepEqual(await call(e, "GET", ""), { status: 200, role: "owner", setup: null, stats: null, rates: null, prices: {}, owned: [], weights: null, watch: {}, last: null });
   assert.equal((await call(e, "PUT", "?part=setup", { model })).status, 400);
   assert.equal((await call(e, "PUT", "?part=other", {})).status, 400);
   assert.equal((await call(e, "PUT", "?part=setup", { model, list: { 1: { f: 150 } } })).ok, true);
@@ -147,6 +147,11 @@ test("friends and guests see the G&G score only, and can change nothing", async 
   assert.deepEqual([mv.up, mv.down], [[{ id: 77, rank: 3, was: 9 }], []]);
   for (const b of [{ id: 1, price: 5 }, { look: "Some Body" }, { id: 1, watch: true }]) assert.equal((await as("POST", "", b)).status, 403);
   assert.equal((await as("PUT", "?part=weights", { gg: M.EVEN, versions: [] })).status, 403);
+  const rates = { at: 5, sets: { "2024|0": { gold: [8, 3, 9] } } };
+  assert.equal((await as("PUT", "?part=rates", rates)).status, 403);
+  for (const sets of [{}, { x: { gold: [8, 3, 9] } }, { "2024|0": { gold: [0, 3, 9] } }, { "2024|0": { gold: 8 } }]) assert.equal((await call(e, "PUT", "?part=rates", { at: 5, sets })).status, 400);
+  await call(e, "PUT", "?part=rates", rates);
+  assert.deepEqual((await as("GET", "")).rates, rates); assert.deepEqual((await call(e, "GET", "")).rates, rates);
 });
 
 test("weights, watched players, sold prices and the track record are kept", async () => {

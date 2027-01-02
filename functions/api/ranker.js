@@ -8,10 +8,11 @@
 // PUT ?part=setup  { model, mine, list, listName, listBy, listDate, ranks }   the two models, the rankings list and public prospect rankings, loaded from a file
 // PUT ?part=stats  { at, season, players, cuts }         the last stats pull, scored
 // PUT ?part=weights { gg, versions: [{ name, w }] }      the G&G score's weights and the owner's saved versions
+// PUT ?part=rates { at, sets }    what parallels sell for against a base auto, by year and release (measure in collection-math.js)
 // PUT ?part=history { rows, calls }                      today's ranks and prices (dayRecord)
 // POST { id, price }              -> the owner's own price for a player; no price takes it off
 // POST { id, sold: { price, n } } -> a price worked out from sold listings
-// POST { look: name }             -> { sales }           one paid CompSniper search for a player's base auto, kept a day
+// POST { look: name, days }       -> { sales }           one paid CompSniper search for a player's autos; an answer up to days old (1) is reused
 // POST { id, watch, target, buy } -> star a player (watch: false takes it off); target: the owner's own buy price
 // POST { seen: { id: 0 | 1 } }    -> whether each watched player was a buy when the owner last looked
 import { whoIs, json, getDoc, putDoc } from "../_lib/auth.js";
@@ -37,6 +38,8 @@ const PARTS = {
   stats: (b) => Array.isArray(b.players) && b.players.length > 0 && Number.isInteger(b.season) && b.at > 0,
   weights: (b) => weightsOk(b.gg) && Array.isArray(b.versions) && b.versions.length <= 12 && new Set(b.versions.map((v) => v?.name)).size === b.versions.length
     && b.versions.every((v) => v && typeof v.name === "string" && v.name.trim() && v.name.length <= 30 && weightsOk(v.w)),
+  rates: (b) => b.at > 0 && b.sets && typeof b.sets === "object" && !Array.isArray(b.sets) && Object.keys(b.sets).length > 0
+    && Object.entries(b.sets).every(([k, s]) => /^20\d\d\|[02]$/.test(k) && s && typeof s === "object" && Object.entries(s).every(([l, v]) => l.length <= 40 && Array.isArray(v) && v.length === 3 && v.every((x) => Number.isFinite(x) && x > 0))),
   history: (b) => b.rows && typeof b.rows === "object" && !Array.isArray(b.rows) && Object.keys(b.rows).length > 0 && Array.isArray(b.calls) && b.calls.length <= 2000
     && Object.entries(b.rows).every(([id, r]) => /^\d{1,9}$/.test(id) && Array.isArray(r) && r.length === 4 && r.every(Number.isFinite))
     && b.calls.every((c) => Array.isArray(c) && Number.isInteger(c[0]) && (c[1] === "gg" || c[1] === "list") && c.slice(2, 5).every((x) => x > 0)),
@@ -55,10 +58,10 @@ async function owners(env) {
 }
 async function everything(env) {
   const DB = await tables(env);
-  const [{ weights, prices }, setup, stats, cards, watch, last] = await Promise.all([owners(env), getDoc(env, "ranker/setup"), getDoc(env, "ranker/stats"),
+  const [{ weights, prices }, setup, stats, rates, cards, watch, last] = await Promise.all([owners(env), getDoc(env, "ranker/setup"), getDoc(env, "ranker/stats"), getDoc(env, "ranker/rates"),
     rows((await ownedDb(env)).prepare("SELECT DISTINCT player FROM owned WHERE sold_at IS NULL AND player != ''")),
     rows(DB.prepare("SELECT id, target, buy FROM ranker_watch")), DB.prepare("SELECT MAX(day) AS day FROM ranker_history").first()]);
-  return { role: "owner", setup, stats, prices, owned: cards.map((r) => r.player), weights, watch: Object.fromEntries(watch.map((r) => [r.id, { target: r.target, buy: r.buy }])), last: last?.day || null };
+  return { role: "owner", setup, stats, rates, prices, owned: cards.map((r) => r.player), weights, watch: Object.fromEntries(watch.map((r) => [r.id, { target: r.target, buy: r.buy }])), last: last?.day || null };
 }
 async function history(env, id) {
   const DB = await tables(env), key = '$."' + id + '"';
@@ -72,7 +75,7 @@ const shareable = ({ at, rev, season, trends, cuts, players }) => players[0].m =
   : { at, rev, season, trends, cuts, players: players.map(({ v, ...p }) => p).sort((a, b) => b.m - a.m) };
 async function shared(env) {
   const { prices, weights } = await owners(env);
-  return { role: "viewer", setup: { mine: true, list: {} }, stats: await getDoc(env, "ranker/shared"), prices, owned: [], weights: weights ? { gg: weights.gg, versions: [] } : null, watch: {}, last: null };
+  return { role: "viewer", setup: { mine: true, list: {} }, stats: await getDoc(env, "ranker/shared"), rates: await getDoc(env, "ranker/rates"), prices, owned: [], weights: weights ? { gg: weights.gg, versions: [] } : null, watch: {}, last: null };
 }
 // Who moved, among players in the top 300 on either day.
 async function moves(env, days) {
@@ -95,12 +98,12 @@ async function saveDay(env, b) {
   return json({ ok: true, day });
 }
 // Sold listings for a player's base auto. One CompSniper request, or none when today's answer is saved.
-async function look(env, name) {
+async function look(env, name, days) {
   name = String(name || "").replace(/[^\p{L}\p{N} .'-]/gu, "").trim().slice(0, 60);
   if (name.length < 4) return json({ error: "unknown player" }, 400);
   const no = soldProblem(env); if (no) return json({ error: no }, 500);
   const key = "ranker/sold/" + name.toLowerCase(), had = await getDoc(env, key);
-  if (had && had.at > Date.now() - DAY) return json({ sales: had.sales, saved: true });
+  if (had && had.at > Date.now() - DAY * Math.max(1, Math.min(30, +days || 1))) return json({ sales: had.sales, saved: true });
   try {
     const j = await metered(env, { role: "owner" }, (e) => cs(e, "/scrape", { keyword: name + " 1st bowman chrome auto", ebaySite: "ebay.com" }));
     const sales = listOf(j).map((l) => ({ title: String(l.title || "").slice(0, 160), price: +(l.soldPrice ?? l.price) || 0, date: l.endedAt || l.soldDate || null })).filter((l) => l.price > 0).slice(0, 240);
@@ -144,7 +147,7 @@ export async function onRequest({ request, env }) {
   }
   if (request.method === "POST") {
     const b = (await request.json().catch(() => null)) || {}, DB = await tables(env), at = Date.now();
-    if (b.look !== undefined) return look(env, b.look);
+    if (b.look !== undefined) return look(env, b.look, b.days);
     if (b.seen && typeof b.seen === "object") {
       for (const [id, buy] of Object.entries(b.seen).slice(0, 500)) await DB.prepare("UPDATE ranker_watch SET buy = ? WHERE id = ?").bind(buy ? 1 : 0, +id).run();
       return json({ ok: true });

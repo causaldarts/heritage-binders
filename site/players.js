@@ -1,7 +1,7 @@
 // What /player, /today and Auction Watch share: the owner's G&G score for a player, and what it makes a card for sale worth.
 // The score itself comes from the ranker (ranker-math.js); parallels are priced with the collection's rates (collection-math.js).
 import * as M from "./ranker-math.js?v=173402d7";
-import * as C from "./collection-math.js?v=13113e43";
+import * as C from "./collection-math.js?v=c646e822";
 
 // The owner, or a friend or guest with a code. Friends and guests get the G&G score and nothing that is the owner's own:
 // the server leaves the list, the owner's prices and the owner's cards out of its answers, and the pages don't ask for them.
@@ -29,7 +29,7 @@ export function ranker(j) {
 // The G&G score: what the owner's own model, at the weights set on /ranker, says a base 1st Bowman Chrome auto should sell for.
 export const score = (p, rk) => M.view(p, rk.list[p.id], rk.prices[p.id], rk.gg);
 // What every parallel is worth for one player, as the ranker shows it: [name, print run, [Bowman, Bowman Chrome, Bowman Draft]].
-export const ladder = (p, rk) => C.ladder(score(p, rk).fair);
+export const ladder = (p, rk) => C.ladder(score(p, rk).fair, p.b, rk.rates);
 // What the G&G score makes one card worth, from its title: { p, value, label, times, first, graded }, or null when it can't say.
 // first: the title says it's a 1st Bowman. graded: the card is in a slab, and the value is for a raw one.
 const NOT_ONE = /\b(lots?|you pick|u pick|pick your|choose|complete set|team set|break|box|pack|reprint|custom|redemption|facsimile|digital)\b/i;

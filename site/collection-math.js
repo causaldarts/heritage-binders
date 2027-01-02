@@ -8,16 +8,16 @@ const spaced = (s) => " " + plain(s).replace(/\b(jr|sr|ii|iii)\b\.?/g, " ").repl
 const TEAMS = /\b(red sox|white sox|blue jays|reds|diamondbacks|d-?backs|rockies|angels|astros|athletics|a's|braves|brewers|cardinals|cubs|dodgers|giants|guardians|indians|mariners|marlins|mets|nationals|orioles|padres|phillies|pirates|rangers|rays|royals|tigers|twins|yankees)\b/g;
 
 // ---------- what a card's text says ----------
-const COLORS = ["superfractor", "firefractor", "purple", "aqua", "blue", "green", "yellow", "gold", "orange", "black", "red", "pearl", "pink", "silver", "fuchsia", "rose", "bronze", "teal", "white"];
+const COLORS = ["blackwhite", "superfractor", "firefractor", "purple", "aqua", "blue", "green", "yellow", "gold", "orange", "black", "red", "pearl", "pink", "silver", "fuchsia", "rose", "bronze", "teal", "white"];
 const FINISHES = [["mini-diamond", /\bmini[- ]?diamonds?\b/], ["x-fractor", /\bx-?fractors?\b/], ["raywave", /\bray ?wave\b/], ["wave", /\bwave\b/], ["lava", /\blava\b/], ["shimmer", /\bshimmer\b/], ["sapphire", /\bsapphire\b/],
-  ["reptilian", /\breptilian\b/], ["speckle", /\bspeckled?\b/], ["sparkle", /\bsparkles?\b/], ["grass", /\bgrass\b/], ["hta", /\bhta\b/], ["atomic", /\batomic\b/], ["mojo", /\bmojo\b/], ["logofractor", /\blogo-?fractor\b/], ["variation", /\b(variation|image var|ssp)\b/],
-  ["popcorn", /\bpopcorn\b/], ["peanuts", /\bpeanuts?\b/], ["sunflower", /\bsunflower\b/], ["bubblegum", /\bbubble ?gum\b/], ["international", /\binternational\b/], ["inscription", /\binscri\w+\b/], ["plate", /\bprinting plate\b/], ["ink", /\b(gold|red) ink\b/], ["relic", /\b(relic|patch|jersey|memorabilia)\b/]];
+  ["reptilian", /\breptilian\b/], ["speckle", /\bspeckled?\b/], ["sparkle", /\bsparkles?\b/], ["grass", /\bgrass\b/], ["hta", /\bhta\b/], ["atomic", /\batomic\b/], ["mojo", /\bmojo\b/], ["packfractor", /\bpack-?fractor\b/], ["lunar", /\blunar\b/], ["logofractor", /\blogo-?fractor\b/], ["variation", /\b(variation|image var|ssp)\b/],
+  ["popcorn", /\bpop ?corn\b/], ["peanuts", /\bpeanuts?\b/], ["sunflower", /\bsunflower\b/], ["bubblegum", /\b(bubble ?gum|gum ?balls?)\b/], ["international", /\binternational\b/], ["inscription", /\b(insc|inscri\w+|my 1st bowman)\b/], ["plate", /\bprinting plate\b/], ["ink", /\b(gold|red) ink\b/], ["relic", /\b(relic|patch|jersey|memorabilia)\b/]];
 const PRODUCTS = ["topps", "bowman", "panini", "donruss", "optic", "prizm", "select", "mosaic", "heritage", "finest", "sterling", "draft", "update", "stadium", "allen", "gypsy", "inception", "tribute", "museum", "platinum", "archives", "fire", "gallery", "leaf", "fleer", "upper", "cosmic", "best", "university", "hoops", "now"];
 export function read(text, player = "") {
   let t = plain(text);
   const name = spaced(player).trim();
   if (name) t = t.replace(name, " ");                       // "Jackson Blue" isn't a blue parallel
-  t = t.replace(TEAMS, " ");
+  t = t.replace(TEAMS, " ").replace(/\b(black (&|and|\/) white|b ?(&|\/) ?w)\b/g, "blackwhite");
   const year = (/\b(19[5-9]\d|20[0-4]\d)\b/.exec(t) || [])[1] || "";
   const serial = (/(?:^|[\s#(x])\d{0,4}\/(\d{1,4})(?![\d/])/.exec(t) || /\b(?:numbered|#'?d) (?:to )?(\d{1,4})\b/.exec(t) || [])[1] || "";
   const g = /\b(psa|bgs|sgc|cgc|tag)\b[^0-9]{0,12}(10|[1-9](?:\.5)?)\b/.exec(t), grade = g ? g[1] + g[2] : "";
@@ -51,8 +51,21 @@ const LIKE = { "mojo": "base", "purple mojo": "purple", "blue mojo": "blue raywa
 const BY_SERIAL = { 499: "refractor", 250: "purple", 150: "blue", 99: "green", 75: "yellow", 50: "gold", 25: "orange", 10: "black", 5: "red", 1: "superfractor" };
 // The price ladder for one player: [name, print run, [Bowman, Bowman Chrome, Bowman Draft] prices] from a base auto's price.
 const RUNGS = [["Refractor", "/499", "refractor"], ["Purple", "/250", "purple"], ["Blue", "/150", "blue"], ["Green", "/99", "green"], ["Yellow", "/75", "yellow"], ["Gold", "/50", "gold"], ["Orange", "/25", "orange"], ["Black", "/10", "black"], ["Red", "/5", "red"], ["Superfractor", "1/1", "superfractor"]];
-export const ladder = (base) => RUNGS.map(([name, run, k]) => [name, run, [0, 1, 2].map((i) => TIMES[k][i] ? base * TIMES[k][i] : null)]);
+// year: the player's 1st Bowman year, for that year's rates.
+export const ladder = (base, year, rates) => RUNGS.map(([name, run, k]) => [name, run, [0, 1, 2].map((i) => { const t = timesFor(k, year, i, rates); return t ? base * t.x : null; })]);
 const RELEASE = ["Bowman", "Bowman Chrome", "Bowman Draft"];
+// Rates worked out from sold listings (measure below) for one year and release beat the 2025 list. A parallel with too few sales
+// that year takes the 2025 rate, moved by how far that year's other parallels sit from theirs. { x, from } or null.
+const middle = (L) => { const a = [...L].sort((x, y) => x - y), m = a.length >> 1; return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2; };
+const listed = (label, rel) => { const k = LIKE[label] || label, row = TIMES[k]; return k === "base" ? 1 : row ? row[rel] ?? row.filter(Boolean)[0] : null; };
+export function timesFor(label, year, rel, rates) {
+  if (label === "base") return { x: 1, from: "base" };
+  const set = rates?.sets?.[year + "|" + (rel === 2 ? 2 : 0)], own = set?.[label], old = listed(label, rel);
+  if (own) return { x: own[0], from: "sales" };
+  if (!old) return null;
+  const off = Object.entries(set || {}).map(([k, v]) => [v[0], listed(k, rel)]).filter(([, o]) => o).map(([v, o]) => v / o);
+  return off.length >= 4 ? { x: Math.round(old * middle(off) * 10) / 10, from: "near" } : { x: old, from: "list" };
+}
 export function parallelOf(r) {
   const marks = [...r.marks], color = COLORS.find((c) => r.marks.has(c)), finish = marks.find((m) => !COLORS.includes(m));
   if (marks.length > 2) return null;
@@ -92,9 +105,9 @@ export function modelValue(card, ranker) {
   if (!firstAuto(r) || r.marks.has("variation") || r.marks.has("inscription")) return { p, why: "Your model only prices 1st Bowman Chrome autos." };
   const label = parallelOf(r), rel = / draft /.test(r.t) || /^b?cda/.test(r.code) ? 2 : / bowman chrome /.test(r.t) ? 1 : 0;
   const base = view(p, ranker.list[p.id], ranker.prices[p.id], false).fair;
-  const like = LIKE[label], row = TIMES[like || label], plainBase = (like || label) === "base";
-  if (!plainBase && !row) return { p, why: label ? `No going rate for a ${label} against a base auto.` : "Can't tell which parallel this is." };
-  const near = plainBase ? 1 : row[rel] ?? row.filter(Boolean)[0];
+  const t = label && timesFor(label, r.year || p.b, rel, ranker.rates), like = t?.from === "sales" ? undefined : LIKE[label];
+  if (!t) return { p, why: label ? `No going rate for a ${label} against a base auto.` : "Can't tell which parallel this is." };
+  const near = t.x;
   return { p, base, times: near, label, like, release: RELEASE[rel], graded: !!r.grade, value: Math.round(base * near * 100) / 100 };
 }
 // What a raw base 1st Bowman Chrome auto sells for, from a search's sold listings ([{ title, price, date }]): the median of the
@@ -112,12 +125,41 @@ export function baseAutoPrice(sales, name, now = Date.now()) {
   const p = L.map((s) => s.price).sort((a, b) => a - b), m = p.length >> 1;
   return { price: Math.round((p.length % 2 ? p[m] : (p[m - 1] + p[m]) / 2) * 100) / 100, n: L.length, sales: L };
 }
+// What each parallel sells for against the same player's base auto, by year and release, from sold listings:
+// pools [{ name, sales: [{ title, price, date }] }] -> { "2024|0": { gold: [rate, players, sales] } }, 2 for Bowman Draft and 0 for
+// Bowman and Bowman Chrome together, because sellers title both "Bowman Chrome". Each parallel sale is set against
+// the middle base sale within 45 days of it, a player counts once per parallel, and a rate needs three players.
+const WITHIN = 45 * 864e5;
+export function measure(pools) {
+  const all = {};
+  for (const { name, sales } of pools) {
+    const who = spaced(name).trim(), sets = {};
+    for (const s of sales) {
+      const day = Date.parse(s.date || ""), t = spaced(s.title);
+      if (!(s.price > 0) || !day || !t.includes(" " + who + " ") || / (lot|lots|break|reprint|custom|digital|redemption|psa|bgs|sgc|cgc|tag|beckett|graded|you pick|u pick) /.test(t)) continue;
+      const r = read(s.title, name);
+      if (!r.year || r.grade || !firstAuto(r) || r.marks.has("variation") || r.marks.has("inscription") || !(r.chrome || / draft /.test(r.t) || /^(b?cpa|b?cda)/.test(r.code) || r.serial)) continue;
+      const label = parallelOf(r); if (!label) continue;
+      const rel = / draft /.test(r.t) || /^b?cda/.test(r.code) ? 2 : 0;
+      ((sets[r.year + "|" + rel] ||= {})[label] ||= []).push([day, s.price]);
+    }
+    for (const [set, by] of Object.entries(sets)) for (const [label, L] of Object.entries(by)) {
+      if (label === "base") continue;
+      const x = L.map(([day, price]) => { const b = (by.base || []).filter(([d]) => Math.abs(d - day) <= WITHIN).map(([, p]) => p); return b.length >= 2 && middle(b) >= 5 ? price / middle(b) : null; }).filter(Boolean);
+      if (x.length) ((all[set] ||= {})[label] ||= []).push([middle(x), x.length]);
+    }
+  }
+  const sets = {};
+  for (const [set, by] of Object.entries(all)) for (const [label, L] of Object.entries(by)) if (L.length >= 3)
+    (sets[set] ||= {})[label] = [Math.round(middle(L.map(([x]) => x)) * 10) / 10, L.length, L.reduce((n, [, k]) => n + k, 0)];
+  return sets;
+}
 // Ranker answers -> something findPlayer can look names up in.
 export function readyRanker(j) {
   if (!j?.setup || !j.stats) return { ready: false, by: new Map() };
   const by = new Map();
   for (const p of j.stats.players) { const k = nameKey(p.n); by.set(k, [...(by.get(k) || []), p]); }
-  return { ready: true, by, names: j.stats.players.map((p) => [spaced(p.n), p]), list: j.setup.list, prices: j.prices || {}, at: j.stats.at };
+  return { ready: true, by, names: j.stats.players.map((p) => [spaced(p.n), p]), list: j.setup.list, prices: j.prices || {}, rates: j.rates || null, at: j.stats.at };
 }
 // The player on a card. Several with one name: the one picked for this card, else the one on the rankings list, else all of them.
 function findPlayer(card, k) {
