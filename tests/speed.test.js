@@ -26,7 +26,7 @@ const setup = (cachedAgo) => {
   globalThis.fetch = async (url) => {
     if (String(url).includes("/oauth2/token")) return Response.json({ access_token: "t", expires_in: 7200 });
     if (String(url).includes("ASPECT_REFINEMENTS")) return Response.json({});
-    if (String(url).includes("item_ids=")) return Response.json({ items: [{ itemId: "v1|222222|0", localizedAspects: [{ name: "Sport", value: "Football" }, { name: "Player/Athlete", value: "Jared Goff" }], shippingOptions: [{ shippingCostType: "FIXED", shippingCost: { value: "4.50" } }] }] });
+    if (String(url).includes("legacy_item_id=222222")) return Response.json({ itemId: "v1|222222|0", localizedAspects: [{ name: "Sport", value: "Football" }, { name: "Player/Athlete", value: "Jared Goff" }], shippingOptions: [{ shippingCostType: "FIXED", shippingCost: { value: "4.50" } }] });
     searches++;
     return Response.json({ itemSummaries: [{ itemId: "v1|222222|0", title: "New card", image: { imageUrl: "https://i.ebayimg.com/x/s-l225.jpg" },
       price: { value: "5.00" }, buyingOptions: ["FIXED_PRICE"], seller: { username: "me" } }] });
@@ -99,4 +99,21 @@ test("listings from the account: every page is read, once each", async () => {
   const list = await ownShopListings({ DB });
   assert.deepEqual(asked, [1, 2, 3]);
   assert.deepEqual(list.map((l) => l.title).sort(), ["Card 1", "Card 2", "Card 3"]);
+});
+
+test("shop: a long list fills in a part at a time; a ZIP-based shipping cost isn't shown as the price", async () => {
+  const s = setup(null), asked = [], ebay = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const id = (String(url).match(/legacy_item_id=(\d+)/) || [])[1];
+    if (id) { asked.push(id); return id === "300000" ? new Response("{}", { status: 404 }) : Response.json({ localizedAspects: [{ name: "Sport", value: "Baseball" }], shippingOptions: [{ shippingCostType: "CALCULATED", shippingCost: { value: "9.99" } }] }); }
+    if (/oauth2|ASPECT/.test(String(url))) return ebay(url);
+    return Response.json({ itemSummaries: Array.from({ length: 50 }, (_, i) => ({ itemId: "v1|" + (300000 + i) + "|0", title: "Card " + i, image: { imageUrl: "https://i.ebayimg.com/x.jpg" }, price: { value: "1" }, buyingOptions: ["FIXED_PRICE"], seller: { username: "me" } })) });
+  };
+  const sports = (j) => j.items.filter((x) => x.sport === "baseball").length;
+  const first = await (await s.get()).json();
+  assert.deepEqual([asked.length, sports(first), first.filling, first.items[1].shipping, first.items[1].shipType], [36, 35, true, null, "CALCULATED"]);
+  s.env.DB.put("shop/listings", { ...first, at: Date.now() - 2 * min });      // two minutes on: still filling, so read again
+  await s.get(); await Promise.all(s.later);
+  const done = await (await s.get()).json();
+  assert.deepEqual([asked.length, sports(done), done.filling], [50, 49, false]);
 });
