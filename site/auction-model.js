@@ -1,6 +1,6 @@
 // Owner only: what the G&G score makes a Bowman auto worth, beside its price on Auction Watch. Friends and guests never
 // load the model: the server refuses it, and this stops before asking.
-import { api, cardWorth, owner, ranker, worthTag, WORTH_CSS } from "./players.js?v=ef4f6b92";
+import { api, cardWorth, owner, ranker, worthTag, WORTH_CSS } from "./players.js?v=420b4c2b";
 if (owner) {
   const css = document.createElement("style"); css.textContent = WORTH_CSS; document.head.appendChild(css);
   try {
