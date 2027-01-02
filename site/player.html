@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Players">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Player</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{
+  --paper:#f3ebda;--surface:#fbf6ea;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;--field:#fffdf6;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--body);line-height:1.45}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:3px solid var(--navy);background:var(--surface)}
+header img{width:44px;height:44px;display:block}
+h1{margin:0;flex:1;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+main{max-width:1100px;margin:0 auto;padding:14px 12px 90px}
+h2{margin:0;font:700 1.15rem/1 var(--cond);text-transform:uppercase;letter-spacing:.06em;background:var(--navy);color:#fff8ec;padding:9px 12px 8px;display:flex;gap:10px;align-items:baseline}
+h2 small{font:600 .95rem var(--cond);letter-spacing:.03em;text-transform:none;margin-left:auto;opacity:.9}
+p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}a{color:var(--navy)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-top:14px}.wide{grid-column:1/-1}
+section{border:2px solid var(--navy);background:var(--surface);min-width:0}section .in{padding:10px 12px}
+button,.btn{font:600 1.02rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:9px 13px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.ghost,.btn.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+input{width:100%;font:1.05rem var(--body);color:var(--ink);background:var(--field);border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
+.err{padding:9px 11px;margin:8px 0;border:1px solid #d79b8f;background:#f6d9d2;color:#7a2219}
+.empty{border:2px solid var(--navy);background:var(--surface);padding:18px;margin-top:12px}.empty h3{margin:0 0 6px}
+h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;min-height:44px}
+.ln:last-child{border-bottom:0}.ln b{font-weight:600;overflow-wrap:anywhere}.ln small{display:block;color:var(--muted);font-size:.88rem}a.ln:hover b{color:var(--red)}
+.ln .v{text-align:right;font:700 1.25rem/1.1 var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}.ln .v small{font:400 .86rem var(--body)}
+.ln.pic{grid-template-columns:56px minmax(0,1fr) auto}.ph{width:56px;height:70px;background:#efe3c6;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--muted);overflow:hidden}.ph img{width:100%;height:100%;object-fit:contain}
+.hot{color:var(--green);font-weight:600}.cold{color:var(--red);font-weight:600}
+.gg-worth{display:inline-block;margin-top:5px;padding:2px 7px;font-size:.9rem;border:1px solid var(--line-2);background:var(--field)}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.ln .gg-worth small{display:inline;color:inherit;opacity:.8}.ln .gg-worth b{font-weight:700}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:12px}main{padding:10px 10px 70px}h1{font-size:1.4rem}}
+.find{position:relative;max-width:560px}.hits{position:absolute;left:0;right:0;top:100%;z-index:30;background:var(--field);border:2px solid var(--navy);border-top:0;max-height:60vh;overflow:auto}.hits .ln{padding:9px 12px}
+.who{display:flex;gap:4px 14px;align-items:baseline;flex-wrap:wrap;margin:16px 0 0}.who strong{font:700 2.3rem/1 var(--cond);text-transform:uppercase;color:var(--navy)}
+.big{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.big div{border:1px solid var(--line-2);background:var(--field);padding:8px 10px}.big span{display:block;color:var(--muted);font-size:.86rem}.big b{font:700 1.6rem/1.2 var(--cond);color:var(--navy)}
+.call{display:inline-block;font:700 1.05rem var(--cond);padding:5px 10px;background:#e4d8bb}.call.up{background:var(--green);color:#fff8ec}.call.dn{background:var(--red);color:#fff8ec}
+form.pr{display:flex;gap:8px;margin:8px 0}form.pr input{flex:1;min-width:0}label{font-weight:600;display:block;margin-top:10px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1px solid var(--line);text-align:left;font-weight:400}td{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}tr:last-child>*{border-bottom:0}thead th{color:var(--muted);font-size:.88rem}thead th+th{text-align:right}
+.sh{display:inline-block;padding:1px 7px;min-width:58px}.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+</style>
+</head>
+<body>
+<script src="/gg-bar.js"></script>
+<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Players</h1></header>
+<main id="main"><div class="find"><input type="search" id="q" aria-label="Find a player" placeholder="Find a player" autocomplete="off" autocorrect="off"><div class="hits" id="hits" hidden></div></div><div id="page"><p class="note">Loading…</p></div></main>
+<script type="module">
+// Friends and guests see the G&G score, parallels, eBay, sold prices and the season; never the owner's cards, prices or list.
+// Everything about one player in one place: the G&G score and price, every parallel, the owner's copies, what's live on
+// eBay, sold prices and the season. /player?id=<MLB id>, or ?name=<name> for someone the ranker doesn't cover.
+import * as C from "/collection-math.js?v=b0ab0b8e";
+import * as M from "/ranker-math.js?v=13b4bfb3";
+import {api,cardWorth,esc,ladder,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=6ac41b1f";
+const $=id=>document.getElementById(id),many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>c==null?"–":usd(c/100),note=t=>`<p class="note">${t}</p>`,day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
+const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
+let rk=ranker(null),own=null,turn=0;
+function signin(){$("main").innerHTML=`<div class="empty"><h3>Sign in to see this player</h3><p>Use your sign-in code.</p><a class="btn" href="/signin?next=${encodeURIComponent(location.pathname+location.search)}">Sign in</a></div>`}
+const meta=p=>[p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · ");
+const sec=(t,small,id,html,wide)=>`<section${wide?` class="wide"`:""}><h2>${t}${small?` <small>${small}</small>`:""}</h2><div class="in" id="${id}">${html}</div></section>`;
+
+/* ---------- finding someone ---------- */
+$("q").oninput=()=>{
+  const w=plain($("q").value).trim().split(/\s+/).filter(Boolean),h=$("hits");
+  if(!w.length||w.join("").length<2)return h.hidden=true;
+  let L=(rk.stats?.players||[]).filter(p=>{const t=plain(p.n);return w.every(x=>t.includes(x))}).slice(0,8);
+  if(!L.length)L=M.closeNames(rk.stats?.players||[],$("q").value);
+  h.innerHTML=L.map(p=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc(meta(p))}</small></span><span class="v">${usd(score(p,rk).fair)}</span></a>`).join("")+`<a class="ln" href="/player?name=${encodeURIComponent($("q").value.trim())}"><span><b>Search all cards for “${esc($("q").value.trim())}”</b><small>Anyone, any sport: eBay and sold prices</small></span></a>`;
+  h.hidden=false;
+};
+$("q").onkeydown=e=>{if(e.key==="Enter"){const a=$("hits").querySelector("a");if(!$("hits").hidden&&a)a.click()}else if(e.key==="Escape")$("hits").hidden=true};
+document.addEventListener("click",e=>{if(!e.target.closest(".find"))$("hits").hidden=true});
+
+/* ---------- one player ---------- */
+// The owner's cards of this player. A card with a player's name in its own field has to match it; otherwise the title does.
+const isHis=(c,name)=>c.player?M.nameKey(c.player)===M.nameKey(name):(" "+plain(c.title).replace(/[^a-z0-9]+/g," ")+" ").includes(" "+plain(name).replace(/[^a-z0-9]+/g," ").trim()+" ");
+function copies(name,p){
+  if(!own)return note("Your cards couldn't be loaded. Reload to try again.");
+  const L=own.cards.filter(c=>isHis(c,name)&&(!p||!c.who||c.who===p.id)),on=C.matchListings(L.filter(c=>!c.soldAt),own.listings);
+  const row=c=>{const w=c.soldAt||!p?null:cardWorth(c.title,rk,p),l=on.get(c.id);
+    return `<a class="ln" href="/collection${c.soldAt?"#sold":C.tabOf(c)==="bowman"?"#bowman":""}"><span><b>${esc(c.title)}${c.qty>1?` ×${c.qty}`:""}</b><small>${c.soldAt?`Sold ${day(c.soldAt)}`:`Paid ${cash(c.paid)}${l?` · listed at ${cash(l.price)}`:""}${w?` · G&amp;G ${usd(w.value)}`:""}`}</small></span><span class="v">${cash(c.soldAt?c.net??c.sale:c.value)}<small>${c.soldAt?(c.net==null?"sold for":"after fees"):"market"}</small></span></a>`};
+  const have=L.filter(c=>!c.soldAt),gone=L.filter(c=>c.soldAt);
+  return have.map(row).join("")+(gone.length?`<h3>Sold</h3>${gone.map(row).join("")}`:"")||note("You don't have any cards of this player.");
+}
+async function market(name,p,me){
+  const el=$("live"),f={player:name,sport:p?"Baseball":"",set:p?"Bowman":"",auto:p?"yes":"",type:"all",sort:"ending",exclude:"lot reprint"};
+  try{
+    const r=await api("/api/auctions?"+new URLSearchParams({find:1,net:"broad",...f}));if(me!==turn)return;
+    const auctions=r.items.filter(i=>i.auction),fixed=r.items.filter(i=>!i.auction).sort((a,b)=>a.bid-b.bid),L=[...auctions.slice(0,8),...fixed.slice(0,8)];
+    el.innerHTML=(L.map(i=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${p&&owner?worthTag(i,cardWorth(i.title,rk,p),false):""}</span><span class="v">${usd(i.bid)}<small>${i.auction?`${many(i.bids||0,"bid")}<br>${left(i.endsAt)}`:"Buy It Now"}</small></span></div>`).join("")||note(`Nothing live on eBay right now.`))+`<div class="acts"><button class="ghost" id="watch">See all in Auction Watch</button></div>`;
+    $("watch").onclick=()=>{try{localStorage.setItem("auction-filters",JSON.stringify({mode:"all",net:"broad",...f}))}catch(e){}location.href="/auctions"};
+  }catch(e){if(e instanceof SignIn)return signin();if(me===turn)el.innerHTML=`<p class="err">${esc(e.message)}</p>`}
+}
+// Sold prices cost a paid lookup, so they wait for a tap.
+function soldBox(name,p){
+  const q=name+(p?" 1st bowman chrome auto":"");
+  $("sold").innerHTML=`<form class="pr" id="sf"><input id="sq" aria-label="Card to look up" value="${esc(q)}"><button>Look up</button></form><p class="note">Uses one ${owner?"paid lookup":"of today's price lookups"}. Or see <a id="es" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(q)}">eBay's sold listings</a> for free.</p><div id="sr" role="status"></div>`;
+  $("sf").onsubmit=async e=>{
+    e.preventDefault();const b=e.target.querySelector("button"),out=$("sr");b.disabled=true;out.innerHTML=note("Looking…");
+    try{const r=await api("/api/grade?q="+encodeURIComponent($("sq").value)),K=[["raw","Raw"],["psa10","PSA 10"],["psa9","PSA 9"],["psa8","PSA 8"]].filter(([k])=>r.prices?.[k]!=null);
+      out.innerHTML=K.length?`<table>${K.map(([k,t])=>`<tr><th>${t}</th><td>${usd(r.prices[k])}${r.counts?.[k]?` <small class="note">${many(r.counts[k],r.source==="ebay"?"ask":"sale")}</small>`:""}</td></tr>`).join("")}</table>${note(r.source==="ebay"?"Asking prices, not sales.":"The middle sold price. Different parallels can be mixed in, so name the parallel for a closer answer.")}`:note(esc(r.note||"No sales found for that."))}
+    catch(err){if(err instanceof SignIn)return signin();out.innerHTML=`<p class="err">${esc(err.message)}</p>`}
+    b.disabled=false;
+  };
+}
+function season(p){
+  const s=p.s;if(!s)return note("No minor-league plate appearances yet.");
+  const tint=(k,v,t)=>{const at=M.standing(rk.stats.cuts,p.lg,k,v);return at==null?esc(t):`<span class="sh" title="Better than ${at}% of the league" style="${Math.abs(at-50)<3?"":`background:rgba(${at>50?"40,140,80":"200,60,40"},${(Math.abs(at-50)/50*.62).toFixed(2)})`}">${esc(t)}</span>`};
+  const a=p.a||[],L=[["Plate appearances",s[0]],["Average",tint("avg",s[3],d3(s[3]))],["On base",tint("obp",s[4],d3(s[4]))],["Slugging",tint("slg",s[5],d3(s[5]))],["OPS",tint("ops",s[4]+s[5],d3(s[4]+s[5]))],["Home runs",tint("hr",s[1]/s[0],s[1])],["Stolen bases",tint("sb",s[2]/s[0],s[2])],["Strikeouts",tint("k",s[6],pc(s[6]))],["Walks",tint("bb",s[7],pc(s[7]))],["Swings and misses per pitch",tint("sw",s[8],pc(s[8]))],...(a[3]!=null?[["Contact on swings",tint("contact",a[3],pc(a[3]))]]:[]),["Age for the level",s[10]>0?s[10]+" years young":s[10]<0?-s[10]+" years old":"Average"]];
+  const t=p.tr||[],T=M.trend(p.tr),tr=t[0]&&t[1]?`<h3>Last 30 days${rk.stats.trends!==new Date().getFullYear()?` of the ${rk.stats.trends} season`:""}${T?.way?` <span class="${T.way==="up"?"hot":"cold"}">${T.way==="up"?"▲ heating up":"▼ cooling off"}</span>`:""}</h3><table><thead><tr><th></th><th>Last 30</th><th>30 before</th></tr></thead>${[["Plate appearances",x=>x[0]],["OPS",x=>d3(x[2]+x[3])],["HR / SB",x=>x[4]+" / "+x[5]],["Strikeouts",x=>pc(x[6])],["Walks",x=>pc(x[7])]].map(([k,f])=>`<tr><th>${k}</th><td>${f(t[0])}</td><td>${f(t[1])}</td></tr>`).join("")}</table>`:"";
+  return `<table>${L.map(([k,v])=>`<tr><th>${k}</th><td>${v}</td></tr>`).join("")}</table>${tr}`;
+}
+function priceBox(p){
+  const v=score(p,rk),e=rk.list[p.id],mine=rk.prices[p.id],b=M.view(p,e,mine,false),by=rk.setup?.listBy||"The list";
+  $("price").innerHTML=`<div class="big"><div><span>G&amp;G score</span><b>${usd(v.fair)}</b></div>${owner?`<div><span>Price now</span><b>${usd(v.price)}</b></div><div><span>Rating</span><b>${v.score==null?"–":v.score.toFixed(1)}</b></div>`:""}</div>
+  ${owner&&v.action?`<p><span class="call ${v.score>=3.5?"up":v.score<2.5?"dn":""}">${esc(v.action)}</span></p>`:owner?note("Enter a price to get a buy rating."):""}
+  ${owner?`<table><tr><th>${esc(by)}${e?"":" (estimate, not on the list)"}</th><td>${usd(b.fair)}${b.score==null?"":` · ${b.score.toFixed(1)}`}</td></tr></table>
+  <form class="pr" id="pf"><input id="pi" inputmode="decimal" aria-label="Current price of the base 1st Bowman Chrome auto" placeholder="${mine?.n?"Sold: "+usd(mine.p):e?.p?"List: "+usd(e.p):"Current price, $"}" value="${mine&&!mine.n?mine.p:""}"><button>Save</button></form><p class="err" id="pe" role="alert" hidden></p>`:""}
+  ${note(`For a raw base 1st Bowman Chrome auto.${!owner?"":mine?.n?` Price is the middle of ${many(mine.n,"sold listing")}, ${day(mine.at)}.`:mine?` Your price is from ${day(mine.at)}.`:e?.p?` Price is from the list, ${day(rk.setup.listDate+"T12:00")}.`:""}`)}`;
+  if(owner)$("pf").onsubmit=async ev=>{
+    ev.preventDefault();const t=$("pi").value.replace(/[$,\s]/g,""),btn=ev.target.querySelector("button");btn.disabled=true;
+    try{const j=await api("/api/ranker",{id:p.id,price:t===""?null:Number(t)||0});if(j.price)rk.prices[p.id]=j.price;else delete rk.prices[p.id];priceBox(p)}
+    catch(err){btn.disabled=false;$("pe").textContent=err.message;$("pe").hidden=false}
+  };
+}
+// The owner's saved days: the G&G price over time, drawn once there are two of them.
+async function past(p,me){
+  if(!owner||!M.ggWeights)return;
+  const h=await api("/api/ranker?part=history&id="+p.id).catch(()=>null),D=h?.days||[];if(me!==turn||D.length<2)return;
+  const t=D.map(d=>Date.parse(d[0])),v=D.map(d=>d[2]),lo=Math.min(...v),hi=Math.max(...v),W=520,H=120,x=i=>4+(t[i]-t[0])/(t.at(-1)-t[0]||1)*(W-8),y=i=>H-8-(hi>lo?(v[i]-lo)/(hi-lo):.5)*(H-16);
+  $("price").insertAdjacentHTML("beforeend",`<h3>G&amp;G score over time</h3><svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block;background:var(--field);border:1px solid var(--line-2)" role="img" aria-label="From ${usd(v[0])} to ${usd(v.at(-1))}"><polyline fill="none" stroke="var(--navy)" stroke-width="3" points="${v.map((_,i)=>x(i).toFixed(1)+","+y(i).toFixed(1)).join(" ")}"/></svg>${note(`${usd(v[0])} (#${D[0][1]}) on ${day(D[0][0]+"T12:00")} to ${usd(v.at(-1))} (#${D.at(-1)[1]}) now. Low ${usd(lo)}, high ${usd(hi)}.`)}`);
+}
+function show(p,name){
+  const me=++turn;document.title=name+" · Gavel & Glove";
+  const steps=p?ladder(p,rk):[];
+  $("page").innerHTML=`<div class="who"><strong>${esc(name)}</strong><span class="note">${p?esc(meta(p))+(p.dr?` · drafted ${p.dr[0]}, pick ${p.dr[1]}`:""):"Not in the ranker, which covers minor-league hitters. Here are their cards."}</span></div>
+  <div class="cols">${p?sec("Price","","price",""):""}${owner?sec("Your copies","","mine",copies(name,p)):""}${sec("Live on eBay",p?"Bowman autos":"","live",note("Searching eBay…"),true)}
+  ${p?sec("Every parallel","from the G&amp;G score","steps",`<table><thead><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr></thead><tr><th>Base auto</th>${[0,1,2].map(()=>`<td>${usd(score(p,rk).fair)}</td>`).join("")}</tr>${steps.map(([n,run,P])=>`<tr><th>${n} <small class="note">${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table>${note("Raw cards, at typical rates against a base auto. Use the column for the set the 1st Bowman is in. Cheap autos tend to run lower than this.")}`):""}
+  ${sec("Sold prices","","sold","")}${p?sec(p.yr?`${p.yr} season`:"Season","","season",season(p)):""}</div>`;
+  if(p){priceBox(p);past(p,me)}soldBox(name,p);market(name,p,me);
+}
+(async()=>{
+  if(!token)return signin();
+  const u=new URLSearchParams(location.search),id=+u.get("id"),name=(u.get("name")||"").trim().slice(0,80);
+  const [r,o]=await Promise.allSettled([api("/api/ranker"),owner?api("/api/owned?saved=1"):null]);
+  if([r,o].some(x=>x.reason instanceof SignIn))return signin();
+  if(r.value)rk=ranker(r.value);own=o.value||null;
+  const all=rk.ready?rk.stats.players:[],same=name?all.filter(p=>M.nameKey(p.n)===M.nameKey(name)):[],p=id?all.find(p=>p.id===id):same.length===1?same[0]:null;
+  const trouble=r.reason?`<p class="err">${esc(r.reason.message)}</p>`:"";
+  if(p)show(p,p.n);
+  else if(same.length>1)$("page").innerHTML=`<div class="empty"><h3>${same.length} players have this name</h3>${same.map(p=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc(meta(p))}</small></span></a>`).join("")}</div>`;
+  else if(name)show(null,name);
+  else if(id)$("page").innerHTML=trouble||`<div class="empty"><h3>That player isn't in the ranker any more</h3><p>They may have reached the majors. Search their name above for their cards.</p></div>`;
+  else{
+    // No one picked: the players on the owner's own cards.
+    const mine=new Set((own?.cards||[]).filter(c=>!c.soldAt&&c.player).map(c=>M.nameKey(c.player))),L=all.filter(p=>mine.has(M.nameKey(p.n))).sort((a,b)=>score(b,rk).fair-score(a,rk).fair);
+    $("page").innerHTML=trouble+(L.length?`<div class="cols">${sec("Players you own","by G&amp;G score","mine",L.slice(0,40).map(p=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc(meta(p))}</small></span><span class="v">${usd(score(p,rk).fair)}</span></a>`).join(""),true)}</div>`:note("Type a name to see everything about that player."));
+  }
+})();
+</script>
+</body>
+</html>

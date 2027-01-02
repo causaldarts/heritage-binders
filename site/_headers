@@ -45,3 +45,11 @@
 /collection*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
+
+/player*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+
+/today*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer

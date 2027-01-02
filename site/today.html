@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="apple-mobile-web-app-title" content="Today">
+<meta name="theme-color" content="#f2e8d2">
+<title>Gavel &amp; Glove · Today</title>
+<link rel="icon" href="/brand/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/brand/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="preload" href="/fonts/barlow-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/barlow-condensed-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/fonts/fonts.css">
+<style>
+:root{
+  --paper:#f3ebda;--surface:#fbf6ea;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  --line:#d3c39f;--line-2:#bfad86;
+  --navy:#1f3a5f;--navy-2:#162b47;--red:#b23a2e;--mustard:#d4a53a;--green:#2f5d46;
+  --ink:#1f2a44;--muted:#6f6553;--field:#fffdf6;
+  --body:"Barlow","Helvetica Neue",Arial,sans-serif;--cond:"Barlow Condensed","Arial Narrow",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{background:var(--paper)}
+body{margin:0;min-height:100vh;background:var(--grain),var(--paper);color:var(--ink);font-family:var(--body);line-height:1.45}
+header{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:3px solid var(--navy);background:var(--surface)}
+header img{width:44px;height:44px;display:block}
+h1{margin:0;flex:1;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
+main{max-width:1100px;margin:0 auto;padding:14px 12px 90px}
+h2{margin:0;font:700 1.15rem/1 var(--cond);text-transform:uppercase;letter-spacing:.06em;background:var(--navy);color:#fff8ec;padding:9px 12px 8px;display:flex;gap:10px;align-items:baseline}
+h2 small{font:600 .95rem var(--cond);letter-spacing:.03em;text-transform:none;margin-left:auto;opacity:.9}
+p{margin:6px 0}.note{color:var(--muted);font-size:.95rem}a{color:var(--navy)}
+.cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;margin-top:14px}.wide{grid-column:1/-1}
+section{border:2px solid var(--navy);background:var(--surface);min-width:0}section .in{padding:10px 12px}
+button,.btn{font:600 1.02rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:2px;padding:9px 13px;min-height:44px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+button.ghost,.btn.ghost{background:transparent;color:var(--navy);border:1.5px solid var(--navy)}button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--mustard);outline-offset:2px}
+input{width:100%;font:1.05rem var(--body);color:var(--ink);background:var(--field);border:1px solid var(--line-2);border-radius:0;padding:10px;min-height:46px;-webkit-appearance:none;appearance:none}
+.err{padding:9px 11px;margin:8px 0;border:1px solid #d79b8f;background:#f6d9d2;color:#7a2219}
+.empty{border:2px solid var(--navy);background:var(--surface);padding:18px;margin-top:12px}.empty h3{margin:0 0 6px}
+h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
+.ln{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);color:inherit;text-decoration:none;min-height:44px}
+.ln:last-child{border-bottom:0}.ln b{font-weight:600;overflow-wrap:anywhere}.ln small{display:block;color:var(--muted);font-size:.88rem}a.ln:hover b{color:var(--red)}
+.ln .v{text-align:right;font:700 1.25rem/1.1 var(--cond);color:var(--navy);font-variant-numeric:tabular-nums}.ln .v small{font:400 .86rem var(--body)}
+.ln.pic{grid-template-columns:56px minmax(0,1fr) auto}.ph{width:56px;height:70px;background:#efe3c6;display:flex;align-items:center;justify-content:center;font-size:.72rem;color:var(--muted);overflow:hidden}.ph img{width:100%;height:100%;object-fit:contain}
+.hot{color:var(--green);font-weight:600}.cold{color:var(--red);font-weight:600}
+.gg-worth{display:inline-block;margin-top:5px;padding:2px 7px;font-size:.9rem;border:1px solid var(--line-2);background:var(--field)}.gg-worth.good{background:#e2eee5;border-color:#9dbba9;color:#234a37}.ln .gg-worth small{display:inline;color:inherit;opacity:.8}.ln .gg-worth b{font-weight:700}
+@media (max-width:760px){.cols{grid-template-columns:minmax(0,1fr);gap:12px}main{padding:10px 10px 70px}h1{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<script src="/gg-bar.js"></script>
+<header><a href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a><h1>Today</h1></header>
+<main id="main"><p class="note" id="when"></p>
+<div class="cols">
+<section><h2>To do <small id="nTodo"></small></h2><div class="in" id="todo"><p class="note">Loading…</p></div></section>
+<section><h2>Owed to friends <small id="nOwed"></small></h2><div class="in" id="owed"><p class="note">Loading…</p></div></section>
+<section class="wide"><h2>Bowman autos ending soon <small>under your G&amp;G score</small></h2><div class="in" id="buys"><p class="note">Searching eBay…</p></div></section>
+<section><h2>Players on the move</h2><div class="in" id="moves"><p class="note">Loading…</p></div></section>
+<section><h2>Sold this week <small id="nSold"></small></h2><div class="in" id="sold"><p class="note">Loading…</p></div></section>
+</div></main>
+<script type="module">
+// The owner's first page: what needs doing, who is owed, and what to buy. It only reads. Each box loads by itself, so one
+// that fails says so and the others still show. Anything to act on links to the page that does it.
+import * as C from "/collection-math.js?v=b0ab0b8e";
+import * as P from "/ranker-pull.js?v=642447c8";
+import * as M from "/ranker-math.js?v=13b4bfb3";
+import {api,against,cardWorth,esc,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=6ac41b1f";
+const $=id=>document.getElementById(id),DAY=864e5,many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>usd(c/100);
+const none=t=>`<p class="note">${t}</p>`;
+function signin(){$("main").innerHTML=`<div class="empty"><h3>Owner only</h3><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/today">Sign in</a></div>`}
+// One box: run it, and if it breaks say what happened there.
+async function box(id,f){try{$(id).innerHTML=await f()}catch(e){if(e instanceof SignIn)return signin();if($(id))$(id).innerHTML=`<p class="err">${esc(e.message)}</p>`}}
+const line=(href,t,small,v,vs="")=>`<a class="ln" href="${href}"><span><b>${esc(t)}</b>${small?`<small>${esc(small)}</small>`:""}</span><span class="v">${esc(v)}${vs?`<small>${esc(vs)}</small>`:""}</span></a>`;
+
+function todo(cs,own,shots){
+  const L=[],e=cs.ebay||{},unnamed=c=>!c.soldAt&&(!c.title||c.checked===0),cards=own.cards.filter(c=>c.title&&c.checked!==0),mine=cards.filter(c=>!c.soldAt);
+  if(!e.connected||/sign-in failed|refresh token|invalid_grant/i.test(e.error||""))L.push(line("/consign","Sign in to eBay again","Sales and purchases aren't updating","!"));
+  const names=[...own.cards,...shots].filter(unnamed).length;
+  if(names)L.push(line("/collection#check","Name your photographed cards","Agree with the suggestion or pick another",names));
+  if(cards.length){
+    const s=C.matchSales(mine,own.sales,cards.filter(c=>c.soldAt)).check.length,b=C.matchBuys(cards,own.buys),q=C.planListings(cards,own.listings).ask.length;
+    if(s)L.push(line("/collection","Say which card sold","More than one card could match",s));
+    if(b.ask.length+b.before.length)L.push(line("/collection","Confirm what you bought","These may be lots, or cards you left out on purpose",b.ask.length+b.before.length));
+    if(b.back.length)L.push(line("/collection","Check refunded cards","You were refunded after they were added",b.back.length));
+    if(q)L.push(line("/collection","Sort your eBay listings","Yours, a lot, or already in your collection?",q));
+  }
+  const loose=cs.inbox.filter(x=>x.bucket==="checking").length;
+  if(loose)L.push(line("/consign","Say whose listings these are","Not linked to you or a friend yet",loose));
+  $("nTodo").textContent=L.length||"";
+  return L.join("")||none("Nothing waiting on you.");
+}
+function owed(cs){
+  const F=cs.friends.filter(f=>f.totals.owed>0).sort((a,b)=>b.totals.owed-a.totals.owed),over=cs.friends.filter(f=>f.totals.owed<0);
+  $("nOwed").textContent=F.length?cash(F.reduce((a,f)=>a+f.totals.owed,0))+" in all":"";
+  return F.map(f=>{const n=cs.items.filter(i=>i.friendId===f.id&&i.status==="sold").length;return line("/consign",f.name,n?many(n,"sold card")+" not paid out":"",cash(f.totals.owed))}).join("")+over.map(f=>line("/consign",f.name,"Paid more than their cards earned",cash(f.totals.owed))).join("")||none("Everyone is paid up.");
+}
+function sold(cs,own){
+  const since=Date.now()-7*DAY,who=new Map(cs.friends.map(f=>[f.id,f.name]));
+  const L=[...own.cards.filter(c=>c.soldAt>=since).map(c=>({t:c.title,at:c.soldAt,sale:c.sale,w:"Yours"})),...own.sales.filter(s=>s.soldAt>=since).map(s=>({t:s.title,at:s.soldAt,sale:s.sale,w:"Yours"})),
+    ...cs.items.filter(i=>i.sale!=null&&i.soldAt>=since).map(i=>({t:i.title,at:i.soldAt,sale:i.sale,w:who.get(i.friendId)||""}))].sort((a,b)=>b.at-a.at);
+  $("nSold").textContent=L.length?`${L.length} for ${cash(L.reduce((a,s)=>a+(s.sale||0),0))}`:"";
+  return L.slice(0,8).map(s=>line(s.w==="Yours"?"/collection#sold":"/consign",s.t||"Card",`${s.w} · ${new Date(s.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})}`,s.sale==null?"–":cash(s.sale))).join("")+(L.length>8?none(`And ${L.length-8} more.`):"")||none("No sales in the last seven days.");
+}
+// Once the ranker keeps history: who changed rank in a week, and watched players at the price the owner would pay.
+async function moves(rk,j){
+  if(!rk.ready||!M.ggWeights)return heat(rk);
+  if(P.recordDay&&j.last!==undefined)await P.recordDay(token,j).catch(()=>{});
+  const by=new Map(rk.stats.players.map(p=>[p.id,p])),m=await api("/api/ranker?part=moves&days=7").catch(()=>null);
+  const cheap=Object.entries(rk.watch).map(([id,w])=>{const p=by.get(+id),s=p&&score(p,rk),top=s&&M.buyUnder(s.fair,w.target);return s?.price&&s.price<=top?{p,s,top}:null}).filter(Boolean);
+  const row=(r,up)=>{const p=by.get(r.id);return p?`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${up?"hot":"cold"}">${up?"▲":"▼"} #${r.was} to #${r.rank}</span></small></span><span class="v">${usd(r.price)}<small>was ${usd(r.wasPrice)}</small></span></a>`:""};
+  const moved=m?.from?(m.up||[]).slice(0,5).map(r=>row(r,true)).join("")+(m.down||[]).slice(0,5).map(r=>row(r,false)).join(""):"";
+  return (cheap.length?`<h3>At your buy price</h3>${cheap.map(({p,s,top})=>line("/player?id="+p.id,p.n,`Worth it up to ${usd(top)}`,usd(s.price))).join("")}`:"")+(moved?`<h3>Past week</h3>${moved}`:heat(rk));
+}
+// Your players first (a card you own, or a price you entered), then the best-priced others.
+function heat(rk){
+  if(!rk.ready)return none(`Your ranker isn't set up yet. <a href="/ranker">Open the ranker</a>`);
+  const own=new Set(rk.stats.owned||[]),L=rk.stats.players.map(p=>({p,t:M.trend(p.tr),mine:own.has(M.nameKey(p.n)),s:score(p,rk)})).filter(x=>x.t?.way);
+  L.sort((a,b)=>b.mine-a.mine||b.s.fair-a.s.fair);
+  const old=rk.stats.trends&&rk.stats.trends!==new Date().getFullYear();
+  return (old?none(`Last 30 days of the ${rk.stats.trends} season. New numbers start in spring.`):"")+L.slice(0,8).map(({p,t,mine,s})=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${mine?"You own one · ":""}${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${t.way==="up"?"hot":"cold"}">${t.way==="up"?"▲":"▼"} OPS ${t.change>0?"up":"down"} ${Math.abs(t.change).toFixed(3).replace(/^0/,"")}</span></small></span><span class="v">${usd(s.fair)}<small>G&amp;G</small></span></a>`).join("")||none("Nobody is running hot or cold right now.");
+}
+// Autos ending in the next day: the ones ending soonest, and the ones with bids a bit further out.
+async function buys(rk){
+  if(!rk.ready)return none("Your ranker isn't set up yet, so there's nothing to compare prices with.");
+  const ask=s=>api("/api/auctions?"+new URLSearchParams({find:1,sport:"Baseball",set:"Bowman",first:"yes",auto:"yes",type:"auction",sort:s,exclude:"lot reprint",net:"broad"}));
+  const got=await Promise.allSettled([ask("ending"),ask("bids")]),ok=got.filter(r=>r.status==="fulfilled");
+  if(!ok.length)throw got[0].reason;
+  const seen=new Map(ok.flatMap(r=>r.value.items).map(i=>[i.id,i])),now=Date.now();
+  const L=[...seen.values()].filter(i=>{const t=new Date(i.endsAt)-now;return t>0&&t<DAY}).map(i=>{const w=cardWorth(i.title,rk);return {i,w,a:w&&!w.graded?against(i,w):null}}).filter(x=>x.a&&x.a.off>=.15).sort((a,b)=>new Date(a.i.endsAt)-new Date(b.i.endsAt));
+  return (L.slice(0,10).map(({i,w})=>`<div class="ln pic"><a class="ph" href="${esc(i.url)}" target="_blank" rel="noopener">${i.image?`<img src="/api/img?u=${encodeURIComponent(i.image)}" alt="" loading="lazy">`:"No photo"}</a><span><a href="${esc(i.url)}" target="_blank" rel="noopener" style="color:inherit"><b>${esc(i.title)}</b></a><br>${worthTag(i,w)}</span><span class="v">${usd(i.bid)}<small>${many(i.bids||0,"bid")}<br>${left(i.endsAt)}</small></span></div>`).join("")||none(`None of the ${seen.size} auctions checked is 15% or more under your score right now.`))+`<p class="note">Bids usually climb at the end. <a href="/auctions">Open Auction Watch</a></p>`;
+}
+(async()=>{
+  if(!owner)return signin();
+  $("when").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
+  const cs=api("/api/consign?saved=1"),own=api("/api/owned?saved=1"),raw=api("/api/ranker"),rk=raw.then(ranker);
+  for(const p of [cs,own,rk])p.catch(()=>{});
+  await Promise.all([box("owed",async()=>owed(await cs)),box("sold",async()=>sold(await cs,await own)),box("moves",async()=>moves(await rk,await raw)),box("buys",async()=>buys(await rk)),
+    // Photos have their own list until the two pages are one (then every card carries `stage`).
+    box("todo",async()=>{const o=await own;return todo(await cs,o,o.cards.some(c=>"stage" in c)?[]:(await api("/api/cards").catch(()=>({}))).cards||[])})]);
+})();
+</script>
+</body>
+</html>

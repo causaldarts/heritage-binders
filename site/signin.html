@@ -95,7 +95,7 @@ function form(msg,typed){
       const j=await r.json().catch(()=>({}));
       if(!r.ok)return form(j.error||"Couldn't sign in. Try again.",typedNow);
       try{sessionStorage.removeItem("gg-signin-checked")}catch(e){}
-      if(j.role==="owner"){try{localStorage.setItem(OWNER_KEY,j.token)}catch(e){}location.href=NEXT||"/consign";return}
+      if(j.role==="owner"){try{localStorage.setItem(OWNER_KEY,j.token)}catch(e){}location.href=NEXT||"/today";return}
       try{localStorage.setItem(FRIEND_KEY,j.token);localStorage.setItem(NAME_KEY,j.name||"")}catch(e){}
       // A friend or guest goes back where they came from, unless that page is owner-only.
       if(NEXT&&!/^\/(consign|heritage|shop)/.test(NEXT)&&!(j.role==="guest"&&/^\/friend/.test(NEXT))){location.href=NEXT;return}
