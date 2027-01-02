@@ -31,7 +31,7 @@ async function tables(env) {
   await ensure(env, "CREATE TABLE IF NOT EXISTS ranker_watch (id INTEGER PRIMARY KEY, target REAL, buy INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
   return prices(env);
 }
-const weightsOk = (w) => Array.isArray(w) && w.length === 6 && w.every((x) => typeof x === "number" && x >= 0 && x <= 2.5);
+const weightsOk = (w) => Array.isArray(w) && w.length === 10 && w.every((x) => typeof x === "number" && x >= 0 && x <= 12);
 const PARTS = {
   setup: (b) => b.model && Array.isArray(b.model.trees) && Array.isArray(b.model.names) && b.list && typeof b.list === "object" && !Array.isArray(b.list),
   stats: (b) => Array.isArray(b.players) && b.players.length > 0 && Number.isInteger(b.season) && b.at > 0,

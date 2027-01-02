@@ -68,15 +68,17 @@ binder page only downloads the cards on it.
   hitting plus six drafts. *Update stats* pulls them; in season a visit does it by itself once a day. The scored result is kept in D1.
 - **Who is in it:** every minor-league hitter who batted this season or was just drafted (about 3,400). Pitchers and players who
   have reached the majors are left out unless they're on the list or have a price. A misspelled name offers the closest ones.
-- **Two models**, switched at the top; the whole screen turns blue or gold to say which is on. *G&G score* (`mine` in the setup
+- **Two models**, side by side: each row has the market price, the G&G price and the list model's, with a rating for each. *Rank by* at
+  the top (or a column heading) picks whose price orders the page and drives the filters. *G&G score* (`mine` in the setup
   file) prices everyone from stats alone, with a minimum weight on power, walks, strikeouts, whiffs and steals. The other (`model`, labelled
   with the file's `listBy`) is trained to line up with a rankings list the owner follows, and adds back each listed player's gap to it,
   so those ratings equal the list's. In both, more power, walks or steals, or fewer strikeouts or
   whiffs, can never lower a price.
 - **Who sees what:** friends and guests get the G&G score only, view only (`shared` in `functions/api/ranker.js`). The rankings list, its
   prices, the model that follows it, saved versions, watched players and the track record go to the owner alone.
-- **Weights:** the G&G score is locked. Sliders (0x to 2.5x a skill, `weighted`) try other weights on the spot, turn the screen purple and show
-  how many spots each player moved. They can be saved as named versions; changing the G&G score itself takes an unlock.
+- **Weights:** the G&G score is locked. Sliders try other weights on the spot, turn the screen purple and show how many spots each player
+  moved. They read as percentages: each skill's share of what moves the listed hitters' prices (`reach`, `shares`). Raising one shrinks the
+  rest (`setShare`). Saved weights are multipliers (1 = as trained), so new stats never shift them. They can be saved as named versions; changing the G&G score itself takes an unlock.
 - **History:** the day's ranks and prices are saved when the owner opens the page (`recordDay`, table `ranker_history`; after 90 days only
   Mondays stay). The first time a player rates 4.5 or better at a price goes in `ranker_calls`, and *Track record* scores those
   against later prices.
