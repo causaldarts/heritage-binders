@@ -38,6 +38,10 @@
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer
 
+/movers*
+  X-Robots-Tag: noindex, nofollow
+  Referrer-Policy: no-referrer
+
 /ranker*
   X-Robots-Tag: noindex, nofollow
   Referrer-Policy: no-referrer

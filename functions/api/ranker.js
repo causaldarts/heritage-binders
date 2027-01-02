@@ -85,6 +85,7 @@ async function moves(env, days) {
   const size = (x) => Math.log(x.was / x.rank); L.sort((x, y) => size(y) - size(x));
   return { from: from.day, to: to.day, up: L.filter((x) => x.rank < x.was).slice(0, 25), down: L.filter((x) => x.rank > x.was).slice(-25).reverse() };
 }
+const span = (q) => Math.max(1, Math.min(365, parseInt(q.get("days"), 10) || 7));
 async function saveDay(env, b) {
   const DB = await tables(env), day = today(), at = Date.now();
   await DB.prepare("INSERT INTO ranker_history (day, v) VALUES (?, ?) ON CONFLICT(day) DO UPDATE SET v = excluded.v").bind(day, JSON.stringify(b.rows)).run();
@@ -116,13 +117,17 @@ export async function onRequest({ request, env }) {
     if (request.method !== "GET") return json({ error: "Only the owner can change this." }, 403);
     if (!part) return json(await shared(env));
     if (part === "history" && /^\d{1,9}$/.test(q.get("id") || "")) return json({ days: (await history(env, +q.get("id"))).days.map((d) => d.slice(0, 3)), prices: [] });
+    if (part === "moves") {   // for /movers: who moved, without what the model says they're worth
+      const { from, to, up, down } = await moves(env, span(q)), bare = (L) => L.map(({ price, wasPrice, ...x }) => x);
+      return json({ from, to, up: bare(up), down: bare(down) });
+    }
     return json({ error: "Only the owner can see this." }, 403);
   }
 
   if (request.method === "GET") {
     if (!part) return json(await everything(env));
     if (part === "history" && /^\d{1,9}$/.test(q.get("id") || "")) return json(await history(env, +q.get("id")));
-    if (part === "moves") return json(await moves(env, Math.max(1, Math.min(365, parseInt(q.get("days"), 10) || 7))));
+    if (part === "moves") return json(await moves(env, span(q)));
     if (part === "calls") return json({ calls: await rows((await tables(env)).prepare("SELECT id, model, at, score, price, fair FROM ranker_calls ORDER BY at")) });
     return json({ error: "unknown part" }, 400);
   }
