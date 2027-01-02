@@ -123,7 +123,8 @@ raw. On Auction Watch only the owner's browser loads it (`site/auction-model.js`
   look-alikes and lots are asked about. Sales that match no card are added as sold (`owned.via = 'sale'`).
 - **Own photos**: `POST /api/owned?photos=<card id>`, up to 10 a card, shrunk to 1600 pixels in the browser.
 - **Model value** (`site/collection-math.js`): the ranker's price for the player's base 1st Bowman Chrome auto, times what that
-  parallel usually sells for against a base (`TIMES`, from Prospect Pulse; `LIKE` covers parallels with no rate yet). Pitchers and
+  parallel usually sells for against a base (`TIMES`, from Prospect Pulse; `LIKE` covers parallels with no rate yet). *Update color rates* on `/ranker`
+  works out rates per year and release from CompSniper sold listings (`measure`, kept in doc `ranker/rates`), and those win (`timesFor`). Pitchers and
   big leaguers have no model value, so the list's market value shows instead. New players trigger a fresh stats pull
   (`site/ranker-pull.js`).
 - **Sales.** eBay sales come from the `/consign` connection; CollX sales from its sorter, when one of the owner's own is saved with the

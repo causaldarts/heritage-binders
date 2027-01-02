@@ -102,13 +102,13 @@ svg.ch{display:block;width:100%;height:auto;margin:6px 0}.ch text{font:15px var(
 import * as M from "/ranker-math.js?v=173402d7";
 import * as P from "/ranker-pull.js?v=94b44a6f";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
-import * as C from "/collection-math.js?v=13113e43";
+import * as C from "/collection-math.js?v=c646e822";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem("heritage-owner-token")||localStorage.getItem("gg-friend-token")||""}catch(e){return ""}})();
 const usd=n=>n==null?"–":"$"+(n>=100?Math.round(n).toLocaleString():n.toFixed(2).replace(/\.00$/,""));
 const day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
-let setup=null,stats=null,prices={},owned=[],weights=null,watch={},last=null,N={},star=false,tray=[],tab="price",q="",lv="",worth="",deal="",heat="",era="new",which="gg",rank="gg",w=M.EVEN,role="",shown=60,msg="",bad=false,busy="";
+let setup=null,stats=null,rates=null,prices={},owned=[],weights=null,watch={},last=null,N={},star=false,tray=[],tab="price",q="",lv="",worth="",deal="",heat="",era="new",which="gg",rank="gg",w=M.EVEN,role="",shown=60,msg="",bad=false,busy="";
 
 // Both models show side by side. which: the weights behind the G&G column, "gg" or "v:<name>" (a saved version).
 // rank: whose price orders the page and drives the filters, "gg" or "list" (the model that follows the rankings list, owner only).
@@ -268,8 +268,8 @@ function draw(){
   const {L,hidden,close}=rows(),n=Object.values(N).filter(x=>x!=="").length;
   const tm=document.querySelector("[data-n=team]");if(tm.length<2&&stats)tm.innerHTML+=[...new Set(stats.players.map(p=>p.org).filter(Boolean))].sort().map(x=>`<option>${esc(x)}</option>`).join("");
   $("nf").textContent=n?` (${n} on)`:"";
-  $("tools").innerHTML=boss()?`<button class="ghost" id="st" aria-pressed="${star}" style="flex:0 0 auto">${star?"★ Watched only":"☆ Watched"} (${Object.keys(watch).length})</button><button class="ghost" id="px" style="flex:0 0 auto"${busy?" disabled":""}>Price my top 50</button><button class="ghost" id="tr" style="flex:0 0 auto">Track record</button>`:"";
-  if(boss()){$("st").onclick=()=>{star=!star;shown=60;draw()};$("px").onclick=askPrices;$("tr").onclick=record}
+  $("tools").innerHTML=boss()?`<button class="ghost" id="st" aria-pressed="${star}" style="flex:0 0 auto">${star?"★ Watched only":"☆ Watched"} (${Object.keys(watch).length})</button><button class="ghost" id="px" style="flex:0 0 auto"${busy?" disabled":""}>Price my top 50</button><button class="ghost" id="cr" style="flex:0 0 auto"${busy?" disabled":""}>Update color rates</button><button class="ghost" id="tr" style="flex:0 0 auto">Track record</button>`:"";
+  if(boss()){$("st").onclick=()=>{star=!star;shown=60;draw()};$("px").onclick=askPrices;$("cr").onclick=askRates;$("tr").onclick=record}
   $("tabs").innerHTML=[["price","Expected price"],["buys","Best buy"]].map(([k,t])=>`<button data-tab="${k}" aria-pressed="${tab===k}">${t}</button>`).join("");
   $("what").textContent=NOTE[tab]()+` ${L.length.toLocaleString()} ${L.length===1?"player":"players"}.`;
   const hd=(k,t,cls)=>`<span class="m c ${cls}">${boss()?`<button data-rank="${k}" aria-pressed="${rank===k}" title="Rank by this price">${esc(t)}${rank===k?" ▾":""}</button>`:esc(t)}</span>`;
@@ -365,6 +365,31 @@ async function runPrices(L){
   keepDay();
 }
 
+/* ---------- color rates from sold listings ---------- */
+// What a Gold or a Refractor sells for against a base auto, per year and set: the 15 highest-priced hitters of each 1st-auto year.
+const RATE_YEARS=4;
+function ratePool(){
+  const by={},top=Math.max(...stats.players.map(p=>p.b||0));
+  for(const r of stats.players.filter(p=>p.b>top-RATE_YEARS).map(row).sort((a,b)=>b.fair-a.fair)){const L=by[r.p.b]||=[];if(L.length<15)L.push(r.p)}
+  return Object.values(by).flat();
+}
+function askRates(){
+  const L=ratePool();if(!L.length)return say("Update stats first, so the ranker knows each player's 1st Bowman year.",true);
+  ask("Update color rates",`<p>Works out what each color sells for against a base auto, for each year and set, from sold listings of ${L.length} hitters. It uses up to <b>${L.length} CompSniper requests</b>. Searches from the last 30 days are reused for free.</p><p class="note">${rates?`Last updated ${day(rates.at)}. `:""}A color needs sales from three players. Rarer ones are estimated from that year's other colors.</p>`,"Update them",()=>{runRates(L)});
+}
+async function runRates(L){
+  const pools=[];let trouble="";stop=false;msg="";
+  for(let i=0;i<L.length&&!stop;i++){
+    busy=`Reading sales of ${L[i].n}, ${i+1} of ${L.length}…`;draw();
+    try{pools.push({name:L[i].n,sales:(await api("POST","",{look:L[i].n,days:30})).sales})}catch(e){trouble=e.message;break}
+  }
+  busy="";
+  if(trouble||stop)return say(`Stopped after ${pools.length} of ${L.length} players, so the rates weren't changed${trouble?": "+trouble:"."} The searches are saved, so starting again picks up from here.`,true);
+  const sets=C.measure(pools),n=Object.values(sets).reduce((n,s)=>n+Object.keys(s).length,0);
+  if(!n)return say("Too few clear sales to work out any rates, so nothing was changed.",true);
+  try{const next={at:Date.now(),sets};await api("PUT","?part=rates",next);rates=next;say(`Worked out ${n} color rates across ${Object.keys(sets).length} sets.`)}catch(e){say("The rates weren't saved: "+e.message,true)}
+}
+
 /* ---------- history and track record ---------- */
 // Expected price over time as a line, market prices as dots.
 async function chart(id){
@@ -394,7 +419,7 @@ async function news(){
 }
 
 /* ---------- parallels, career line, compare ---------- */
-const ladder=f=>`<details class="more"><summary>${esc(mine())} price by parallel</summary><div class="wide-t"><table class="t3"><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr><tr><th>Base auto</th><td>${usd(f)}</td><td>${usd(f)}</td><td>${usd(f)}</td></tr>${C.ladder(f).map(([n,run,P])=>`<tr><th>${n} <small>${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Raw cards, from what each parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base auto</a>. Use the column for the set the 1st Bowman is in.</p></details>`;
+const ladder=(f,b)=>`<details class="more"><summary>${esc(mine())} price by parallel</summary><div class="wide-t"><table class="t3"><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr><tr><th>Base auto</th><td>${usd(f)}</td><td>${usd(f)}</td><td>${usd(f)}</td></tr>${C.ladder(f,b,rates).map(([n,run,P])=>`<tr><th>${n} <small>${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table></div><p class="note">Raw cards, from what each parallel <a href="${C.TIMES_SOURCE}" target="_blank" rel="noopener">usually sells for against a base auto</a>${rates?`, adjusted with sold listings for each year (${day(rates.at)})`:""}. Use the column for the set the 1st Bowman is in.</p></details>`;
 const years=new Map();
 async function career(id){
   try{
@@ -436,7 +461,7 @@ function open(id){
 <div class="big"><div><span>Market</span><b>${usd(r.price)}</b></div><div><span>G&amp;G</span><b>${usd(a.fair)}</b></div>${boss()?`<div><span>${esc(abbr())}</span><b>${r.e?"":"~"}${usd(b.fair)}</b></div>`:""}</div>
 <table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.g.fair)}${rt(r.g)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]&&!prices[id].n?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>
-<p class="note">${prices[id]?`${prices[id].n?`Middle of the last ${prices[id].n} sales found`:"Your price from"} ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>`:`<div class="row"><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>`}<div id="hist"></div>${ladder(r.g.fair)}
+<p class="note">${prices[id]?`${prices[id].n?`Middle of the last ${prices[id].n} sales found`:"Your price from"} ${day(prices[id].at)}. ${r.e?.p?"Clear it to go back to the list price.":"Clear it to remove it."}`:r.e?.p?"Using the list price. Type a newer one to replace it.":""}</p>`:`<div class="row"><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>`}<div id="hist"></div>${ladder(r.g.fair,r.p.b)}
 ${season}${lines.length?`<table>${lines.map(([k,v])=>`<tr><th>${k}</th><td class="nw">${v}</td></tr>`).join("")}</table>`:""}${moves}${contact}${trends}${adv}<h3>Year by year</h3><div id="career" class="wide-t"><p class="note">Loading…</p></div><div class="row"><a class="btn" target="_blank" rel="noopener" href="https://www.ebay.com/sch/i.html?LH_Sold=1&LH_Complete=1&_sop=13&_nkw=${encodeURIComponent(p.n+" 1st bowman chrome auto")}">eBay sold</a><a class="btn" href="/player?id=${p.id}">Player page</a><button class="ghost" id="x">Close</button></div>`;
   $("dlg").className="";$("x").onclick=()=>$("dlg").close();
   $("cb").onclick=()=>{tray=tray.includes(id)?tray.filter(x=>x!==id):[...tray,id].slice(-4);drawTray();open(id)};
@@ -457,7 +482,7 @@ $("file").onchange=e=>{const f=e.target.files[0];e.target.value="";if(f)load(f)}
 
 (async()=>{
   if(!token)return signin();
-  try{const j=await api("GET");({setup,stats,prices,weights,role,last}=j);watch=j.watch||{};owned=j.owned||[];choose(which);draw();news()}catch(e){if(!$("main").querySelector(".empty"))say(e.message,true);return}
+  try{const j=await api("GET");({setup,stats,rates=null,prices,weights,role,last}=j);watch=j.watch||{};owned=j.owned||[];choose(which);draw();news()}catch(e){if(!$("main").querySelector(".empty"))say(e.message,true);return}
   // In season, a visit with numbers older than a day pulls new ones by itself.
   if(boss()&&setup&&P.stale(stats))update();else if(last!==today())keepDay();
 })();

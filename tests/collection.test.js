@@ -161,3 +161,29 @@ test("the Bowman tab: 1st autos only", () => {
   assert.equal(tab("2024 Bowman Chrome Jose Star Auto", {}, rk), "bowman"); assert.equal(tab("2026 Bowman Chrome Jose Star Auto", {}, rk), "main");
   assert.equal(C.playersOwned([{ title: "2026 Bowman Chrome Jose Star Auto", player: "Jose Star" }], rk).size, 0);
 });
+
+test("snack parallels, packfractors and black & white cards aren't plain colors", () => {
+  const label = (t) => C.parallelOf(C.read("2026 Bowman Chrome Jose Star Auto " + t, "Jose Star"));
+  assert.equal(label("Gum Ball /5"), "bubblegum"); assert.equal(label("Pop Corn /5"), "popcorn");
+  assert.equal(label("Black & White Shimmer"), "blackwhite shimmer"); assert.equal(label("B&W Shimmer"), "blackwhite shimmer"); assert.equal(label("Packfractor /89"), "packfractor");
+  assert.equal(label("Black /10"), "black"); assert.equal(label("Red /5"), "red");
+  assert.equal(C.modelValue({ title: "2026 Bowman Jose Star Auto Pop Corn /5", player: "Jose Star" }, ranker).times, 27.4);
+});
+
+test("works out color rates per year and release from sold listings, and prices with them", () => {
+  const day = (n) => new Date(Date.UTC(2026, 11, n)).toISOString();
+  const pool = (name, base, x, more = []) => ({ name, sales: [[`2024 Bowman Chrome ${name} 1st Auto #CPA-XX`, base], [`2024 Bowman Chrome ${name} 1st Auto`, base], [`2024 Bowman Chrome ${name} Gold Auto /50`, base * x], ...more].map(([title, price], i) => ({ title, price, date: day(i + 1) })) });
+  const A = pool("Al One", 10, 8, [["2024 Bowman Chrome Al One Gold Auto /50 PSA 10", 900], ["2024 Bowman Chrome Al One Gold Auto /50 lot", 900], ["2024 Bowman Chrome Somebody Else Gold Auto /50", 900], ["2024 Bowman Chrome Al One Purple Auto /250", 20]]);
+  const sets = C.measure([A, pool("Bo Two", 20, 9), pool("Cy Three", 30, 10)]);
+  assert.deepEqual(sets, { "2024|0": { gold: [9, 3, 3] } });
+  assert.deepEqual(C.measure([A, pool("Bo Two", 20, 9)]), {}, "two players aren't enough");
+  assert.deepEqual(C.measure([pool("Al One", 3, 8), pool("Bo Two", 3, 9), pool("Cy Three", 3, 10)]), {}, "bases under $5 are left out");
+  const rk = { ...ranker, rates: { at: 1, sets } }, v = (t) => C.modelValue({ title: t, player: "Jose Star" }, rk);
+  assert.equal(v("2024 Bowman Chrome Jose Star Auto Gold /50").value, 270);
+  assert.equal(v("2025 Bowman Chrome Jose Star Auto Gold /50").times, 11.8, "another year keeps the list's rate");
+  assert.equal(v("2024 Bowman Chrome Jose Star Auto Red /5").times, 56.9, "one measured color isn't enough to move the rest");
+  const four = { sets: { "2024|0": { gold: [5.9, 3, 3], green: [2.05, 3, 3], yellow: [2.9, 3, 3], blue: [2.3, 3, 3] } } };
+  assert.deepEqual(C.timesFor("orange", 2024, 1, four), { x: 10.1, from: "near" });
+  assert.equal(C.timesFor("packfractor", 2024, 1, four), null);
+  assert.equal(C.ladder(10, 2024, four).find(([n]) => n === "Gold")[2][1], 59); assert.equal(C.ladder(10).find(([n]) => n === "Gold")[2][1], 118);
+});
