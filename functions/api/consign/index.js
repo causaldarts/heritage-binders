@@ -43,6 +43,14 @@ async function state(env) {
     rules: await sportRules(env, DB), ruleSports: RULE_SPORTS.map(({ key, label }) => ({ key, label })),
     ebay: await ebayStatus(env),
     imported: await importStatus(env, new Date(Date.now() - 6 * 36e5).getUTCFullYear()),
+    // The whole-year pull, for this year and last (early in a year, last year's sales still need pulling).
+    importedYears: await (async () => { const y = new Date(Date.now() - 6 * 36e5).getUTCFullYear(), o = {};
+      for (const k of [y, y - 1]) o[k] = await importStatus(env, k); return o; })(),
+    // The owner's own eBay sales (not consigned), by year: after fees, before what the cards cost.
+    ownSales: (await DB.prepare(`SELECT e.sale, e.fees, e.ship_paid, e.sold_at FROM cs_ebay e LEFT JOIN cs_items i ON i.ebay_id = e.item_id
+      WHERE i.id IS NULL AND e.state = 'sold' AND e.sale IS NOT NULL AND e.sold_at IS NOT NULL`).all()).results.reduce((o, e) => {
+      const y = new Date(e.sold_at - 6 * 36e5).getUTCFullYear(), t = o[y] || (o[y] = { n: 0, sale: 0, fees: 0, ship: 0 });
+      t.n++; t.sale += e.sale; t.fees += e.fees || 0; t.ship += e.ship_paid || 0; return o; }, {}),
     collxDone: [...new Set([...I.filter((i) => /^collx:/.test(i.order_id || "")).map((i) => i.order_id.slice(6).split("#")[0]),
       ...(((await getDoc(env, COLLX_MINE)) || {}).orders || [])])],
     trackerFrom: TRACKER_FROM,
@@ -295,7 +303,8 @@ export async function onRequestPost({ request, env }) {
   if (b.action === "disconnectEbay") { await disconnect(env); return json(await state(env)); }
   // One slice of the whole-year eBay import; the page calls again until done, then reloads.
   if (b.action === "importYear") {
-    const y = +b.year || new Date(Date.now() - 6 * 36e5).getUTCFullYear();
+    const now = new Date(Date.now() - 6 * 36e5).getUTCFullYear(), y = +b.year || now;
+    if (!Number.isInteger(y) || y < now - 1 || y > now) return json({ error: "Only this year or last year can be pulled" }, 400);
     try { return json(await importYear(env, y, { restart: !!b.restart })); }
     catch (e) { return json({ error: e.message }, 400); }
   }
