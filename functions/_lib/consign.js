@@ -58,6 +58,11 @@ export async function cdb(env) {
   // Added later: cards sold together as one lot. The cut is worked out once on the whole lot and each card keeps its share.
   for (const col of ["lot_id TEXT", "lot_size INTEGER", "lot_sale INTEGER", "lot_cut INTEGER", "lot_pct REAL", "cut_fixed INTEGER"])
     try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN " + col).run(); } catch {}
+  // Added later (Jan 2027): shipping the buyer paid and the label the owner bought. Both stay out of the friend's split:
+  // the owner keeps what shipping nets (or covers what it loses).
+  for (const col of ["ship_paid INTEGER", "ship_label INTEGER"])
+    try { await env.DB.prepare("ALTER TABLE cs_items ADD COLUMN " + col).run(); } catch {}
+  try { await env.DB.prepare("ALTER TABLE cs_ebay ADD COLUMN ship_paid INTEGER").run(); } catch {}
   if (!(await getDoc(env, OLD_SPLIT_KEY))) {
     const pays = (await env.DB.prepare("SELECT id, amount FROM cs_payouts").all()).results;
     const flag = [];
@@ -315,7 +320,8 @@ async function activePage(token, page) {
   return { list: out, pages };
 }
 
-// Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price.
+// Orders since a date (Fulfillment API). Fees are eBay's totalMarketplaceFee, split across line items by price,
+// and so is the shipping the buyer paid (after any shipping discount).
 async function orders(env, token, since, until, maxPages = 10) {
   const out = [];
   let url = "https://api.ebay.com/sell/fulfillment/v1/order?limit=200&filter=" +
@@ -328,11 +334,13 @@ async function orders(env, token, since, until, maxPages = 10) {
       const dead = o.cancelStatus?.cancelState === "CANCELED" || o.orderPaymentStatus === "FULLY_REFUNDED";
       const lines = o.lineItems || [];
       const fee = cents(o.totalMarketplaceFee?.value) || 0;
+      const ps = o.pricingSummary || {};
+      const ship = Math.max(0, (cents(ps.deliveryCost?.value) || 0) - Math.abs(cents(ps.deliveryDiscount?.value) || 0));
       const sum = lines.reduce((a, l) => a + (cents(l.lineItemCost?.value) || 0), 0) || 1;
       for (const l of lines) {
         const sale = cents(l.lineItemCost?.value) || 0;
         out.push({ item_id: l.legacyItemId, sku: l.sku || "", title: l.title || "", sale,
-          fees: Math.round(fee * sale / sum), sold_at: Date.parse(o.creationDate) || Date.now(), order_id: o.orderId, dead });
+          fees: Math.round(fee * sale / sum), ship_paid: Math.round(ship * sale / sum), sold_at: Date.parse(o.creationDate) || Date.now(), order_id: o.orderId, dead });
       }
     }
     url = j.next || null;
@@ -492,21 +500,23 @@ export async function sync(env) {
         continue;
       }
       soldIds.add(s.item_id);
-      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, state, sale, fees, sold_at, order_id, first_seen, last_seen)
-        VALUES (?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
-        sold_at = excluded.sold_at, order_id = excluded.order_id, last_seen = excluded.last_seen`)
-        .bind(s.item_id, s.title, s.sku, s.sale, s.fees, s.sold_at, s.order_id, now, now));
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, state, sale, fees, ship_paid, sold_at, order_id, first_seen, last_seen)
+        VALUES (?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
+        ship_paid = excluded.ship_paid, sold_at = excluded.sold_at, order_id = excluded.order_id, last_seen = excluded.last_seen`)
+        .bind(s.item_id, s.title, s.sku, s.sale, s.fees, s.ship_paid, s.sold_at, s.order_id, now, now));
       if (it && it.id) {
         // Don't overwrite numbers the owner has corrected by hand on an order we've already recorded.
         if (it.order_id !== s.order_id) stmts.push(DB.prepare(
-          "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
-          .bind(s.sale, s.fees, s.sold_at, s.order_id, now, it.id));
+          "UPDATE cs_items SET status = 'sold', sale = ?, fees = ?, ship_paid = ?, sold_at = ?, order_id = ?, updated = ? WHERE id = ?")
+          .bind(s.sale, s.fees, s.ship_paid, s.sold_at, s.order_id, now, it.id));
+        // Sales recorded before shipping was tracked pick it up once.
+        else if (it.ship_paid == null) stmts.push(DB.prepare("UPDATE cs_items SET ship_paid = ? WHERE id = ? AND ship_paid IS NULL").bind(s.ship_paid, it.id));
       } else if (!it) {
         const prev = seen.get(s.item_id);
         const f = prev?.hidden === 1 ? null : byCode.get(codeOf(s.sku)) || friendById.get(rules[prev?.sport ?? titleSport(s.title)]);
         if (f) {
-          stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, url, added, updated)
-            VALUES (?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, s.title, s.item_id, s.sale, s.fees, f.rate, s.sold_at,
+          stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, platform, ebay_id, status, sale, fees, ship_paid, rate, sold_at, order_id, url, added, updated)
+            VALUES (?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(newId(), f.id, s.title, s.item_id, s.sale, s.fees, s.ship_paid, f.rate, s.sold_at,
             s.order_id, "https://www.ebay.com/itm/" + s.item_id, now, now));
           byEbay.set(s.item_id, { ebay_id: s.item_id });
         }
@@ -584,10 +594,10 @@ export async function importYear(env, year, { restart } = {}) {
     const stmts = [];
     for (const s of o.list) {
       if (!s.item_id || s.dead) continue;
-      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, url, state, sale, fees, sold_at, order_id, first_seen, last_seen)
-        VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees,
+      stmts.push(DB.prepare(`INSERT INTO cs_ebay (item_id, title, sku, url, state, sale, fees, ship_paid, sold_at, order_id, first_seen, last_seen)
+        VALUES (?, ?, ?, ?, 'sold', ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET state = 'sold', sale = excluded.sale, fees = excluded.fees, ship_paid = excluded.ship_paid,
         sold_at = excluded.sold_at, order_id = excluded.order_id, title = COALESCE(cs_ebay.title, excluded.title), sku = COALESCE(NULLIF(cs_ebay.sku, ''), excluded.sku)`)
-        .bind(s.item_id, s.title, s.sku, "https://www.ebay.com/itm/" + s.item_id, s.sale, s.fees, s.sold_at, s.order_id, now, now));
+        .bind(s.item_id, s.title, s.sku, "https://www.ebay.com/itm/" + s.item_id, s.sale, s.fees, s.ship_paid, s.sold_at, s.order_id, now, now));
     }
     for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
     Object.assign(st, { ordersAt: now, orders: o.list.filter((s) => !s.dead).length, more: o.more });
@@ -624,9 +634,9 @@ export async function importYear(env, year, { restart } = {}) {
       continue;
     }
     const rate = e.sold_at < TIERS_FROM && isTiered(f.rate) ? 20 : f.rate;
-    stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, sale, fees, rate, sold_at, order_id, imported, added, updated)
-      VALUES (?, ?, ?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, 1, ?, ?)`).bind(newId(), f.id, e.title || "eBay item " + e.item_id, e.image || null,
-      e.url || "https://www.ebay.com/itm/" + e.item_id, e.item_id, e.sale, e.fees || 0, rate, e.sold_at, e.order_id, now, now));
+    stmts.push(DB.prepare(`INSERT INTO cs_items (id, friend_id, title, image, url, platform, ebay_id, status, sale, fees, ship_paid, rate, sold_at, order_id, imported, added, updated)
+      VALUES (?, ?, ?, ?, ?, 'ebay', ?, 'sold', ?, ?, ?, ?, ?, ?, 1, ?, ?)`).bind(newId(), f.id, e.title || "eBay item " + e.item_id, e.image || null,
+      e.url || "https://www.ebay.com/itm/" + e.item_id, e.item_id, e.sale, e.fees || 0, e.ship_paid ?? null, rate, e.sold_at, e.order_id, now, now));
   }
   for (let i = 0; i < stmts.length; i += 80) await DB.batch(stmts.slice(i, i + 80));
   const remaining = need.length - batch.length;
@@ -650,7 +660,7 @@ export function itemOut(it, forFriend) {
     payout: sp.payout ?? null, pct: sp.pct ?? null, min: !!sp.min, floor: !!sp.floor, fixed: !!sp.fixed, cutFixed: it.cut_fixed ?? null, soldAt: it.sold_at, note: it.note || "", added: it.added, payoutId: it.payout_id || null, imported: !!it.imported,
     lot: it.lot_id ? { size: it.lot_size, sale: it.lot_sale, pct: it.lot_pct } : null,
   };
-  if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; }
+  if (!forFriend) { o.friendId = it.friend_id; o.ebayId = it.ebay_id; o.shipPaid = it.ship_paid ?? null; o.shipLabel = it.ship_label ?? null; }
   return o;
 }
 export function totals(items, payouts) {

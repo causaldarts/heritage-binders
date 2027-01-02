@@ -145,6 +145,9 @@ const ACTIONS = {
       await DB.batch(stmts);
       return;
     }
+    // Shipping stays out of the friend's split, so it can change even after a payout.
+    const shipNum = (v, old) => v === undefined ? old ?? null : String(v).trim() === "" ? null : Math.max(0, cents(v) || 0);
+    const ship_paid = shipNum(b.shipPaid, it.ship_paid), ship_label = shipNum(b.shipLabel, it.ship_label);
     const cut_fixed = b.cutFixed !== undefined ? (String(b.cutFixed).trim() === "" ? null : cents(b.cutFixed)) : it.cut_fixed ?? null;
     if (it.payout_id && cut_fixed !== (it.cut_fixed ?? null)) throw new Error("This card is already paid out. Undo that payout first to change your cut.");
     if (it.payout_id && (b.sale !== undefined || b.fees !== undefined)) throw new Error("This card is already paid out. Undo that payout first to change its numbers.");
@@ -162,8 +165,8 @@ const ACTIONS = {
     if (v.status === "sold" && v.sale == null) throw new Error("Enter what it sold for");
     const sold_at = v.status === "sold" ? (b.soldAt ? Date.parse(b.soldAt) || it.sold_at || Date.now() : it.sold_at || Date.now()) : null;
     await DB.prepare(`UPDATE cs_items SET title = ?, note = ?, list_price = ?, sale = ?, fees = ?, rate = ?, status = ?, friend_id = ?, platform = ?,
-      sold_at = ?, cut_fixed = ?, updated = ? WHERE id = ?`).bind(v.title, v.note, v.list_price, v.status === "sold" ? v.sale : null, v.status === "sold" ? v.fees : null,
-      v.rate, v.status, v.friend_id, v.platform, sold_at, cut_fixed, Date.now(), it.id).run();
+      sold_at = ?, cut_fixed = ?, ship_paid = ?, ship_label = ?, updated = ? WHERE id = ?`).bind(v.title, v.note, v.list_price, v.status === "sold" ? v.sale : null, v.status === "sold" ? v.fees : null,
+      v.rate, v.status, v.friend_id, v.platform, sold_at, cut_fixed, v.status === "sold" ? ship_paid : null, v.status === "sold" ? ship_label : null, Date.now(), it.id).run();
     // A card taken out of its lot (unsold again, or its numbers changed) goes back to its own cut.
     if (it.lot_id && (v.status !== "sold" || v.sale !== it.sale || v.fees !== it.fees || v.rate !== it.rate || cut_fixed !== (it.cut_fixed ?? null)))
       await DB.prepare("UPDATE cs_items SET lot_id = NULL, lot_size = NULL, lot_sale = NULL, lot_cut = NULL, lot_pct = NULL WHERE id = ?").bind(it.id).run();

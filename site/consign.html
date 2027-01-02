@@ -154,6 +154,9 @@ const rateText=r=>tiered(r)?"standard tiers":(+r)+"%";
 function rateFields(rate){return `<div class="two"><label class="fl">Your cut<select name="cutMode" onchange="this.form.rate.disabled=this.value==='tiers'"><option value="tiers"${tiered(rate)?" selected":""}>Standard tiers</option><option value="flat"${tiered(rate)?"":" selected"}>Flat %</option></select></label><label class="fl">Flat %<input name="rate" type="number" min="0" max="100" step="0.5" value="${tiered(rate)?20:+rate}"${tiered(rate)?" disabled":""}></label></div><p class="muted" style="margin:6px 0 0">Standard tiers, by sale price, taken from what's left after fees: ${tierText()}.</p>`}
 const withRate=fd=>{const {cutMode,...o}=fd;o.rate=cutMode==="flat"?o.rate:"tiers";return o};
 const dol=c=>c==null?"":(c/100).toFixed(2);
+// Shipping is the owner's alone: what the buyer paid minus the label. It never touches the friend's share.
+const shipNet=it=>(it.shipPaid||0)-(it.shipLabel||0);
+const shipText=it=>`shipping ${$$(it.shipPaid||0)} paid${it.shipLabel!=null?" − label "+$$(it.shipLabel):", label not entered"} = ${shipNet(it)<0?"−"+$$(-shipNet(it))+" from":"+"+$$(shipNet(it))+" to"} you`;
 const day=t=>t?new Date(t).toLocaleDateString([], {month:"short",day:"numeric"}):"";
 const ago=t=>{const m=Math.round((Date.now()-t)/60e3);return m<1?"just now":m<60?m+" min ago":m<1440?Math.round(m/60)+" h ago":day(t)};
 const LABEL={holding:"With you",listed:"Listed",sold:"Sold, unpaid",paid:"Paid",returned:"Returned"};
@@ -264,7 +267,7 @@ function taxData(y){
   const rows=D.items.filter(i=>i.sale!=null&&(i.status==="sold"||i.status==="paid")&&yearOf(i.soldAt)===y)
     .sort((a,b)=>a.soldAt-b.soldAt)
     .map(i=>({id:i.id,date:i.soldAt,card:i.title,friend:friendName(i.friendId),platform:PLAT[i.platform]||i.platform,sale:i.sale,fees:i.fees||0,
-      pct:i.pct,cut:i.cut,payout:i.payout,paidAt:i.payoutId&&pay[i.payoutId]?pay[i.payoutId].paidAt:null}));
+      pct:i.pct,cut:i.cut,payout:i.payout,ship:shipNet(i),paidAt:i.payoutId&&pay[i.payoutId]?pay[i.payoutId].paidAt:null}));
   // A payment that didn't cover a whole card (a part payment) still counts: it goes against that friend's
   // oldest unpaid sales first, the same order Mark paid uses.
   const credit={};
@@ -275,8 +278,8 @@ function taxData(y){
     const c=Math.max(0,credit[i.friendId]||0),use=Math.min(c,i.payout);credit[i.friendId]=c-use;partLeft[i.id]=i.payout-use;
   }
   rows.forEach((r,k)=>{const id=r.id;if(!r.paidAt&&partLeft[id]!=null&&partLeft[id]<r.payout)r.part=r.payout-partLeft[id];r.left=r.paidAt?0:(partLeft[id]??r.payout)});
-  const t={n:rows.length,sale:0,fees:0,cut:0,payout:0,unpaid:0};
-  for(const r of rows){t.sale+=r.sale;t.fees+=r.fees;t.cut+=r.cut;t.payout+=r.payout;t.unpaid+=r.left}
+  const t={n:rows.length,sale:0,fees:0,cut:0,payout:0,unpaid:0,ship:0};
+  for(const r of rows){t.sale+=r.sale;t.fees+=r.fees;t.cut+=r.cut;t.payout+=r.payout;t.unpaid+=r.left;t.ship+=r.ship}
   const sent=D.payouts.filter(p=>yearOf(p.paidAt)===y);
   t.sent=sent.reduce((a,p)=>a+p.amount,0);
   return {rows,t,sent};
@@ -291,6 +294,7 @@ function taxHtml(){
     ${line("Platform fees",-t.fees)}
     ${line("Friends' share of those sales",-t.payout)}
     ${line("Your consignment income",t.cut,1)}
+    ${t.ship?line("Shipping you kept (buyers paid − labels)",t.ship)+line("Your income with shipping",t.cut+t.ship,1):""}
     ${line("Payments you sent friends in "+taxYear,t.sent)}
     ${t.unpaid?line("Friends' share not paid yet",t.unpaid):""}
   </table>
@@ -383,7 +387,7 @@ function taxCsv(){
   const q=v=>{v=String(v??"");if(/^[=+\-@\t\r]/.test(v))v="'"+v;return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
   const L=[["Sale date","Card","Friend","Platform","Sale price","Platform fee","Net after fees","Your cut %","Your cut","Friend's share","Paid date"]];
   for(const r of rows)L.push([ds(r.date),r.card,r.friend,r.platform,d(r.sale),d(r.fees),d(r.sale-r.fees),r.pct,d(r.cut),d(r.payout),ds(r.paidAt)]);
-  L.push([],["Totals "+taxYear],["Consigned sales (gross)",d(t.sale)],["Platform fees",d(t.fees)],["Friends' share (consignor payouts)",d(t.payout)],["Your consignment income",d(t.cut)],["Friends' share not paid yet",d(t.unpaid)]);
+  L.push([],["Totals "+taxYear],["Consigned sales (gross)",d(t.sale)],["Platform fees",d(t.fees)],["Friends' share (consignor payouts)",d(t.payout)],["Your consignment income",d(t.cut)],["Shipping you kept (buyers paid - labels)",d(t.ship)],["Friends' share not paid yet",d(t.unpaid)]);
   L.push([],["Payments sent in "+taxYear],["Date","Friend","How","Amount","Note"]);
   for(const p of sent.slice().sort((a,b)=>a.paidAt-b.paidAt))L.push([ds(p.paidAt),friendName(p.friendId),p.method,d(p.amount),p.note]);
   L.push(["Total sent","","",d(t.sent)]);
@@ -396,6 +400,7 @@ function itemRow(it){
   const sub=[PLAT[it.platform]];
   if(it.listPrice!=null&&(it.status==="listed"||it.status==="holding"))sub.push((it.status==="holding"?"will ask ":"asking ")+$$(it.listPrice));
   if(it.sale!=null)sub.push("sold "+$$(it.sale)+" − fees "+$$(it.fees||0)+" − your "+pctText(it)+" "+$$(it.cut)+" "+day(it.soldAt));
+  if(it.sale!=null&&(it.shipPaid!=null||it.shipLabel!=null))sub.push(shipText(it));
   if(it.note)sub.push(esc(it.note));
   const right=it.payout!=null?`<b>${$$(it.payout)}</b>`:"";
   if(it.lot)sub.push(`part of a lot of ${it.lot.size} sold for ${$$(it.lot.sale)}`);
@@ -479,6 +484,8 @@ function editForm(it){
   <div class="two"><label class="fl">Status<select name="status">${["holding","listed","sold","returned"].map(s=>`<option value="${s}"${(it.status==="paid"?"sold":it.status)===s?" selected":""}>${{holding:"With you",listed:"Listed",sold:"Sold",returned:"Returned to friend"}[s]}</option>`).join("")}</select></label>
   <label class="fl">Belongs to<select name="friendId">${D.friends.map(f=>`<option value="${f.id}"${f.id===it.friendId?" selected":""}>${esc(f.name)}</option>`).join("")}<option value="mine">Me (my own card)</option></select></label></div>
   <div class="two"><label class="fl">Sold for<input name="sale" type="number" step="0.01" value="${dol(it.sale)}"${locked?" disabled":""}></label><label class="fl">Fees<input name="fees" type="number" step="0.01" value="${dol(it.fees)}"${locked?" disabled":""}></label></div>
+  <div class="two"><label class="fl">Shipping buyer paid<input name="shipPaid" type="number" step="0.01" min="0" value="${dol(it.shipPaid)}"></label><label class="fl">Shipping label you paid<input name="shipLabel" type="number" step="0.01" min="0" value="${dol(it.shipLabel)}"></label></div>
+  <p class="muted" style="margin:4px 0 0">Shipping stays out of the split: you keep what it nets, or cover what it loses. eBay fills in what the buyer paid.</p>
   <label class="fl">Asking price<input name="listPrice" type="number" step="0.01" value="${dol(it.listPrice)}"></label>
   ${rateFields(it.rate)}
   <label class="fl">Agreed cut instead, in dollars (optional)<input name="cutFixed" type="number" step="0.01" min="0" placeholder="Leave blank for the usual cut" value="${dol(it.cutFixed)}"${locked?" disabled":""}></label>
