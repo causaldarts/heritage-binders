@@ -70,7 +70,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1p
 // eBay, sold prices and the season. /player?id=<MLB id>, or ?name=<name> for someone the ranker doesn't cover.
 import * as C from "/collection-math.js?v=195e5830";
 import * as M from "/ranker-math.js?v=87b3119a";
-import {api,cardWorth,costOf,esc,ladder,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=dbb2f48c";
+import {api,cardWorth,costOf,esc,ladder,left,owner,ranker,score,shipNote,SignIn,token,usd,worthTag} from "/players.js?v=2419d358";
 const $=id=>document.getElementById(id),many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>c==null?"–":usd(c/100),note=t=>`<p class="note">${t}</p>`,day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 let rk=ranker(null),own=null,turn=0;
