@@ -270,6 +270,6 @@ export async function onRequestGet({ request, env }) {
     await putDoc(env, key, { v: out, at: Date.now() });
     return json({ ...out, usage: env.COMPSNIPER_API_KEY ? await usage(env, who) : null });
   } catch (e) {
-    return json({ error: e.message || "Lookup failed", usage: e.usage }, e.status || 502);
+    return json({ error: e.message || "Lookup failed", usage: e.usage }, e.status || 500);
   }
 }

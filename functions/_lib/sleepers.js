@@ -9,8 +9,10 @@
 //  4. Hidden auto: the player's listings marked Autographed = Yes with no auto/signed word in the title.
 //  5. Misspelled card words: each Title word that is a hobby word (Bowman, Chrome, Refractor...) swapped
 //     for its misspellings ("bowmen", "bowan"...).
+// A near-miss name that belongs to another player (Jaison Chourio for Jackson Chourio) is not a slip: see players.js.
 // Only listings that really have a slip are kept, each tagged with why. Results are kept 3 minutes.
 import { SPORTS_CARD_SINGLES, aspectFilterFor, browse, fillMissingImages, searchPieces, sorter, summarize, titleFinds } from "./ebay.js";
+import { nearNames, realPlayers } from "./players.js";
 import { HOBBY, SAYS_AUTO, dist, nameParts, norm, typoVariants, words } from "./typos.js";
 
 const memo = new Map();                // key -> { at, value }, for this function instance
@@ -46,11 +48,12 @@ async function runSleepers(env, f) {
     calls++;
     try { return (await browse(env, params)).itemSummaries || []; } catch (e) { checked.push({ how, error: e.message }); return []; }
   };
-  const keepIf = (list, why) => {
+  const keepIf = async (list, why) => {
+    const real = await realPlayers(nearNames(list.map((x) => x.title), currentPlayer));
     for (const raw of list) {
       const it = summarize(raw);
       if (!p.keep(it)) continue;
-      const finds = why(it);
+      const finds = why(it, real);
       if (!finds.length) continue;
       const have = found.get(it.id);
       if (have) { for (const x of finds) if (!have.finds.some((y) => y.text === x.text)) have.finds.push(x); }
@@ -64,7 +67,7 @@ async function runSleepers(env, f) {
     const parts = nameParts(player);
     const last = parts[parts.length - 1] || norm(player);
     const filters = { ...p.filters };
-    const tagged = (it) => titleFinds(it.title, player);
+    const tagged = (it, real) => titleFinds(it.title, player, real);
     const jobs = [];
 
     // 1. Name typos, one part at a time, other parts spelled right.
@@ -89,22 +92,24 @@ async function runSleepers(env, f) {
         const want = parts.join(" ");
         values = (a?.aspectValueDistributions || []).map((v) => v.localizedAspectValue)
           .filter((v) => { const n = words(v).filter((w) => w.length >= 3).join(" "); return n !== want && dist(n, want, 2) <= nameSlack; })
-          .slice(0, 6);
+          .slice(0, 12);
+        const real = await realPlayers(values);
+        values = values.filter((v) => !real.has(words(v).filter((w) => !/^(jr|sr|ii|iii|iv)$/.test(w)).join(" "))).slice(0, 6);
       } catch {}
       checked.push({ how: "eBay player names close to “" + player + "”", n: values.length, sample: values });
       if (!values.length) return;
       const list = await search(p.extra, { ...filters, "Player/Athlete": values.map((v) => v.replace(/[{}|,]/g, " ")).join("|") }, "aspect typos");
-      keepIf(list, (it) => {
-        const t = tagged(it);
+      await keepIf(list, (it, real) => {
+        const t = tagged(it, real);
         return t.length ? t : [{ kind: "typo", text: "Player listed as a misspelling" }];
       });
     })());
 
     // 3. eBay says it's this player, the title doesn't.
-    jobs.push(search(p.extra, { ...filters, "Player/Athlete": cleanAspect(player) }, "name missing").then((l) => keepIf(l, (it) => {
+    jobs.push(search(p.extra, { ...filters, "Player/Athlete": cleanAspect(player) }, "name missing").then((l) => keepIf(l, (it, real) => {
       const ws = new Set(words(it.title));
       if (ws.has(last)) return [];
-      const t = tagged(it);
+      const t = tagged(it, real);
       return t.length ? t : [{ kind: "label", text: "Player name not in title" }];
     })));
 

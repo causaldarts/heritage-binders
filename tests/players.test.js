@@ -29,7 +29,7 @@ test("compares a listing with that price, shipping included, and escapes what it
 });
 
 test("lists parallels cheapest base first, and works on an answer with no list (friends and guests)", () => {
-  const L = ladder(rk.stats.players[0], rk); assert.equal(L[0].name, "Refractor"); assert.equal(L.at(-1).name, "Superfractor");
+  const L = ladder(rk.stats.players[0], rk); assert.equal(L[0][0], "Refractor"); assert.equal(L[0][2][1], base * 1.6); assert.equal(L.at(-1)[0], "Superfractor");
   assert.ok(ranker({ stats, prices: {} }).ready); assert.equal(owner, false);
   assert.equal(left(new Date(Date.now() - 1e6)), "ended"); assert.match(left(new Date(Date.now() + 2 * 36e5 + 9e4)), /^2h 1m left$/);
 });

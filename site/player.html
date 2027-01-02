@@ -67,9 +67,9 @@ table{width:100%;border-collapse:collapse}td,th{padding:6px 2px;border-bottom:1p
 // Friends and guests see the G&G score, parallels, eBay, sold prices and the season; never the owner's cards, prices or list.
 // Everything about one player in one place: the G&G score and price, every parallel, the owner's copies, what's live on
 // eBay, sold prices and the season. /player?id=<MLB id>, or ?name=<name> for someone the ranker doesn't cover.
-import * as C from "/collection-math.js?v=e701b750";
-import * as M from "/ranker-math.js?v=5712797c";
-import {api,cardWorth,esc,ladder,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=e0e2a33a";
+import * as C from "/collection-math.js?v=b0ab0b8e";
+import * as M from "/ranker-math.js?v=13b4bfb3";
+import {api,cardWorth,esc,ladder,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=6ac41b1f";
 const $=id=>document.getElementById(id),many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>c==null?"–":usd(c/100),note=t=>`<p class="note">${t}</p>`,day=t=>new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"});
 const plain=s=>String(s).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),pc=x=>(x*100).toFixed(1)+"%",d3=x=>x.toFixed(3).replace(/^0/,"");
 let rk=ranker(null),own=null,turn=0;
@@ -153,7 +153,7 @@ function show(p,name){
   const steps=p?ladder(p,rk):[];
   $("page").innerHTML=`<div class="who"><strong>${esc(name)}</strong><span class="note">${p?esc(meta(p))+(p.dr?` · drafted ${p.dr[0]}, pick ${p.dr[1]}`:""):"Not in the ranker, which covers minor-league hitters. Here are their cards."}</span></div>
   <div class="cols">${p?sec("Price","","price",""):""}${owner?sec("Your copies","","mine",copies(name,p)):""}${sec("Live on eBay",p?"Bowman autos":"","live",note("Searching eBay…"),true)}
-  ${p?sec("Every parallel","from the G&amp;G score","steps",`<table><tr><th>Base auto</th><td>${usd(score(p,rk).fair)}</td></tr>${steps.map(s=>`<tr><th>${s.name} <small class="note">${s.times}x</small></th><td>${usd(s.value)}</td></tr>`).join("")}</table>${note("Typical Bowman Chrome rates against a base auto. Cheap autos tend to run lower than this.")}`):""}
+  ${p?sec("Every parallel","from the G&amp;G score","steps",`<table><thead><tr><th></th><th>Bowman</th><th>Chrome</th><th>Draft</th></tr></thead><tr><th>Base auto</th>${[0,1,2].map(()=>`<td>${usd(score(p,rk).fair)}</td>`).join("")}</tr>${steps.map(([n,run,P])=>`<tr><th>${n} <small class="note">${run}</small></th>${P.map(x=>`<td>${usd(x)}</td>`).join("")}</tr>`).join("")}</table>${note("Raw cards, at typical rates against a base auto. Use the column for the set the 1st Bowman is in. Cheap autos tend to run lower than this.")}`):""}
   ${sec("Sold prices","","sold","")}${p?sec(p.yr?`${p.yr} season`:"Season","","season",season(p)):""}</div>`;
   if(p){priceBox(p);past(p,me)}soldBox(name,p);market(name,p,me);
 }

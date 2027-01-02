@@ -31,7 +31,6 @@ header img{width:40px;height:40px}
 header h1{margin:0;font:700 1.6rem/1 var(--cond);text-transform:uppercase;letter-spacing:.03em;color:var(--navy)}
 header h1 small{display:block;font:600 .75rem var(--cond);letter-spacing:.18em;color:var(--red)}
 header .sp{flex:1}
-header .who{font:600 .85rem var(--cond);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 button,.btn{font:600 .95rem var(--cond);letter-spacing:.05em;text-transform:uppercase;background:var(--navy);color:#fff8ec;border:0;border-radius:6px;padding:8px 14px;cursor:pointer;text-decoration:none;display:inline-block}
 button.ghost,.btn.ghost{background:transparent;color:var(--navy);border:1px solid var(--line-2)}
 button.sm,.btn.sm{padding:4px 9px;font-size:.85rem}
@@ -51,7 +50,7 @@ input,select{font:inherit;color:var(--ink);background:#fffdf6;border:1px solid v
 .fl.two{grid-column:span 2}
 .form .go{grid-column:span 3;display:flex;gap:8px;justify-content:flex-end;align-items:center}
 .form .go .note{margin-right:auto}
-.form #more{display:none}
+.form #filters{display:none}
 
 /* All listings / Sleepers switch */
 .modes{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap;align-items:center}
@@ -120,12 +119,12 @@ dialog::backdrop{background:rgba(22,43,71,.45)}
 
 @media (max-width:760px){
   header{padding:10px 12px}main{padding:12px}
-  header h1{font-size:1.3rem}header .who{display:none}
+  header h1{font-size:1.3rem}
   .form{grid-template-columns:1fr 1fr;padding:12px;gap:8px}
   .fl.two,.form .go{grid-column:1/-1}
   /* Phone: only the player box shows until "Filters" is tapped, so results start on the first screen. */
   .form.folded>.fl:not(.two){display:none}
-  .form #more{display:inline-flex}
+  .form #filters{display:inline-flex}
   .row2{grid-template-columns:84px 1fr;gap:10px}
   .row2 .ph{width:84px;height:84px}
   .pr{grid-column:2;flex-direction:row;flex-wrap:wrap;align-items:baseline;justify-content:flex-start;text-align:left;gap:4px 10px;min-width:0}
@@ -134,21 +133,38 @@ dialog::backdrop{background:rgba(22,43,71,.45)}
   .facts{gap:2px 10px;font-size:12px}
   .ctable{font-size:13px}.ctable th,.ctable td{padding:5px 3px}
 }
-/* Same printed card-shop look as the public pages: flat paper, square corners, offset shadow. */
+/* The card-shop look of the public pages: flat paper with grain, square corners, navy frames, a price sticker. */
+:root{--paper:#f3ebda;--stock:#ecdfc1;--surface:#fffdf7;--line-2:#b9a77f;--muted:#6a604e;--grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .42 0 0 0 0 .32 0 0 0 0 .18 0 0 0 .07 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");}
 html{background:var(--paper)}
-body{background:var(--paper)}
-.form,.box,.empty,dialog,.err,.signin,.it,.card,.res>div{border-radius:2px}
-button,.btn,input,select{border-radius:2px}
-.form{box-shadow:3px 3px 0 rgba(31,58,95,.12)}
+body{background:var(--grain),var(--paper)}
+header{padding:10px 18px;border-bottom:3px solid var(--navy);box-shadow:0 2px 0 var(--paper),0 4px 0 var(--red);background:var(--paper);backdrop-filter:none}
+button,.btn,input,select,.empty,.err,.explain,.signin,.form,.row2,.row2 .ph,.score,.tag,.chip,.cl,dialog,.net button:first-of-type,.net button:last-of-type{border-radius:0}
+button.ghost,.btn.ghost,.modes button{border:1.5px solid var(--navy)}
+.form{background:var(--grain),var(--stock);border:2px solid var(--navy);box-shadow:none}
+.fl{color:var(--ink)}
+.signin{border:2px solid var(--navy);box-shadow:4px 4px 0 rgba(31,58,95,.18)}
+.list{gap:10px}
+.row2{border:1px solid var(--line-2);box-shadow:none}
+.row2:hover{border-color:var(--navy);box-shadow:4px 4px 0 rgba(31,58,95,.18)}
+.row2.find,.row2.find:hover{border-left:6px solid var(--red)}
+.row2 .ph,.cl img{background:var(--stock)}
+.pr .bid{display:inline-block;color:var(--red);background:#fff;border:1.5px solid var(--red);padding:3px 8px 2px;transform:rotate(-2deg);box-shadow:1px 1px 0 rgba(0,0,0,.12)}
+.row2:nth-child(even) .pr .bid{transform:rotate(1.5deg)}
+dialog{border:2px solid var(--navy)}
+.dlg h3{display:inline-block;background:var(--navy);color:#fff8ec;padding:6px 12px 4px;font-size:1.15rem;letter-spacing:.08em}
+.wait{height:4px;background:linear-gradient(90deg,var(--mustard),var(--mustard)) no-repeat 0 0/30% 100% var(--line);animation:wait 1.3s infinite ease-in-out alternate}
+@keyframes wait{to{background-position:100% 0}}
+.searching{padding:26px 0;text-align:center}.searching .wait{max-width:320px;margin:10px auto 0}
+@media (prefers-reduced-motion:reduce){.wait{animation:none}}
 </style>
-<script src="/gg-bar.js" defer></script>
 </head>
 <body>
+<script src="/gg-bar.js"></script>
 <header>
   <a href="/"><img src="/brand/mark.svg" alt="Gavel &amp; Glove home"></a>
   <h1><small>Gavel &amp; Glove</small>Auction Watch</h1>
   <span class="sp"></span>
-  <span class="who" id="who"></span><button class="ghost sm" id="guests" hidden>Guest codes</button><a class="btn ghost sm" id="mine" href="/friend" hidden>Your cards</a><button class="ghost sm" id="out" hidden>Sign out</button>
+  <button class="ghost sm" id="guests" hidden>Guest codes</button>
 </header>
 <main id="main"></main>
 <datalist id="teams"></datalist>
@@ -162,7 +178,7 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 const live=t=>{const p=String(t||"").split(".");const exp=+(p[0]==="f"||p[0]==="g"?p[2]:p[0]);return exp>Date.now()?t:null};
 let token=null,tokenKey=null;
 try{const o=live(localStorage.getItem(OWNER_KEY)),f=live(localStorage.getItem(FRIEND_KEY));token=o||f;tokenKey=o?OWNER_KEY:f?FRIEND_KEY:null}catch(e){}
-let items=[],next=null,total=0,busy=false,checked=null,withBids=false;
+let items=[],next=null,total=0,busy=null,checked=null,withBids=false;
 
 async function api(path,opt={}){
   const h=Object.assign({"Content-Type":"application/json"},opt.headers||{});if(token)h.Authorization="Bearer "+token;
@@ -177,11 +193,8 @@ function setToken(t,key){
   token=t||null;tokenKey=t?key:null;
   try{localStorage.removeItem("gg-friend-name")}catch(e){}
 }
-function header(name){
-  $("out").hidden=!token;$("mine").hidden=tokenKey!==FRIEND_KEY||String(token).startsWith("g.");$("guests").hidden=tokenKey!==OWNER_KEY;
-  $("who").textContent=token?(tokenKey===OWNER_KEY?"Owner":name||localStorage.getItem("gg-friend-name")||"Friend"):"";
-}
-$("out").onclick=()=>{setToken(null);header();showSignin()};
+// Who's signed in, Your cards and Sign out are in the bar at the top of every page (/gg-bar.js).
+function header(){$("guests").hidden=tokenKey!==OWNER_KEY}
 $("guests").onclick=()=>openGuests();
 
 // Owner: guest codes for friends who don't consign. A guest code opens Auction Watch and Grade or skip, at /signin or here.
@@ -215,20 +228,22 @@ async function openGuests(list){
 function showSignin(msg){
   header();
   $("main").innerHTML=`<form class="signin" id="si"><img src="/brand/mark.svg" width="56" height="56" alt=""><h2>Sign in</h2><p class="note">Enter the sign-in code you were given.</p>${msg?`<p class="err">${esc(msg)}</p>`:""}<input type="password" id="pw" placeholder="Sign-in code" autocomplete="current-password" autocapitalize="characters" required><button>Sign in</button></form>`;
-  $("si").onsubmit=async e=>{e.preventDefault();try{const r=await ggLogin({password:$("pw").value,friends:true}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't sign in. Try again.");setToken(j.token,j.role==="owner"?OWNER_KEY:FRIEND_KEY);try{if(j.name)localStorage.setItem("gg-friend-name",j.name)}catch(e){}start()}catch(err){showSignin(err.message)}};
+  $("si").onsubmit=async e=>{e.preventDefault();try{const r=await ggLogin({password:$("pw").value,friends:true}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Couldn't sign in. Try again.");setToken(j.token,j.role==="owner"?OWNER_KEY:FRIEND_KEY);try{if(j.name)localStorage.setItem("gg-friend-name",j.name)}catch(e){}location.reload()}catch(err){showSignin(err.message)}};
   $("pw").focus();
 }
 
 const DEFAULTS={mode:"all",net:"broad",player:"",team:"",sport:"Baseball",set:"",year:"",parallel:"",first:"",kw:"",auto:"",graded:"",grader:"",rookie:"",type:"auction",sort:"ending",max:"",exclude:"lot reprint"};
 const SETS=["Bowman Chrome","Bowman Draft","Bowman","Bowman Sterling","Bowman's Best","Topps Chrome","Topps Chrome Update","Topps Update","Topps Series 1","Topps Series 2","Topps Heritage","Stadium Club","Allen & Ginter","Topps Finest","Topps Inception","Topps Tribute","Topps Dynasty","Panini Prizm","Donruss"];
 const PARALLELS=[["","Any"],["numbered","Any numbered (/xx)"],["refractor","Refractor"],["gold","Gold"],["orange","Orange"],["red","Red"],["blue","Blue"],["green","Green"],["purple","Purple"],["black","Black"],["sapphire","Sapphire"],["atomic","Atomic"],["shimmer","Shimmer"],["superfractor","Superfractor"],["printing","Printing plate"]];
-let mode="all",net="broad";
-function saved(){try{return Object.assign({},DEFAULTS,JSON.parse(localStorage.getItem(FORM_KEY)||"{}"))}catch(e){return Object.assign({},DEFAULTS)}}
+// The first visit opens on something worth looking at, not every baseball auction on eBay. Clear shows everything.
+const FIRST=Object.assign({},DEFAULTS,{set:"Bowman",first:"yes",auto:"yes",sort:"bids"});
+let mode="all",net="broad",firstVisit=false;
+function saved(){try{const s=localStorage.getItem(FORM_KEY);firstVisit=!s;return s?Object.assign({},DEFAULTS,JSON.parse(s)):Object.assign({},FIRST)}catch(e){return Object.assign({},DEFAULTS)}}
 const sel=(name,opts,v)=>`<select name="${name}">${opts.map(([val,t])=>`<option value="${val}" ${v===val?"selected":""}>${t}</option>`).join("")}</select>`;
 const ANY_YES_NO=[["","Any"],["yes","Yes"],["no","No"]];
 
 function formHtml(f){
-  return `<div class="modes" role="tablist"><button type="button" data-mode="all" class="${mode==="all"?"on":""}">All listings</button><button type="button" data-mode="sleepers" class="${mode==="sleepers"?"on":""}">Sleepers</button><span class="note">${mode==="sleepers"?"Misspelled and mislabeled listings most buyers never see":"Everything on eBay that matches the boxes"}</span>
+  return `<div class="modes" role="tablist"><button type="button" data-mode="all" class="${mode==="all"?"on":""}">All listings</button><button type="button" data-mode="sleepers" class="${mode==="sleepers"?"on":""}">Sleepers</button><span class="note">${mode==="sleepers"?"Misspelled and mislabeled listings most buyers never see":firstVisit?"Starting you on 1st Bowman autos with bids. Change any box, or press Clear to see everything.":"Everything on eBay that matches the boxes"}</span>
   <span class="net" title="Broad also catches misspellings. Narrow keeps only titles with every word spelled right."><span>Net</span><button type="button" data-net="narrow" class="${net==="narrow"?"on":""}">Narrow</button><button type="button" data-net="broad" class="${net==="broad"?"on":""}">Broad</button></span></div>
   ${mode==="sleepers"?`<div class="explain">Type a player (up to 3, with commas) and <b>Find sleepers</b>. It looks for listings where the seller got it wrong: the <b>name misspelled</b> (Micheal Young, Chourio as Chorio), the <b>name left out</b> of the title, an <b>auto that never says auto</b>, or card words like <b>Bowmen</b> or <b>Refactor</b>. The other boxes still narrow it down.</div>`:""}
   <form class="form${matchMedia("(max-width:700px)").matches?" folded":""}" id="f" autocomplete="off">
@@ -245,10 +260,10 @@ function formHtml(f){
   <label class="fl">Rookie${sel("rookie",[["","Any"],["yes","Rookies only"]],f.rookie)}</label>
   <label class="fl">Title words<input name="kw" placeholder="e.g. chrome auto" value="${esc(f.kw)}"></label>
   <label class="fl">Leave out words<input name="exclude" placeholder="e.g. lot, reprint" value="${esc(f.exclude)}"></label>
-  <label class="fl">Max price $<input name="max" type="number" min="0" step="1" placeholder="Any" value="${esc(f.max)}"></label>
+  <label class="fl">Max price $<input name="max" type="number" min="1" step="1" placeholder="Any" value="${esc(f.max)}"></label>
   <label class="fl">Listing type${sel("type",[["auction","Auctions"],["bin","Buy It Now"],["all","Both"]],f.type)}</label>
   <label class="fl">Sort${sel("sort",[["ending","Ending soonest"],["bids","Ending soonest, with bids"],["fit","Best fit"],["glove","Highest Glove Score"],["new","Newly listed"],["low","Lowest price"],["high","Highest price"]],f.sort)}</label>
-  <div class="go"><span class="note" id="status"></span><button type="button" class="ghost" id="more" aria-expanded="false">Filters${(()=>{const n=Object.keys(DEFAULTS).filter(k=>!["mode","net","player","sport","type","sort","exclude"].includes(k)&&f[k]&&f[k]!==DEFAULTS[k]).length;return n?" ("+n+" set)":""})()}</button><button type="button" class="ghost" id="clear">Clear</button><button id="search">${mode==="sleepers"?"Find sleepers":"Search"}</button></div>
+  <div class="go"><span class="note" id="status"></span><button type="button" class="ghost" id="filters" aria-expanded="false">Filters${(()=>{const n=Object.keys(DEFAULTS).filter(k=>!["mode","net","player","sport","type","sort","exclude"].includes(k)&&f[k]&&f[k]!==DEFAULTS[k]).length;return n?" ("+n+" set)":""})()}</button><button type="button" class="ghost" id="clear">Clear</button><button id="search">${mode==="sleepers"?"Find sleepers":"Search"}</button></div>
   </form><datalist id="sports"><option value="Baseball"><option value="Basketball"><option value="Football"><option value="Hockey"><option value="Soccer"></datalist>
   <datalist id="sets">${SETS.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>
   <div id="res"></div>`;
@@ -256,6 +271,7 @@ function formHtml(f){
 function readForm(){const f={mode,net};new FormData($("f")).forEach((v,k)=>f[k]=String(v).trim());return f}
 
 function start(){
+  if(busy){busy.abort();busy=null}
   if(!token)return showSignin();
   header();
   const f=saved();mode=f.mode==="sleepers"?"sleepers":"all";net=f.net==="narrow"?"narrow":"broad";
@@ -270,30 +286,40 @@ function start(){
     document.querySelectorAll(".net [data-net]").forEach(x=>x.classList.toggle("on",x.dataset.net===net));
     run(false);
   });
-  $("f").onsubmit=e=>{e.preventDefault();if(matchMedia("(max-width:700px)").matches){$("f").classList.add("folded");$("more").setAttribute("aria-expanded","false")}run(false)};
-  $("more").onclick=()=>{const fo=$("f").classList.toggle("folded");$("more").setAttribute("aria-expanded",String(!fo))};
+  $("f").onsubmit=e=>{e.preventDefault();if(matchMedia("(max-width:700px)").matches){$("f").classList.add("folded");$("filters").setAttribute("aria-expanded","false")}run(false)};
+  $("filters").onclick=()=>{const fo=$("f").classList.toggle("folded");$("filters").setAttribute("aria-expanded",String(!fo))};
   $("f").onchange=e=>{if(e.target.tagName==="SELECT")run(false)};
   $("clear").onclick=()=>{try{localStorage.setItem(FORM_KEY,JSON.stringify({mode}))}catch(e){}start()};
   loadTeams();
-  if(mode==="all"||readForm().player)run(false);
+  if(mode==="all"||readForm().player)run(false,true);
   else $("res").innerHTML=`<div class="empty">Type a player above to hunt for sleepers.</div>`;
 }
 
-async function run(more){
-  if(busy)return;busy=true;
+// A change made while a search is still going drops that search and starts a new one, so the results always match the boxes.
+async function run(more,open){
+  if(more&&busy)return;
+  if(busy)busy.abort();
+  const mine=busy=new AbortController();
   const f=readForm();try{localStorage.setItem(FORM_KEY,JSON.stringify(f))}catch(e){}
-  if(mode==="sleepers"&&!f.player){$("res").innerHTML=`<div class="empty">Type a player above to hunt for sleepers.</div>`;busy=false;return}
+  if(mode==="sleepers"&&!f.player){$("res").innerHTML=`<div class="empty">Type a player above to hunt for sleepers.</div>`;$("status").textContent="";$("search").disabled=false;busy=null;return}
   const p=new URLSearchParams(Object.assign(mode==="sleepers"?{sleepers:"1"}:{find:"1"},f,{offset:more?String(next||0):"0"}));
-  p.delete("mode");p.set("net",net);
-  $("search").disabled=true;$("status").textContent=mode==="sleepers"?"Checking misspellings and labels…":"Searching eBay…";
-  if(!more)$("res").innerHTML="";
+  p.delete("mode");p.set("net",net);if(open)p.set("open","1");
+  $("status").textContent=mode==="sleepers"?"Checking misspellings and labels…":"Searching eBay…";
+  if(!more)$("res").innerHTML=`<div class="searching note">${mode==="sleepers"?"Checking misspellings and labels…":"Searching eBay…"}<div class="wait"></div></div>`;
   try{
-    const r=await api("/api/auctions?"+p);
+    const r=await api("/api/auctions?"+p,{signal:mine.signal});
+    if(mine!==busy)return;
     items=more?items.concat(r.items):r.items;next=r.next;total=r.total;checked=r.checked||null;withBids=f.sort==="bids";
     renderList();
-    $("status").textContent="Updated "+new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
-  }catch(e){if(e.message!=="sign in"){$("status").textContent="";$("res").innerHTML=`<p class="err">${esc(e.message)}</p>`}}
-  finally{busy=false;const b=$("search");if(b)b.disabled=false}
+    $("status").textContent="Updated "+new Date(r.at||Date.now()).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  }catch(e){
+    if(mine!==busy||e.message==="sign in"||!$("res"))return;
+    $("status").textContent="";
+    const say=`<p class="err" role="alert">${esc(e instanceof TypeError?"The connection dropped. Check your signal and search again.":e.message)}</p>`;
+    const b=more&&$("loadMore");
+    if(b){b.disabled=false;b.textContent="Try again";b.parentNode.insertAdjacentHTML("beforebegin",say)}   // keep what's already on screen
+    else $("res").innerHTML=say;
+  }finally{if(mine===busy)busy=null}
 }
 
 function ago(t){const m=Math.max(0,Math.round((Date.now()-new Date(t))/60e3));return m<1?"just now":m<60?m+"m ago":m<1440?Math.floor(m/60)+"h ago":Math.floor(m/1440)+"d ago"}
@@ -348,10 +374,10 @@ function renderList(){
   const what=checked?`<details class="checked"><summary>What Sleepers checked</summary><ul>${checked.map(c=>`<li>${esc(c.how)}${c.error?`: <span class="err" style="display:inline;padding:1px 6px">${esc(c.error)}</span>`:c.n!=null?`: ${c.n} ${c.n===1?"spelling":"spellings"}${c.sample&&c.sample.length?` (${c.sample.map(esc).join(", ")}${c.n>c.sample.length?"…":""})`:""}`:""}</li>`).join("")}</ul></details>`:"";
   const head=sleep?`${n.toLocaleString()} sleeper${n===1?"":"s"} on eBay right now`:withBids?`${n.toLocaleString()} auction${n===1?"":"s"} with bids, ending soonest first`:`Showing ${n.toLocaleString()} of ${Number(total||n).toLocaleString()} on eBay`;
   $("res").innerHTML=(n
-    ? `<p class="note count">${head}. <b>Glove</b> = how big the card is (rookie, auto, patch, game worn, numbered). <b>Fit</b> = how well it matches your boxes.</p><div class="list">${items.map(rowHtml).join("")}</div>${next?`<div class="more"><button class="ghost" id="more">Load more</button></div>`:""}`
-    : `<div class="empty">${sleep?"No misspelled or mislabeled listings for that right now. Good news for sellers, bad for bargains.":(withBids?(next?"None of the auctions ending soonest have bids yet.":"No auctions with bids match right now. Try fewer boxes."):"Nothing on eBay matches right now. Try fewer boxes.")}</div>${withBids&&next?`<div class="more"><button class="ghost" id="more">Look further out</button></div>`:""}`)+what;
+    ? `<p class="note count">${head}. <b>Glove</b> = how big the card is (rookie, auto, patch, game worn, numbered). <b>Fit</b> = how well it matches your boxes.</p><div class="list">${items.map(rowHtml).join("")}</div>${next?`<div class="more"><button type="button" class="ghost" id="loadMore">Load more</button></div>`:""}`
+    : `<div class="empty">${sleep?"No misspelled or mislabeled listings for that right now. Good news for sellers, bad for bargains.":(withBids?(next?"None of the auctions ending soonest have bids yet.":"No auctions with bids match right now. Try fewer boxes."):"Nothing on eBay matches right now. Try fewer boxes.")}</div>${withBids&&next?`<div class="more"><button type="button" class="ghost" id="loadMore">Look further out</button></div>`:""}`)+what;
   document.querySelectorAll(".comps").forEach(b=>b.onclick=()=>openComps(b.dataset.item));
-  const m=$("more");if(m)m.onclick=()=>{m.disabled=true;run(true)};
+  const m=$("loadMore");if(m)m.onclick=()=>{m.disabled=true;m.textContent="Loading…";run(true)};
 }
 // Owner: model prices arrive from /auction-model.js, often after the first search.
 addEventListener("gg-worth",()=>{if(items.length&&$("res"))renderList()});
@@ -365,11 +391,14 @@ async function loadTeams(){
   }catch(e){}
 }
 
+let compsOn="";   // the card the Comps box is for: a slow answer for another card is dropped
 async function openComps(id){
+  compsOn=id;
   const it=items.find(x=>x.id===id)||{};
   $("cbody").innerHTML=`<h3>Comps</h3><p class="note">${esc(it.title||"")}</p><p class="note">Finding the same card across every parallel…</p>`;
   $("cdlg").showModal();
-  let c;try{c=await api("/api/auctions?comps="+encodeURIComponent(id))}catch(e){$("cbody").innerHTML=`<h3>Comps</h3><p class="err">${esc(e.message)}</p><div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;return}
+  let c;try{c=await api("/api/auctions?comps="+encodeURIComponent(id))}catch(e){if(compsOn===id)$("cbody").innerHTML=`<h3>Comps</h3><p class="err">${esc(e.message)}</p><div class="actions"><button type="button" class="ghost" onclick="$('cdlg').close()">Close</button></div>`;return}
+  if(compsOn!==id)return;
   const k=c.card,mine=(k.parallel||"")+(k.grade?" · "+k.grade:"");
   const who=[k.set&&k.set.includes(k.season)?"":k.season,k.set,k.player,k.number?"#"+k.number:"",k.autographed?"Auto":""].filter(Boolean).map(esc).join(" · ")||esc(k.title);
   const rows=c.rows.map(r=>`<tr class="${r.key.toLowerCase()===mine.toLowerCase()?"me":""}"><td>${esc(r.parallel)}${r.grade?` <span class="chip">${esc(r.grade)}</span>`:""}</td><td class="n">${r.count}</td><td class="n">${money(r.lowAsk)}</td><td class="n">${money(r.medianAsk)}</td><td class="n">${money(r.topBid)}</td></tr>`).join("");
@@ -377,7 +406,7 @@ async function openComps(id){
   $("cbody").innerHTML=`<h3>Comps</h3>
   <p><b>${who}</b><br><span class="note">This listing: ${esc(mine||"Base")} · ${money(it.bid)}</span></p>
   <div class="cbtns"><a class="btn" href="${esc(c.links.soldAll)}" target="_blank" rel="noopener">eBay sold: all parallels ↗</a>${c.links.soldParallel?`<a class="btn" href="${esc(c.links.soldParallel)}" target="_blank" rel="noopener">eBay sold: ${esc(k.parallel)} ↗</a>`:""}</div>
-  <div id="sold"><h3 style="margin-top:18px">Sold</h3><p class="note">Looking up what this card actually sold for…</p></div>
+  <div id="sold"><h3 style="margin-top:18px">Sold</h3><p class="note">Looking up what this card actually sold for. This usually takes about 10 seconds…</p><div class="wait"></div></div>
   <h3 style="margin-top:18px">Live asks</h3>
   ${rows?`<table class="ctable"><thead><tr><th>Parallel</th><th class="n">Live</th><th class="n">Lowest ask</th><th class="n">Median ask</th><th class="n">Top auction bid</th></tr></thead><tbody>${rows}</tbody></table>`:`<div class="empty">No other live listings of this card right now.</div>`}
   ${list?`<div class="clist">${list}</div>`:""}
@@ -388,7 +417,7 @@ async function openComps(id){
 // Sold prices (CompSniper). Comps runs the quick look (1 request); "Go deeper" asks for the exact card's
 // PSA breakdown and population (2 requests). Each is one of the person's lookups for the day.
 const day=d=>{const t=new Date(d);return isNaN(t)?"":t.toLocaleDateString(undefined,{month:"short",day:"numeric",year:"2-digit"})};
-const leftNote=s=>{const u=s.usage;return `<p class="note">${s.saved?"Saved from earlier today, so this one was free. ":""}${u&&u.limit!=null?`${u.left} of ${u.limit} lookups left today.`:""}</p>`};
+const leftNote=s=>{const u=s.usage;return `<p class="note">${s.saved?`Saved ${day(s.savedAt||Date.now())}, so this one was free. `:""}${u&&u.limit!=null?`${u.left} of ${u.limit} lookups left today.`:""}</p>`};
 function soldTable(s){
   const mid=r=>r.median!=null?r.median:r.average,psa=s.source==="psa";
   const rows=(s.rows||[]).map(r=>`<tr><td>${esc(r.grade)}</td><td class="n">${r.n}</td><td class="n">${money(mid(r))}${r.median==null&&r.average!=null?' <span class="note">avg</span>':''}</td><td class="n">${money(r.low)}</td><td class="n">${money(r.high)}</td>${psa?`<td class="n">${r.latest!=null?money(r.latest):""}</td>`:""}</tr>`).join("");
@@ -397,7 +426,7 @@ function soldTable(s){
     +(sales?`<details><summary class="note">Newest sales</summary><table class="ctable"><tbody>${sales}</tbody></table></details>`:"");
 }
 async function loadSold(id){
-  const box=()=>$("sold");
+  const box=()=>compsOn===id&&$("sold");
   let s;try{s=await api("/api/auctions?sold="+encodeURIComponent(id))}catch(e){if(box())box().innerHTML=`<h3 style="margin-top:18px">Sold</h3><p class="note">${esc(e.message)}</p>`;return}
   if(!box())return;
   box().innerHTML=`<h3 style="margin-top:18px">Sold</h3>
