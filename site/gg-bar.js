@@ -14,13 +14,14 @@
   css.textContent = `[hidden]{display:none!important}
 .gg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:2px 4px;padding:4px 12px;background:#1f3a5f;color:#fbf6ea;font:600 13px/1.2 "Barlow Condensed","Arial Narrow",Arial,sans-serif;letter-spacing:.06em;text-transform:uppercase;position:relative;z-index:50}
 .gg-bar b{color:#d4a53a;margin-right:6px;font-weight:700}
-.gg-bar a,.gg-bar button{color:#fbf6ea;text-decoration:none;background:none;border:0;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:6px 8px;cursor:pointer;border-radius:2px;min-height:32px;display:inline-flex;align-items:center}
+.gg-bar a,.gg-bar button{box-sizing:border-box;margin:0;color:#fbf6ea;text-decoration:none;background:none;border:0;font:inherit;letter-spacing:inherit;text-transform:inherit;padding:6px 8px;cursor:pointer;border-radius:2px;min-height:32px;display:inline-flex;align-items:center}
 .gg-bar a:hover,.gg-bar button:hover{background:rgba(255,255,255,.12)}
 .gg-bar a[aria-current]{background:#fbf6ea;color:#1f3a5f}
 .gg-bar .gg-sp{flex:1}
 .gg-bar .gg-in{box-shadow:inset 0 -3px #d4a53a}
 .gg-bar button[aria-expanded=true]{background:#fbf6ea;color:#1f3a5f}
 .gg-sub{flex-basis:100%;display:flex;flex-wrap:wrap;gap:2px 4px;border-top:1px solid rgba(255,255,255,.25);padding:3px 0}
+@media (min-width:701px){.gg-bar{font-size:clamp(17px,1.55vw,21px);padding:8px 18px;gap:4px 8px}.gg-bar b{margin-right:10px}.gg-bar a,.gg-bar button{min-height:46px;padding:8px 14px}.gg-sub{padding:6px 0 2px}}
 @media (max-width:700px){.gg-bar{padding:2px 4px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}.gg-bar::-webkit-scrollbar{display:none}.gg-bar a,.gg-bar button{min-height:40px;padding:6px 7px}
   .gg-own{flex-wrap:wrap;overflow:visible}.gg-own>b{display:none}.gg-own>a,.gg-own>button{flex:1;justify-content:center;padding:6px 3px}.gg-sub a,.gg-sub button{flex:1 1 40%;min-height:44px;justify-content:flex-start;padding:6px 10px}
   .vtab,.tab,.chip,.f,.btn,a.btn,button.sm,.nav a,.nav button,.acts button,.acts a{min-height:44px}
