@@ -133,3 +133,18 @@ test("selling some of several copies leaves the rest", async () => {
   const r = await rankerApi({ env: e, request: new Request("https://x/api/ranker", { headers: { authorization: "Bearer " + (await makeToken(e)) } }) });
   assert.deepEqual((await r.json()).owned.sort(), ["Al Mojo", "Joe Twin", "Jose Star"]);
 });
+
+test("owning a player takes a 1st Bowman auto: not a base card, an insert, a sold card or another product", () => {
+  const own = (title, x = {}) => [...C.playersOwned([{ title, player: "Jose Star", ...x }], ranker)];
+  for (const t of ["2025 Bowman Chrome Jose Star Auto Refractor /499", "2025 Bowman Draft Jose Star Auto", "2024 Bowman Jose Star Auto Base", "2025 Bowman Chrome Jose Star 1st Auto #CPA-JS", "2025 Chrome Prospect Autographs Jose Star CPA-JS Gold /50"]) assert.deepEqual(own(t), [1], t);
+  for (const t of ["2025 Bowman Chrome Jose Star 1st", "2025 Bowman Chrome Jose Star Bowman Spotlights #BS-4", "2025 Bowman Chrome Jose Star Power Chords Auto /25", "2025 Bowman Scouts Top 100 Jose Star Auto", "2025 Bowman Chrome Jose Star Auto #BSA-JS", "2025 Bowman's Best Jose Star Auto", "2025 Topps Chrome Jose Star Auto"]) assert.deepEqual(own(t), [], t);
+  assert.deepEqual(own("2025 Bowman Chrome Jose Star Auto", { soldAt: 1 }), []);
+  assert.deepEqual(own("2025 Bowman Chrome Jose Star Auto", { checked: 0 }), []);
+  // No name in its own field: read from the title. Two players with one name: only the one picked for the card.
+  assert.deepEqual(own("2025 Bowman Chrome José Star 1st Auto", { player: "" }), [1]);
+  assert.deepEqual(own("2024 Bowman Joe Twin Auto", { player: "Joe Twin" }), []);
+  assert.deepEqual(own("2024 Bowman Joe Twin Auto", { player: "Joe Twin", who: 3 }), [3]);
+  assert.equal(C.modelValue({ title: "2025 Bowman Chrome Jose Star Power Chords Auto", player: "Jose Star" }, ranker).value, undefined);
+  // Every card on the made-up list is a signed Bowman, like the owner's.
+  assert.ok(read(CSV).every((c) => C.firstAuto(C.read(c.title, c.player))));
+});

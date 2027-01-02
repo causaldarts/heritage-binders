@@ -59,6 +59,21 @@ export function parallelOf(r) {
   const label = color && finish ? color + " " + finish : color || finish || (r.serial ? BY_SERIAL[r.serial] : r.refractor ? "refractor" : "base");
   return label || null;
 }
+// A 1st Bowman auto: signed, and from the main Bowman, Bowman Chrome or Bowman Draft prospect autographs. Lists and listings
+// don't always say "1st", so what rules a card out is being unsigned, another product, or an insert (by name or card number).
+const INSERT = / (inserts?|dual|triple|quad|top 100|spotlights?|ascensions?|power chords|crystallized|invicta|electric sluggers|talent pipeline|anime|kanji|roy favorites|hidden finds|buybacks?|under the radar|virtuosic vibrations|etched in glass|franchise futures|draft night|final draft|bowman axis|garbage pail kids|gpk|bowman in action|fall stars|futures game|stat tracker|sights on september|dawn of glory|generation now|peaks of potential|class of \d+|top of the class|modern prospects|rookie of the year) /;
+export function firstAuto(r) {
+  if (!r.auto || (!/ bowmans? /.test(r.t) && !/^(b?cpa|b?cda)/.test(r.code))) return false;
+  if (/ (best|sterling|platinum|inception|university|u) /.test(r.t) || r.marks.has("relic") || INSERT.test(r.t)) return false;
+  return !/^[a-z]{3,}/.test(r.code) || /^(b?cpa|b?cda|bspa|ppa|auto)/.test(r.code);
+}
+// The ranker's players the owner has a 1st Bowman auto of, by id. Base cards, inserts and sold cards don't count, nor does a
+// name two players share until the card says which one it is.
+export function playersOwned(cards, ranker) {
+  const ids = new Set();
+  if (ranker?.ready) for (const c of cards) if (!c.soldAt && named(c) && firstAuto(c.r || read(c.title, c.player || ""))) { const p = findPlayer(c, ranker); if (p?.id) ids.add(p.id); }
+  return ids;
+}
 // { value, base, times, label, p } in dollars, or { why } when the model can't price the card.
 export function modelValue(card, ranker) {
   if (!ranker?.ready) return { why: "Your ranker isn't set up yet." };
@@ -68,7 +83,7 @@ export function modelValue(card, ranker) {
   const r = card.r || read(card.title, p.n);
   if (!r.auto) return { p, why: "Your model only prices autos." };
   if (!/ bowmans? /.test(r.t) && !/^(b?cpa|b?cda)/.test(r.code)) return { p, why: "Your model only prices 1st Bowman autos." };
-  if (/ (best|sterling|platinum|inception|university|u) /.test(r.t) || r.marks.has("relic") || r.marks.has("variation") || r.marks.has("inscription")) return { p, why: "Your model only prices 1st Bowman Chrome autos." };
+  if (!firstAuto(r) || r.marks.has("variation") || r.marks.has("inscription")) return { p, why: "Your model only prices 1st Bowman Chrome autos." };
   const label = parallelOf(r), rel = / draft /.test(r.t) || /^b?cda/.test(r.code) ? 2 : / bowman chrome /.test(r.t) ? 1 : 0;
   const base = view(p, ranker.list[p.id], ranker.prices[p.id], false).fair;
   const like = LIKE[label], row = TIMES[like || label], plainBase = (like || label) === "base";

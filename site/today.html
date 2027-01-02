@@ -66,10 +66,10 @@ h3{margin:12px 0 4px;font:700 1.1rem var(--cond);color:var(--navy)}
 <script type="module">
 // The owner's first page: what needs doing, who is owed, and what to buy. It only reads. Each box loads by itself, so one
 // that fails says so and the others still show. Anything to act on links to the page that does it.
-import * as C from "/collection-math.js?v=b0ab0b8e";
+import * as C from "/collection-math.js?v=355e4454";
 import * as P from "/ranker-pull.js?v=642447c8";
 import * as M from "/ranker-math.js?v=13b4bfb3";
-import {api,against,cardWorth,esc,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=6ac41b1f";
+import {api,against,cardWorth,esc,left,owner,ranker,score,SignIn,token,usd,worthTag} from "/players.js?v=ef4f6b92";
 const $=id=>document.getElementById(id),DAY=864e5,many=(n,w)=>`${n.toLocaleString()} ${w}${n===1?"":"s"}`,cash=c=>usd(c/100);
 const none=t=>`<p class="note">${t}</p>`;
 function signin(){$("main").innerHTML=`<div class="empty"><h3>Owner only</h3><p>Sign in with the owner password to see this page.</p><a class="btn" href="/signin?next=/today">Sign in</a></div>`}
@@ -107,22 +107,22 @@ function sold(cs,own){
   return L.slice(0,8).map(s=>line(s.w==="Yours"?"/collection#sold":"/consign",s.t||"Card",`${s.w} · ${new Date(s.at).toLocaleDateString(undefined,{month:"short",day:"numeric"})}`,s.sale==null?"–":cash(s.sale))).join("")+(L.length>8?none(`And ${L.length-8} more.`):"")||none("No sales in the last seven days.");
 }
 // Once the ranker keeps history: who changed rank in a week, and watched players at the price the owner would pay.
-async function moves(rk,j){
-  if(!rk.ready||!M.ggWeights)return heat(rk);
+async function moves(rk,j,cards){
+  if(!rk.ready||!M.ggWeights)return heat(rk,cards);
   if(P.recordDay&&j.last!==undefined)await P.recordDay(token,j).catch(()=>{});
   const by=new Map(rk.stats.players.map(p=>[p.id,p])),m=await api("/api/ranker?part=moves&days=7").catch(()=>null);
   const cheap=Object.entries(rk.watch).map(([id,w])=>{const p=by.get(+id),s=p&&score(p,rk),top=s&&M.buyUnder(s.fair,w.target);return s?.price&&s.price<=top?{p,s,top}:null}).filter(Boolean);
   const row=(r,up)=>{const p=by.get(r.id);return p?`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${up?"hot":"cold"}">${up?"▲":"▼"} #${r.was} to #${r.rank}</span></small></span><span class="v">${usd(r.price)}<small>was ${usd(r.wasPrice)}</small></span></a>`:""};
   const moved=m?.from?(m.up||[]).slice(0,5).map(r=>row(r,true)).join("")+(m.down||[]).slice(0,5).map(r=>row(r,false)).join(""):"";
-  return (cheap.length?`<h3>At your buy price</h3>${cheap.map(({p,s,top})=>line("/player?id="+p.id,p.n,`Worth it up to ${usd(top)}`,usd(s.price))).join("")}`:"")+(moved?`<h3>Past week</h3>${moved}`:heat(rk));
+  return (cheap.length?`<h3>At your buy price</h3>${cheap.map(({p,s,top})=>line("/player?id="+p.id,p.n,`Worth it up to ${usd(top)}`,usd(s.price))).join("")}`:"")+(moved?`<h3>Past week</h3>${moved}`:heat(rk,cards));
 }
-// Your players first (a card you own, or a price you entered), then the best-priced others.
-function heat(rk){
+// Your players first (the ones with a 1st Bowman auto), then the best-priced others.
+function heat(rk,cards){
   if(!rk.ready)return none(`Your ranker isn't set up yet. <a href="/ranker">Open the ranker</a>`);
-  const own=new Set(rk.stats.owned||[]),L=rk.stats.players.map(p=>({p,t:M.trend(p.tr),mine:own.has(M.nameKey(p.n)),s:score(p,rk)})).filter(x=>x.t?.way);
+  const own=C.playersOwned(cards,rk),L=rk.stats.players.map(p=>({p,t:M.trend(p.tr),mine:own.has(p.id),s:score(p,rk)})).filter(x=>x.t?.way);
   L.sort((a,b)=>b.mine-a.mine||b.s.fair-a.s.fair);
   const old=rk.stats.trends&&rk.stats.trends!==new Date().getFullYear();
-  return (old?none(`Last 30 days of the ${rk.stats.trends} season. New numbers start in spring.`):"")+L.slice(0,8).map(({p,t,mine,s})=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${mine?"You own one · ":""}${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${t.way==="up"?"hot":"cold"}">${t.way==="up"?"▲":"▼"} OPS ${t.change>0?"up":"down"} ${Math.abs(t.change).toFixed(3).replace(/^0/,"")}</span></small></span><span class="v">${usd(s.fair)}<small>G&amp;G</small></span></a>`).join("")||none("Nobody is running hot or cold right now.");
+  return (old?none(`Last 30 days of the ${rk.stats.trends} season. New numbers start in spring.`):"")+L.slice(0,8).map(({p,t,mine,s})=>`<a class="ln" href="/player?id=${p.id}"><span><b>${esc(p.n)}</b><small>${mine?"You own a 1st auto · ":""}${esc([p.org,p.pos,p.lv].filter(Boolean).join(" · "))} · <span class="${t.way==="up"?"hot":"cold"}">${t.way==="up"?"▲":"▼"} OPS ${t.change>0?"up":"down"} ${Math.abs(t.change).toFixed(3).replace(/^0/,"")}</span></small></span><span class="v">${usd(s.fair)}<small>G&amp;G</small></span></a>`).join("")||none("Nobody is running hot or cold right now.");
 }
 // Autos ending in the next day: the ones ending soonest, and the ones with bids a bit further out.
 async function buys(rk){
@@ -139,7 +139,7 @@ async function buys(rk){
   $("when").textContent=new Date().toLocaleDateString(undefined,{weekday:"long",month:"long",day:"numeric"});
   const cs=api("/api/consign?saved=1"),own=api("/api/owned?saved=1"),raw=api("/api/ranker"),rk=raw.then(ranker);
   for(const p of [cs,own,rk])p.catch(()=>{});
-  await Promise.all([box("owed",async()=>owed(await cs)),box("sold",async()=>sold(await cs,await own)),box("moves",async()=>moves(await rk,await raw)),box("buys",async()=>buys(await rk)),
+  await Promise.all([box("owed",async()=>owed(await cs)),box("sold",async()=>sold(await cs,await own)),box("moves",async()=>moves(await rk,await raw,(await own.catch(()=>null))?.cards||[])),box("buys",async()=>buys(await rk)),
     // Photos have their own list until the two pages are one (then every card carries `stage`).
     box("todo",async()=>{const o=await own;return todo(await cs,o,o.cards.some(c=>"stage" in c)?[]:(await api("/api/cards").catch(()=>({}))).cards||[])})]);
 })();
