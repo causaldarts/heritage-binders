@@ -17,12 +17,25 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
-- `/heritage/<year>`: share link for one binder. Link previews show that binder's progress; visitors go straight to `/heritage#y<year>`
-  (`functions/heritage/[year].js`).
-- `404.html`, `robots.txt` (keeps the private pages out of search) and `sitemap.xml`.
+- `/heritage/<year>`: public checklist of one set, with short prints and rookies marked, where visitors tick the cards they own
+  (`functions/heritage/[year].js`, `site/checklist.js`). `/heritage/<year>?binder` is the share link for our own binder: previews show
+  its progress and visitors go straight to `/heritage#y<year>`.
+- `/checklists`: all 26 checklists, plus the visitor's totals and the link that moves their binder to another device.
+- `/shop/<player>`, `/shop/<set>`, `/shop/players`: cards for sale by player (2 or more listed) or set (4 or more), read from listing titles
+  (`functions/shop/[slug].js`).
+- `/grade`: public for typed-in prices; look-ups need a sign-in.
+- `404.html`, `robots.txt` (keeps the private pages out of search) and `/sitemap.xml` (`functions/sitemap.xml.js`, lists the checklists and player pages).
 
 Checklists are in `site/sets/<year>.js`; card photos are packed into WebP strips of 10 cards in `site/photos/<year>/`, so a
 binder page only downloads the cards on it.
+
+## The visitor's binder
+- Ticks are kept in the visitor's browser (`gg-my-binder`), never sent here. The binder link (`/checklists#b=...`) carries them after the
+  `#`, which browsers don't send to a server either.
+- `/api/heritage-sale` matches shop titles to checklist cards: year, *Topps Heritage*, the plain card number and the player's full name
+  must all agree, because Heritage football and the inserts reuse numbers (`heritageCard` in `functions/_lib/heritage.js`).
+- `FACTS` in that file holds the counts the pages print. A test fails if a checklist file changes and they don't.
+- *eBay* links on missing cards, here and on `/wants`, are searches built by `site/ebay-find.js`.
 
 ## Keeping it fast
 - Fonts are served from `site/fonts/`. Every page's `<head>` links `/fonts/fonts.css`.

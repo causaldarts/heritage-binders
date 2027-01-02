@@ -662,7 +662,7 @@ dialog h2,#shelf h2,#quick h2,.d-info h2,.pv-head h2,.pv-sec,.bp-head h2,.cover 
     </div>
     <section class="dcard home-recent" id="homeRecent" hidden aria-labelledby="hrT"><h3 id="hrT">Recently added</h3><div id="homeRecentList"></div>
       <p class="home-trade">Have cards I need? <a href="/wants">See the want list</a> and message me on <a href="https://ig.me/m/gavel_and_glove" rel="noopener">Instagram</a> to trade.</p></section>
-    <section aria-labelledby="hbT"><h2 class="home-h2" id="hbT"><span>The binders</span></h2><div class="home-grid" id="homeGrid"></div></section>
+    <section aria-labelledby="hbT"><h2 class="home-h2" id="hbT"><span>The binders</span></h2><div class="home-grid" id="homeGrid"></div><p class="home-trade">Building a set yourself? <a href="/checklists">Keep your own binder</a> on our free checklists.</p></section>
     <p class="home-brand"><a class="home-brand-link" href="/" title="Gavel &amp; Glove home"><img src="/brand/mark.svg" width="28" height="28" alt=""><span>Gavel <b>&amp;</b> Glove</span></a><span class="home-brand-sub">Sports cards &amp; collectibles</span></p>
     <p class="d-note home-foot">Set values are what a complete set sells for on eBay (checked November 2026). Your share is that value times the part of the set you own. Years marked "estimate" had few full-set sales.</p>
   </div>
@@ -1355,7 +1355,7 @@ $("home").addEventListener("click",e=>{
 $("homeTab").onclick=()=>{location.hash="home"};
 $("shareBtn").onclick=async()=>{
   if(!SET)return;
-  const url=location.origin+"/heritage/"+SET.year, title=`${SET.year} Topps Heritage binder · Gavel & Glove`;
+  const url=location.origin+"/heritage/"+SET.year+"?binder", title=`${SET.year} Topps Heritage binder · Gavel & Glove`;
   try{if(navigator.share&&matchMedia("(pointer:coarse)").matches){await navigator.share({title,url});return}}catch(e){return}
   try{await navigator.clipboard.writeText(url);toast("Link copied: "+url.replace(/^https?:\/\//,""))}catch(e){toast(url)}
 };

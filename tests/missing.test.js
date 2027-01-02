@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import { d1 } from "./_d1.js";
 import { putDoc } from "../functions/_lib/auth.js";
-import { onRequestGet as missing, parseSet } from "../functions/api/missing.js";
+import { onRequestGet as missing } from "../functions/api/missing.js";
+import { parseSet } from "../functions/_lib/heritage.js";
 
 const site = new URL("../site/", import.meta.url);
 const ASSETS = { fetch: async (u) => new Response(await readFile(new URL("." + new URL(u).pathname, site))) };

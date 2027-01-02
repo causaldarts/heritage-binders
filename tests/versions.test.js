@@ -15,6 +15,15 @@ const stamped = (f) => {
   if (!ready.has(f)) ready.set(f, file(f).replace(IMPORT, (_, a, g, z) => a + g + "?v=" + createHash("sha256").update(stamped(g)).digest("hex").slice(0, 8) + z));
   return ready.get(f);
 };
+// Pages the server writes (functions/) load scripts with a <script src> too.
+const SRC = /(<script src=["']\/(?!gg-bar|login))([\w-]+\.js)(?:\?v=\w*)?(["'])/g, server = new URL("../functions/", import.meta.url);
+test("scripts in server-written pages carry their current fingerprint too", () => {
+  for (const f of readdirSync(server, { recursive: true }).filter((f) => f.endsWith(".js"))) {
+    const u = new URL(f, server), was = readFileSync(u, "utf8"), now = was.replace(SRC, (_, a, g, z) => a + g + "?v=" + createHash("sha256").update(stamped(g)).digest("hex").slice(0, 8) + z);
+    if (process.env.STAMP && now !== was) writeFileSync(u, now);
+    assert.ok(process.env.STAMP || now === was, `functions/${f} loads an old script. Run: STAMP=1 node --test tests/versions.test.js`);
+  }
+});
 test("every shared script is imported under its current fingerprint", () => {
   for (const f of readdirSync(dir).filter((f) => /\.(html|js)$/.test(f))) {
     if (process.env.STAMP && stamped(f) !== file(f)) writeFileSync(new URL(f, dir), stamped(f));
