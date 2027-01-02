@@ -84,6 +84,11 @@ const ACTIONS = {
     if (!stageIs(b.stage)) throw new Error("Pick To list, Listed or Keeping.");
     await DB.prepare("UPDATE owned SET stage = ?, updated = ? WHERE sold_at IS NULL AND id IN (SELECT value FROM json_each(?))").bind(b.stage, Date.now(), idList(b.ids)).run();
   },
+  // Which tab cards are in, by the owner's hand. It beats the card's name from then on.
+  async tab(DB, b) {
+    if (!tabIs(b.tab)) throw new Error("Pick Collection or Bowman.");
+    await DB.prepare("UPDATE owned SET tab = ?, updated = ? WHERE id IN (SELECT value FROM json_each(?))").bind(b.tab, Date.now(), idList(b.ids)).run();
+  },
   // The name on a photographed card: the suggestion agreed with, or another one.
   async name(DB, b) {
     const c = await mine(DB, b.id), title = str(b.title, 200) || c.title;
