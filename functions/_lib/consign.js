@@ -718,7 +718,7 @@ export function agreementTerms(friendName, rate) {
     isTiered(rate)
       ? `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest. If a card brings in less than $1 after fees, I keep what's left. Cards sold together as one lot: I keep 20% of the lot's total after fees, and at least $1 for each card in it.`
       : `When a card sells, the platform's fees come off first. I keep ${cutWords(rate)}. You get the rest, and always at least $1 a card (or everything after fees, if a card brings in less than that).`,
-    "Shipping the buyer pays and the shipping label I buy are mine and don't change your share.",
+    "The buyer pays shipping. Any difference between what they pay and what the label costs covers my cost of shipping supplies, and doesn't change your share.",
     "I send your share by Venmo, usually within 7 days after the buyer's payment clears. Every sale and payment shows on your page.",
     "If a sale is cancelled or the buyer returns the card, the card comes back to your list, and any share already paid for it comes off your next payment.",
     "I store and ship your cards carefully and handle buyers, shipping and returns.",
