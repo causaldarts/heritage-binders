@@ -117,11 +117,11 @@ progress{width:100%;height:12px;accent-color:var(--navy)}
 // eBay connection and the CollX sorter on /consign; /collection-math.js decides which card each sale was. Purchases come from
 // eBay and from CollX's emails (functions/_lib/buys.js), with the listing's photos, and so do the owner's own baseball
 // listings. Price and Grade use the same sold-price lookup as /grade.
-import * as C from "/collection-math.js?v=734ab404";
+import * as C from "/collection-math.js?v=1de7111b";
 import {xlsxSheets,csvRows} from "/sheet.js?v=71b315bd";
-import {nameKey} from "/ranker-math.js?v=2c0442e4";
+import {nameKey} from "/ranker-math.js?v=660d7cb6";
 import * as F from "/card-photos.js?v=7536e400";
-import * as P from "/ranker-pull.js?v=a87a7ef1";
+import * as P from "/ranker-pull.js?v=98003e2d";
 const $=id=>document.getElementById(id), KEY="heritage-owner-token";
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem(KEY)||""}catch(e){return ""}})();

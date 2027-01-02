@@ -97,10 +97,10 @@ svg.ch{display:block;width:100%;height:auto;margin:6px 0}.ch text{font:15px var(
 <script type="module">
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
-import * as M from "/ranker-math.js?v=2c0442e4";
-import * as P from "/ranker-pull.js?v=a87a7ef1";
+import * as M from "/ranker-math.js?v=660d7cb6";
+import * as P from "/ranker-pull.js?v=98003e2d";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
-import * as C from "/collection-math.js?v=734ab404";
+import * as C from "/collection-math.js?v=1de7111b";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem("heritage-owner-token")||localStorage.getItem("gg-friend-token")||""}catch(e){return ""}})();
@@ -286,7 +286,13 @@ const X=`<button type="button" class="cl ghost" data-close aria-label="Close" st
 // The G&G score is locked: moving a slider only tries the weights. Saving makes a version, unless the owner unlocks the G&G score.
 let open2=true,unlocked=false;
 function sliders(){
-  const box=$("wt");if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
+  const box=$("wt");
+  // An older setup file has no G&G model, so there is nothing for the sliders to move. Say so where they would be.
+  if(boss()&&which!=="list"&&!setup.mine){
+    box.innerHTML=`<div class="empty"><h2>Weights</h2><p>The sliders need the newest setup file, ranker-setup-v3.json. An older one is loaded, so the G&amp;G score is running on the old model.</p><button id="pick2"${busy?" disabled":""}>Choose the setup file</button></div>`;
+    $("pick2").onclick=()=>$("file").click();return;
+  }
+  if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
   if(box.dataset.k===which&&box.querySelector(".sl")){                 // leave a slider alone while it's being dragged
     M.DRIVERS.forEach((_,i)=>{$("w"+i).value=w[i];$("o"+i).textContent=w[i]+"×"});
   }else{
