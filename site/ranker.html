@@ -286,7 +286,13 @@ const X=`<button type="button" class="cl ghost" data-close aria-label="Close" st
 // The G&G score is locked: moving a slider only tries the weights. Saving makes a version, unless the owner unlocks the G&G score.
 let open2=true,unlocked=false;
 function sliders(){
-  const box=$("wt");if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
+  const box=$("wt");
+  // An older setup file has no G&G model, so there is nothing for the sliders to move. Say so where they would be.
+  if(boss()&&which!=="list"&&!setup.mine){
+    box.innerHTML=`<div class="empty"><h2>Weights</h2><p>The sliders need the newest setup file, ranker-setup-v3.json. An older one is loaded, so the G&amp;G score is running on the old model.</p><button id="pick2"${busy?" disabled":""}>Choose the setup file</button></div>`;
+    $("pick2").onclick=()=>$("file").click();return;
+  }
+  if(!boss()||which==="list"||!stats?.players[0]?.d){box.innerHTML="";return}
   if(box.dataset.k===which&&box.querySelector(".sl")){                 // leave a slider alone while it's being dragged
     M.DRIVERS.forEach((_,i)=>{$("w"+i).value=w[i];$("o"+i).textContent=w[i]+"×"});
   }else{
