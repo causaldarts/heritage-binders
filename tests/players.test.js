@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { against, cardWorth, ladder, left, owner, ranker, score, worthTag } from "../site/players.js";
+import { against, cardWorth, costOf, ladder, left, owner, ranker, score, shipNote, worthTag } from "../site/players.js";
 
 const player = (id, n, v) => ({ id, n, v, mine: v, org: "MIL", pos: "SS" });
 const stats = { at: 1, players: [player(1, "José Star", Math.log(30)), player(2, "Al Mojo", Math.log(10))] };
@@ -25,7 +25,9 @@ test("compares a listing with that price, shipping included, and escapes what it
   assert.equal(against({ bid: 70, shipping: 5 }, w).off, 0.25); assert.equal(against({ bid: 0 }, w), null);
   const tag = worthTag({ bid: 70, shipping: 5, auction: true }, w);
   assert.match(tag, /25% under so far/); assert.match(tag, /good/); assert.doesNotMatch(tag, /<b>x/);
-  assert.match(worthTag({ bid: 120 }, w), /20% over/);
+  assert.match(worthTag({ bid: 120 }, w), /20% over/); assert.match(worthTag({ bid: 50, shipping: null }, w), /before shipping/); assert.doesNotMatch(tag, /before shipping/);
+  const gone = worthTag({ bid: 1, shipping: 0 }, { ...w, p: { ...w.p, out: 1 } }); assert.match(gone, /not with a team/); assert.doesNotMatch(gone, /gg-worth good/);
+  assert.equal(costOf({ bid: 1, shipping: 9.99 }), 10.99); assert.equal(shipNote({ bid: 1, shipping: 5.5, shipType: "CALCULATED" }), "$1 + about $5.50 ship"); assert.equal(shipNote({ bid: 1, shipping: null }), "plus shipping");
 });
 
 test("lists parallels cheapest base first, and works on an answer with no list (friends and guests)", () => {

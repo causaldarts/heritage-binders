@@ -46,7 +46,7 @@ async function runSleepers(env, f) {
     if (q) params.q = q;
     const af = aspectFilterFor(filters); if (af) params.aspect_filter = af;
     calls++;
-    try { return (await browse(env, params)).itemSummaries || []; } catch (e) { checked.push({ how, error: e.message }); return []; }
+    try { return (await browse(env, params, { shipping: true })).itemSummaries || []; } catch (e) { checked.push({ how, error: e.message }); return []; }
   };
   const keepIf = async (list, why) => {
     const real = await realPlayers(nearNames(list.map((x) => x.title), currentPlayer));

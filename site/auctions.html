@@ -260,7 +260,7 @@ function formHtml(f){
   <label class="fl">Rookie${sel("rookie",[["","Any"],["yes","Rookies only"]],f.rookie)}</label>
   <label class="fl">Title words<input name="kw" placeholder="e.g. chrome auto" value="${esc(f.kw)}"></label>
   <label class="fl">Leave out words<input name="exclude" placeholder="e.g. lot, reprint" value="${esc(f.exclude)}"></label>
-  <label class="fl">Max price $<input name="max" type="number" min="1" step="1" placeholder="Any" value="${esc(f.max)}"></label>
+  <label class="fl">Max with shipping $<input name="max" type="number" min="1" step="1" placeholder="Any" value="${esc(f.max)}"></label>
   <label class="fl">Listing type${sel("type",[["auction","Auctions"],["bin","Buy It Now"],["all","Both"]],f.type)}</label>
   <label class="fl">Sort${sel("sort",[["ending","Ending soonest"],["bids","Ending soonest, with bids"],["fit","Best fit"],["glove","Highest Glove Score"],["new","Newly listed"],["low","Lowest price"],["high","Highest price"]],f.sort)}</label>
   <div class="go"><span class="note" id="status"></span><button type="button" class="ghost" id="filters" aria-expanded="false">Filters${(()=>{const n=Object.keys(DEFAULTS).filter(k=>!["mode","net","player","sport","type","sort","exclude"].includes(k)&&f[k]&&f[k]!==DEFAULTS[k]).length;return n?" ("+n+" set)":""})()}</button><button type="button" class="ghost" id="clear">Clear</button><button id="search">${mode==="sleepers"?"Find sleepers":"Search"}</button></div>
@@ -334,7 +334,9 @@ const money=(v,c)=>v==null?"—":(c&&c!=="USD"?c+" ":"$")+(+v).toFixed(2);
 function endTime(t){const d=new Date(t);return d.toLocaleString([],{weekday:"short",hour:"numeric",minute:"2-digit"})}
 
 function rowHtml(it){
-  const ship=it.shipping==null?(it.shipType==="CALCULATED"?"Calculated shipping":""):it.shipping===0?`<span class="free">Free shipping</span>`:`<b>${money(it.shipping,it.currency)}</b> shipping`;
+  // The price shown counts shipping. A cost that depends on the address is eBay's estimate for the middle of the country.
+  const what=it.auction?"Current bid":"Buy It Now",paid=it.shipping>0&&it.bid!=null;
+  const ship=it.shipping===0?`<span class="free">Free shipping</span>`:it.shipping==null&&it.shipType==="CALCULATED"?"Calculated shipping":"";
   const facts=[
     it.auction?`<b>${it.bids}</b> bid${it.bids===1?"":"s"}`:"",
     it.auction&&it.binPrice?`Buy It Now <b>${money(it.binPrice,it.currency)}</b>`:"",
@@ -350,7 +352,7 @@ function rowHtml(it){
     it.endsAt?`Ends ${endTime(it.endsAt)}`:"",
   ].filter(Boolean).map(x=>`<span>${x}</span>`).join("");
   const l=it.endsAt?left(it.endsAt):null;
-  const price=`<span class="bid">${money(it.bid,it.currency)}</span><span class="sub">${it.auction?"Current bid":"Buy It Now"}</span>`;
+  const price=`<span class="bid">${money(paid?it.bid+it.shipping:it.bid,it.currency)}</span><span class="sub">${paid?`${what} ${money(it.bid,it.currency)} + ${it.shipType==="CALCULATED"?"about ":""}${money(it.shipping,it.currency)} shipping`:it.shipping===0?what:what+", plus shipping"}</span>`;
   const img=it.image?`<img src="/api/img?u=${encodeURIComponent(it.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('No photo')">`:"No photo";
   const finds=it.finds||[];
   const tags=finds.length?`<div class="tags">${finds.map(x=>`<span class="tag ${x.kind==="label"?"label":""}">${esc(x.text)}</span>`).join("")}</div>`:"";
