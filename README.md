@@ -10,8 +10,8 @@ The Gavel & Glove site at gavelandglove.com (Cloudflare Pages project `toppsheri
 - `/auctions`: Auction Watch (owner and signed-in friends).
 - `/consign`: consignment tracker (owner only). Friends see theirs at `/c/<link>` or `/friend` after `/signin`.
 - `/ranker`: owner only. Hitter prospect ranker for 1st Bowman autos.
-- `/collection`: owner only. Every card owned: what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
-- `/cards`: owner only. Photo library of every card, for listing from the phone.
+- `/collection`: owner only. The inventory: every card from its first photo to its sale (to list, listed, keeping, sold), what it cost, what it sells for (raw and PSA 10, 9, 8), and what sold. Bowman cards also show the ranker's model value.
+- `/cards`: forwards to `/collection#tolist`, where the photo library's cards now are.
 - `/security`: owner only. Paid lookups used, recent sign-ins, sign out everywhere, two-step sign-in.
 - `/signin`: where friends sign in with their code.
 - `/wants`: public want list, every card still missing from the started Heritage binders, with Copy and an Instagram DM button.
@@ -91,7 +91,7 @@ binder page only downloads the cards on it.
   CollX's order confirmations; it posts them to `/api/buys` with a key that can only add purchases. Up to 4 photos a card are
   copied to this site, since eBay drops them after a sale. A card that is on the list too isn't added twice.
 
-## Card photo library (`/cards`, owner only)
+## Card photos (part of `/collection`)
 - **In.** Photograph cards in the iPhone's Camera app (front, back, front, back), tap *Add photos*, pick them all. The page puts
   camera files in number order, pairs them, trims each to the card when the background is plain, and saves them at 1,600 px.
   *Where it is* is free text, like `Box 3`, for the whole batch.
@@ -105,7 +105,12 @@ binder page only downloads the cards on it.
 - **Should I grade it?** Looks the card up through `/api/grade` (the exact PSA card, 2 or 3 CompSniper requests) and makes the call
   with the same maths as `/grade` (`site/grade-math.js`). No raw or PSA 10 sales: no call. Pop reports under 20 cards aren't used
   for the odds. When the priced card looks like a different parallel it asks first, and makes no call until that's settled. *Worth grading* lists the cards that came out as Grade.
-- **Storage.** `card_photos` in D1 holds the records and small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
+- **One record a card.** Everything is in table `owned`; `stageOf` in `collection-math.js` says where a card is in its life. Views:
+  `#tolist`, `#listed`, `#keeping`, `#sold`, `#check` (to name), `#bowman`. The old library's table `card_photos` is copied over once,
+  by itself, the first time the owner opens a page that needs it (`bringPhotos`). Its rows stay, marked `moved`.
+- **Same card twice.** A photographed card that matches one already on the list is asked about; joining moves its photos there.
+- **Grade answers** are saved on the card, from here or from `/grade`. `/grade` entries for other cards are in doc `grade/saved`.
+- **Storage.** `owned_thumbs` in D1 holds the small pictures; the photos go to KV (`PHOTOS`: on Cloudflare's free plan
   1 GB and 1,000 uploads a day, so about 500 cards a day). Bind an R2 bucket as `CARD_PHOTOS` (10 GB free) and new photos go
   there instead; older ones keep working. A photo's address is a long random id, like the binder photos.
 

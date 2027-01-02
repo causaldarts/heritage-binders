@@ -1,4 +1,4 @@
-// The grade-or-skip maths, shared by /grade (the calculator) and the Grade button on /cards.
+// The grade-or-skip maths, shared by /grade (the calculator) and the Grade button on /collection.
 globalThis.ggGrade=(()=>{
 // The usual costs and odds. Odds are a modern chrome base card's; the PSA pop report replaces them when there is one.
 const USUAL={gem:24.6,nine:50,tier:'31.99',cost:31.99,ship:4,fee:13.25,want:10};
