@@ -5,7 +5,7 @@
 // GET ?part=history&id=           -> { days: [[day, G&G rank, G&G price, list-model price, market price]], prices: [[at, price, source]] }
 // GET ?part=moves&days=7          -> { from, to, up, down }   the biggest G&G rank moves between two saved days
 // GET ?part=calls                 -> { calls: [{ id, model, at, score, price, fair }] }   every first Strong Buy at a price
-// PUT ?part=setup  { model, mine, list, listName, listBy, listDate }   the two models and the rankings list, loaded from a file
+// PUT ?part=setup  { model, mine, list, listName, listBy, listDate, ranks }   the two models, the rankings list and public prospect rankings, loaded from a file
 // PUT ?part=stats  { at, season, players, cuts }         the last stats pull, scored
 // PUT ?part=weights { gg, versions: [{ name, w }] }      the G&G score's weights and the owner's saved versions
 // PUT ?part=history { rows, calls }                      today's ranks and prices (dayRecord)
@@ -31,7 +31,7 @@ async function tables(env) {
   await ensure(env, "CREATE TABLE IF NOT EXISTS ranker_watch (id INTEGER PRIMARY KEY, target REAL, buy INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)");
   return prices(env);
 }
-const weightsOk = (w) => Array.isArray(w) && w.length === 10 && w.every((x) => typeof x === "number" && x >= 0 && x <= 12);
+const weightsOk = (w) => Array.isArray(w) && w.length === 12 && w.every((x, i) => typeof x === "number" && x >= (i === 11 ? -1 : 0) && x <= (i === 11 ? 1 : 12));
 const PARTS = {
   setup: (b) => b.model && Array.isArray(b.model.trees) && Array.isArray(b.model.names) && b.list && typeof b.list === "object" && !Array.isArray(b.list),
   stats: (b) => Array.isArray(b.players) && b.players.length > 0 && Number.isInteger(b.season) && b.at > 0,

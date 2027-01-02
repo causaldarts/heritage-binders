@@ -99,10 +99,10 @@ svg.ch{display:block;width:100%;height:auto;margin:6px 0}.ch text{font:15px var(
 <script type="module">
 // Owner-only hitter prospect ranker. Pulls stats from MLB's free API in this browser, scores them with the model in
 // /ranker-math.js, and keeps the result on the site (functions/api/ranker.js) so the phone opens straight to it.
-import * as M from "/ranker-math.js?v=87b3119a";
-import * as P from "/ranker-pull.js?v=bd4ff4da";
+import * as M from "/ranker-math.js?v=173402d7";
+import * as P from "/ranker-pull.js?v=94b44a6f";
 import {xlsxSheets} from "/sheet.js?v=71b315bd";
-import * as C from "/collection-math.js?v=195e5830";
+import * as C from "/collection-math.js?v=13113e43";
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const token=(()=>{try{return localStorage.getItem("heritage-owner-token")||localStorage.getItem("gg-friend-token")||""}catch(e){return ""}})();
@@ -165,7 +165,10 @@ async function load(f){
     if(/\.json$/i.test(f.name)){
       let b=null;try{b=JSON.parse(await f.text())}catch(e){}
       if(b?.kind!=="gg-ranker-setup")throw new Error("That isn't a ranker setup file.");
-      const {kind,...s}=b;await api("PUT","?part=setup",s);setup=s;busy="";return update();
+      const {kind,versions:V=[],...s}=b;await api("PUT","?part=setup",s);setup=s;
+      // Scores that come with the file are saved next to the owner's own; one by the same name is replaced. The G&G score is left alone.
+      if(V.length){const next={gg:gg(),versions:[...versions().filter(v=>!V.some(x=>x.name===v.name)),...V].slice(-12)};await api("PUT","?part=weights",next);weights=next}
+      busy="";return update();
     }
     if(!setup)throw new Error("Load the setup file first, then the rankings.");
     // Matched against a fresh pull, so the list lines up with the stats of the day it was loaded.
@@ -258,7 +261,7 @@ function draw(){
   $("note").innerHTML=(msg?`<p class="${bad?"err":"ok"}" role="status">${esc(msg)}</p>`:"")+(busy?`<p class="ok" role="status" data-busy>${esc(busy)}</p>`:"");
   $("model").hidden=false;paint();
   const btn=(k,t)=>`<button data-pick="${esc(k)}" aria-pressed="${k===(rank==="list"?"list":which)}">${esc(t)}</button>`;
-  $("model").innerHTML=`<div class="in">${boss()?`<span style="font:600 1.1rem var(--cond);letter-spacing:.03em">Rank by</span><div class="seg" role="group" aria-label="Rank by">${btn("gg","G&G score")}${btn("list",by())}${versions().map(v=>btn("v:"+v.name,v.name)).join("")}</div>`:`<b style="font:700 1.25rem var(--cond)">G&amp;G score</b>`}<p>${trying()?"Trying new weights. Nothing is saved yet.":rank==="list"?`Order, filters and best buys use the ${esc(abbr())} price.`:which==="gg"?boss()?"Order, filters and best buys use the G&amp;G price.":"Our own numbers: stats, age and draft slot.":"Your saved version. Prices here drift from what the market pays."}</p></div>`;
+  $("model").innerHTML=`<div class="in">${boss()?`<span style="font:600 1.1rem var(--cond);letter-spacing:.03em">Rank by</span><div class="seg" role="group" aria-label="Rank by">${btn("gg","G&G score")}${btn("list",by())}${versions().map(v=>btn("v:"+v.name,v.name)).join("")}</div>`:`<b style="font:700 1.25rem var(--cond)">G&amp;G score</b>`}<p>${trying()?"Trying new weights. Nothing is saved yet.":rank==="list"?`Order, filters and best buys use the ${esc(abbr())} price.`:which==="gg"?boss()?"Order, filters and best buys use the G&amp;G price.":"Our own numbers: stats, age and draft slot.":`Order, filters and best buys use the ${esc(mine())} price.`}</p></div>`;
   sliders();
   $("when").textContent=stats?`${stats.season} stats, pulled ${day(stats.at)}. ${boss()?`List prices from ${day(setup.listDate+"T12:00")}.`:""}`:"";
   if(!stats){$("rows").innerHTML=busy?"":`<div class="empty"><h2>No stats yet</h2><p>Tap Update stats to pull them from MLB.</p></div>`;return}
@@ -311,10 +314,10 @@ function sliders(){
     M.DRIVERS.forEach((_,i)=>{$("w"+i).value=Q[i];if(document.activeElement!==$("o"+i))$("o"+i).value=one(Q[i])});
   }else{
     box.dataset.k=which;
-    box.innerHTML=`<details class="box"${open2?" open":""}><summary style="cursor:pointer;font:700 1.25rem var(--cond);color:var(--navy)">Weights</summary><div class="sl">${M.DRIVERS.map(([t],i)=>`<div><label for="o${i}"><span>${t}</span><span class="v"><input type="text" inputmode="decimal" id="o${i}" value="${one(Q[i])}">%</span></label><input type="range" id="w${i}" aria-label="${t}, percent" min="0" max="${M.topShare(R,i)}" step="0.1" value="${Q[i]}"></div>`).join("")}</div><p class="note">How much of the difference between players' prices comes from each skill. It always adds up to 100%, so raising one lowers the rest. 0% ignores a skill.</p><div class="top" id="wb2"></div><p class="err" id="we" role="alert" hidden></p></details>`;
+    box.innerHTML=`<details class="box"${open2?" open":""}><summary style="cursor:pointer;font:700 1.25rem var(--cond);color:var(--navy)">Weights</summary><div class="sl">${M.DRIVERS.map(([t],i)=>`<div${i===10&&!R[i]?" hidden":""}><label for="o${i}"><span>${t}</span><span class="v"><input type="text" inputmode="decimal" id="o${i}" value="${one(Q[i])}">%</span></label><input type="range" id="w${i}" aria-label="${t}, percent" min="0" max="${M.topShare(R,i)}" step="0.1" value="${Q[i]}"></div>`).join("")}</div><p class="note">How much of the difference between players' prices comes from each skill. It always adds up to 100%, so raising one lowers the rest. 0% ignores a skill.${setup.ranks?` Prospect rankings are ${setup.ranks.lists.map(l=>`${esc(l.name)}'s top ${l.of} (${day(l.date+"T12:00")})`).join(" and ")}.`:" To add prospect rankings, load ranker-setup-v4.json at the bottom of this page."}</p><div class="top" id="wb2"></div><p class="err" id="we" role="alert" hidden></p></details>`;
     box.querySelector("details").ontoggle=e=>{open2=e.target.open};
     let due=0;
-    const set=(i,x)=>{const R=reach();w=M.setShare(M.shares(w,R),i,Math.max(0,Math.min(M.topShare(R,i),x)),R);cancelAnimationFrame(due);due=requestAnimationFrame(draw)};
+    const set=(i,x)=>{const R=reach();w=M.setShare(w,i,Math.max(0,Math.min(M.topShare(R,i),x)),R);cancelAnimationFrame(due);due=requestAnimationFrame(draw)};
     M.DRIVERS.forEach((_,i)=>{$("w"+i).oninput=e=>set(i,+e.target.value);$("o"+i).onchange=e=>{const x=parseFloat(e.target.value);e.target.blur();if(Number.isFinite(x))set(i,x);else draw()}});
   }
   const t=trying(),isGG=which==="gg",orig=M.sameWeights(gg(),M.EVEN);
@@ -426,10 +429,10 @@ function open(id){
   const contact=p.x?p.x.map(r=>`<h3>Quality of contact, ${r[0]==="A"?"Single-A":"Triple-A"}</h3><table><tr><th>Balls in play</th><td>${r[1]}</td></tr>${M.HIT.map(([k,t],i)=>`<tr><th>${t}</th><td>${paintAt(M.standing(stats.cuts,[["x"+r[0],1]],k,r[i+2]),FX[i](r[i+2]))}</td></tr>`).join("")}</table>`).join("")+`<p class="note">From Baseball Savant, which tracks only Triple-A and part of Single-A in the minors. Shown only; it doesn't move the price.</p>`:"";
   const adv=A?`<h3>Advanced, ${p.yr}</h3><table>${AD.map(([k,f,c],i)=>A[i]==null?"":`<tr><th>${k}</th><td>${c?S(c,A[i],f(A[i])):f(A[i])}</td></tr>`).join("")}</table>`:"";
   // What each skill adds to or takes off the owner's model's price.
-  const moves=M.weighable(p)&&s?`<h3>What moves the ${esc(mine())} price</h3><table>${M.DRIVERS.map(([k],i)=>`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill, or with no draft slot, favored position or big-market team.</p>`:"";
+  const moves=M.weighable(p)&&s?`<h3>What moves the ${esc(mine())} price</h3><table>${M.DRIVERS.map(([k],i)=>i===10&&!w[i]?"":`<tr><th>${k}</th><td>${(x=>(x>0?"+":"")+x)(M.driven(p,i,w))}%</td></tr>`).join("")}</table><p class="note">Against the same player with an average mark in that one skill, or with no draft slot, favored position, big-market team or prospect ranking.</p>`:"";
   const lgs=(p.lg||[]).map(([k])=>M.LEAGUES[k]).filter(Boolean),season=s?`<h3>${p.yr} season</h3><p class="note">Colors compare with hitters in the ${esc(lgs.join(", "))} (${M.LEAGUE_PA}+ plate appearances).</p>`:"";
   const rt=v=>v.score==null?"":` · ${v.score.toFixed(1)} ${v.action}`;
-  $("dlg").innerHTML=`${X}<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}<br>${p.out?"<b>Not with a team:</b> released, a free agent or retired, so $1 at most. ":""}${p.b>0?`1st Bowman auto: ${p.b}.`:p.b<0?`1st Bowman card: ${-p.b}, no auto found.`:"No 1st Bowman auto found."}</p>
+  $("dlg").innerHTML=`${X}<h2 id="dT" tabindex="-1" autofocus style="outline:none">${esc(p.n)}</h2><p class="note">${esc([p.org,p.pos,p.lv,"age "+p.age].filter(Boolean).join(" · "))}${r.e?.r?` · list rank ${r.e.r}`:""}${(setup.ranks?.at[id]||[]).map((x,i)=>x?` · ${esc(setup.ranks.lists[i].name)} #${x}`:"").join("")}<br>${p.out?"<b>Not with a team:</b> released, a free agent or retired, so $1 at most. ":""}${p.b>0?`1st Bowman auto: ${p.b}.`:p.b<0?`1st Bowman card: ${-p.b}, no auto found.`:"No 1st Bowman auto found."}</p>
 <div class="big"><div><span>Market</span><b>${usd(r.price)}</b></div><div><span>G&amp;G</span><b>${usd(a.fair)}</b></div>${boss()?`<div><span>${esc(abbr())}</span><b>${r.e?"":"~"}${usd(b.fair)}</b></div>`:""}</div>
 <table>${trying()||which.startsWith("v:")?`<tr><th>${trying()?"These sliders":esc(which.slice(2))}</th><td>${usd(r.g.fair)}${rt(r.g)}</td></tr>`:""}<tr><th>G&amp;G score</th><td>${usd(a.fair)}${rt(a)}</td></tr>${boss()?`<tr><th>${esc(by())}${r.e?"":" <small>(estimate, not on the list)</small>"}</th><td>${usd(b.fair)}${rt(b)}</td></tr>`:""}</table>${boss()?`<div class="row"><button class="ghost" id="wb">${watch[id]?"★ Watching":"☆ Watch"}</button><button class="ghost" id="cb">${tray.includes(id)?"In compare":"Compare"}</button></div>${watch[id]?`<form id="wf"><label for="wi">Tell me when the price is at or under</label><div class="pr"><input type="text" id="wi" inputmode="decimal" value="${watch[id].target||""}" placeholder="${usd(M.buyUnder(a.fair))}, where it turns into a Buy"><button>Save</button></div></form>`:""}
 <form id="pf"><label for="pi">Current price, base 1st Bowman Chrome auto</label><div class="pr"><input type="text" id="pi" inputmode="decimal" value="${prices[id]&&!prices[id].n?prices[id].p:""}" placeholder="${r.e?.p?"List: "+usd(r.e.p):"$"}"><button>Save</button></div></form><p class="err" id="pe" role="alert" hidden></p>

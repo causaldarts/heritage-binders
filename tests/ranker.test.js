@@ -161,16 +161,22 @@ test("weights, watched players, sold prices and the track record are kept", asyn
   const r = M.trackRecord(calls, { 1: { p: 30, at: Date.now() + 1e6 } }, "gg"); assert.equal(r.rose, 1); assert.equal(+r.average.toFixed(2), 0.5);
 });
 
-// Ten weights, all 1 but these; and what ten skills (then hitting and age together) add to one player.
-const W = (o) => M.EVEN.map((x, i) => o[i] ?? x), D = [50, 20, 0, 0, 0, 10, 100, 30, 5, 25, 200];
+// The original weights but these; and what eleven skills (then hitting and age together) add to one player.
+const W = (o) => M.EVEN.map((x, i) => o[i] ?? x), D = [50, 20, 0, 0, 0, 10, 100, 30, 5, 25, 40, 200];
 test("weights show as percentages that add up to 100, and setting one moves the rest together", () => {
-  const P = [{ d: D, s: [400] }, { d: [-20, 10, 5, 8, -5, 0, -30, 0, 0, 0, -44], s: [300] }, { d: D.map(() => 900), s: [20] }], r = M.reach(P), q = M.shares(M.EVEN, r), sum = (L) => L.reduce((a, b) => a + b, 0);
+  const P = [{ d: D, s: [400] }, { d: [-20, 10, 5, 8, -5, 0, -30, 0, 0, 0, 0, -44], s: [300] }, { d: D.map(() => 900), s: [20] }], r = M.reach(P), q = M.shares(M.EVEN, r), sum = (L) => L.reduce((a, b) => a + b, 0);
   assert.equal(Math.round(sum(q)), 100);
-  const w = M.setShare(q, 1, q[1] + 10, r), q2 = M.shares(w, r);
+  const w = M.setShare(M.EVEN, 1, q[1] + 10, r), q2 = M.shares(w, r);
   assert.ok(Math.abs(sum(q2) - 100) < 1e-9); assert.ok(Math.abs(q2[1] - q[1] - 10) < 0.05); assert.ok(Math.abs(q2[0] / q2[6] - q[0] / q[6]) < 0.01, "the rest keep their proportions");
-  assert.ok(M.sameWeights(M.setShare(q2, 1, q[1], r), M.EVEN), "putting it back gives the original");
-  assert.equal(M.setShare(q, 1, 0, r)[1], 0);
-  assert.deepEqual(M.cleanWeights([1, 2, 1.5, 1, 1, 0]), [1, 2, 1.5, 1.5, 1, 1, 0, 1, 1, 1], "six older weights carry over"); assert.equal(M.cleanWeights([1, 1]), null);
+  assert.ok(M.sameWeights(M.setShare(w, 1, q[1], r), M.EVEN), "putting it back gives the original");
+  assert.equal(M.setShare(M.EVEN, 1, 0, r)[1], 0); assert.equal(q[10], 0, "rankings start at 0%"); assert.equal(Math.round(M.shares(M.setShare(M.EVEN, 10, 20, r), r)[10]), 20);
+  assert.deepEqual(M.cleanWeights([1, 2, 1.5, 1, 1, 0]), [1, 2, 1.5, 1.5, 1, 1, 0, 1, 1, 1, 0, 0], "six older weights carry over"); assert.equal(M.cleanWeights([1, 1]), null);
+});
+test("prospect rankings lift ranked players only, and only in a score that counts them", () => {
+  const ranks = { lists: [{ name: "A", of: 100, b: 0.2 }, { name: "B", of: 150, b: 0.1 }], at: { 1: [1, 2], 2: [90, 0] } };
+  assert.ok(M.rankLift(ranks, 1) > M.rankLift(ranks, 2)); assert.ok(M.rankLift(ranks, 2) > 0); assert.equal(M.rankLift(ranks, 3), 0); assert.equal(M.rankLift(null, 1), 0);
+  const p = { id: 1, m: 5, d: D };
+  assert.equal(M.weighted(p, M.EVEN), 5); assert.ok(Math.abs(M.weighted(p, W({ 10: 1 })) - 5 - Math.log(1.4)) < 1e-9); assert.ok(Math.abs(M.weighted(p, W({ 11: 0.1 })) - 5.1) < 1e-9);
 });
 test("weights scale what a skill adds, and even weights change nothing", () => {
   const p = { id: 1, m: 5, d: D };
@@ -201,7 +207,7 @@ test("someone released or only on a team outside MLB is out, and worth a dollar 
   assert.equal(M.gone({ rosterEntries: [e("FA", club, false, "2025-11-06"), e("A", { id: 668, parentOrgId: 11 }, true, "2026-04-01")] }), true, "Mexican League");
   assert.equal(M.gone({ rosterEntries: [] }), false); assert.equal(M.gone({}), false); assert.equal(M.gone({ mlbDebutDate: "2020-01-01", rosterEntries: [e("FA", { id: 145 }, false, "2026-10-29")] }), false);
   const p = { id: 1, out: 1, v: 2.4, m: 2.3, d: D };
-  for (const w of [true, false, M.EVEN.map(() => 2)]) assert.ok(M.view(p, { adj: 1 }, null, w).fair <= 1);
+  for (const w of [true, false, M.EVEN.map((_, i) => i === 11 ? 1 : 2)]) assert.ok(M.view(p, { adj: 1 }, null, w).fair <= 1);
 });
 
 test("the year of a 1st Bowman auto comes from the checklists", () => {

@@ -1,7 +1,7 @@
 // Pulls hitting stats from MLB's free API in this browser and scores every hitter. Used by /ranker and /collection.
-import * as M from "./ranker-math.js?v=87b3119a";
+import * as M from "./ranker-math.js?v=173402d7";
 import { firstAuto } from "./bowman-firsts.js?v=d962e732";
-const REV = 5;                                // goes up when a player's saved numbers change shape
+const REV = 6;                                // goes up when a player's saved numbers change shape
 const WAIT = 25_000;                          // a request MLB hasn't answered by then is tried again, not waited on forever
 async function mlb(url, quiet) {
   for (let i = 0; ; i++) {
